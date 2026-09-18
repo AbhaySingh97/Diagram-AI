@@ -130,6 +130,56 @@ export const ANTHROPIC_CURATED_MODELS: ModelOption[] = [
   { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku', description: 'Ultra-fast low-latency Claude', isFree: false }
 ];
 
+export const GROQ_FALLBACK_MODELS: string[] = [
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+  'deepseek-r1-distill-llama-70b',
+  'qwen-qwq-32b',
+  'gemma2-9b-it'
+];
+
+export const OPENROUTER_FALLBACK_MODELS: string[] = [
+  'qwen/qwen-2.5-coder-32b-instruct:free',
+  'meta-llama/llama-3.3-70b-instruct:free',
+  'deepseek/deepseek-r1:free',
+  'deepseek/deepseek-chat:free',
+  'google/gemini-2.0-flash-exp:free',
+  'mistralai/mistral-small-3.1-24b-instruct:free',
+  'meta-llama/llama-3.1-8b-instruct:free'
+];
+
+/**
+ * Sanitizes conversation history before sending to the LLM.
+ * Strips huge XML blocks from prior turns to conserve context window & prevent 429 TPM rate limits.
+ */
+export function sanitizeHistoryForPrompt(history: ChatMessage[]): Array<{ role: 'user' | 'assistant'; content: string }> {
+  const valid = history.filter(
+    (m) =>
+      (m.role === 'user' || m.role === 'assistant') &&
+      m.content &&
+      !m.content.includes('Welcome to **Draw.io AI**') &&
+      !m.content.includes('*(Cloud API hit rate limit') &&
+      m.status !== 'error'
+  );
+
+  return valid.slice(-4).map((m) => {
+    let text = m.content;
+    // Strip large raw XML from previous assistant messages so token count stays minimal
+    text = text.replace(/```xml[\s\S]*?```/gi, '[Diagram XML generated and loaded on canvas]').trim();
+    text = text.replace(/<mxfile[\s\S]*?<\/mxfile>/gi, '[Diagram XML generated and loaded on canvas]').trim();
+    text = text.replace(/<mxCell[\s\S]*?(<\/mxCell>|\/>)/gi, '').trim();
+    text = text.replace(/<!--[\s\S]*?-->/gi, '').trim();
+    text = text.replace(/\n{3,}/g, '\n\n').trim();
+    if (text.length > 600) {
+      text = text.slice(0, 600) + '...';
+    }
+    return {
+      role: m.role as 'user' | 'assistant',
+      content: text || 'Diagram generated and updated on canvas.'
+    };
+  });
+}
+
 /**
  * Dynamically queries the provider's /models API when an API key (or URL) is provided,
  * filtering and prioritizing free and available models.
@@ -364,23 +414,6 @@ export async function fetchAvailableModels(baseUrl: string): Promise<string[]> {
   return [];
 }
 
-const GROQ_FALLBACK_MODELS = [
-  'llama-3.3-70b-versatile',
-  'llama-3.1-8b-instant',
-  'deepseek-r1-distill-llama-70b',
-  'gemma2-9b-it',
-  'mixtral-8x7b-32768'
-];
-
-const OPENROUTER_FALLBACK_MODELS = [
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'qwen/qwen-2.5-coder-32b-instruct:free',
-  'deepseek/deepseek-chat:free',
-  'deepseek/deepseek-r1:free',
-  'google/gemini-2.0-flash-exp:free',
-  'mistralai/mistral-small-3.1-24b-instruct:free',
-  'openrouter/free'
-];
 
 export async function generateDiagramXml(
   prompt: string,
@@ -490,7 +523,7 @@ async function callOpenAICompatibleApi(
 
   const messages = [
     { role: 'system', content: systemPrompt },
-    ...history.slice(-4).map((m) => ({ role: m.role, content: m.content })),
+    ...sanitizeHistoryForPrompt(history),
     { role: 'user', content: prompt }
   ];
 
@@ -627,21 +660,10 @@ function formatGeminiContents(
   prompt: string,
   history: ChatMessage[]
 ): Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> {
+  const sanitizedHistory = sanitizeHistoryForPrompt(history);
   const sanitized: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
 
-  // Filter out non-user/assistant messages or empty/welcome messages
-  const validHistory = history.filter(
-    (m) =>
-      (m.role === 'user' || m.role === 'assistant') &&
-      m.content &&
-      !m.content.includes('Welcome to **Draw.io AI**') &&
-      !m.content.includes('*(Cloud API hit rate limit')
-  );
-
-  // Take the last 4 valid messages
-  const recent = validHistory.slice(-4);
-
-  for (const m of recent) {
+  for (const m of sanitizedHistory) {
     const role: 'user' | 'model' = m.role === 'assistant' ? 'model' : 'user';
     // Gemini strictly requires the FIRST turn to be 'user'
     if (sanitized.length === 0 && role !== 'user') {
@@ -747,7 +769,7 @@ async function callAnthropicApi(
 
   const url = 'https://api.anthropic.com/v1/messages';
   const messages = [
-    ...history.slice(-4).map((m) => ({ role: m.role, content: m.content })),
+    ...sanitizeHistoryForPrompt(history),
     { role: 'user', content: prompt }
   ];
 

@@ -14,7 +14,7 @@ import {
   Mic,
   MicOff,
   Paperclip,
-  PanelLeftClose,
+  PanelRightClose,
   Sparkles
 } from 'lucide-react';
 import type { ChatMessage } from '../types';
@@ -263,7 +263,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   return (
     <div
       style={{ width: `${width}px`, minWidth: `${width}px` }}
-      className="flex flex-col h-full bg-[#f8f9fa] dark:bg-black border-r border-slate-200 dark:border-[#27272a] select-none text-slate-800 dark:text-[#f5f5f7] transition-[background-color,border-color] shrink-0 overflow-hidden"
+      className="flex flex-col h-full bg-[#f8f9fa] dark:bg-black border-l border-slate-200 dark:border-[#27272a] select-none text-slate-800 dark:text-[#f5f5f7] transition-[background-color,border-color] shrink-0 overflow-hidden"
     >
       {/* Hidden File Input */}
       <input
@@ -299,7 +299,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               className="p-1 rounded hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-400 hover:text-slate-600 dark:hover:text-[#f5f5f7] transition"
               title="Collapse sidebar (Ctrl+B)"
             >
-              <PanelLeftClose className="w-4 h-4" />
+              <PanelRightClose className="w-4 h-4" />
             </button>
           )}
         </div>

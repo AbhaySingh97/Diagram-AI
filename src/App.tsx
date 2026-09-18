@@ -10,7 +10,7 @@ import { HistoryDrawerModal } from './components/HistoryDrawerModal';
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from './services/xmlParser';
-import { PanelLeftOpen, Undo2, Redo2 } from 'lucide-react';
+import { PanelRightOpen, Undo2, Redo2 } from 'lucide-react';
 
 const DEFAULT_CONFIG: LLMConfig = {
   provider: 'openrouter',
@@ -227,7 +227,7 @@ export function App() {
       if (!isDragging) return;
       const minWidth = 260;
       const maxWidth = Math.min(1200, Math.floor(window.innerWidth * 0.75));
-      const newWidth = Math.max(minWidth, Math.min(maxWidth, e.clientX));
+      const newWidth = Math.max(minWidth, Math.min(maxWidth, window.innerWidth - e.clientX));
       setSidebarWidth(newWidth);
     };
 
@@ -332,23 +332,19 @@ export function App() {
     setMessages((prev) => [...prev, userMessage]);
     setIsGenerating(true);
 
-    const isExplicitModification =
-      Boolean(currentXml) &&
-      /^(add|insert|attach|append|remove|delete|change|update|modify|color|style|connect|link|reorder|move|replace)\b/i.test(prompt.trim());
-
     try {
       const response = await generateDiagramXml(
         prompt,
         messages,
         config,
-        isExplicitModification ? currentXml : undefined
+        currentXml || undefined
       );
 
       if (response.xml) {
         const repaired = repairAndValidateXml(response.xml);
         setCurrentXml(repaired);
         setLoadKey((k) => k + 1);
-        const newTitle = (!isExplicitModification || messages.length <= 1)
+        const newTitle = messages.length <= 1
           ? prompt.slice(0, 32) + (prompt.length > 32 ? '...' : '')
           : diagramTitle;
         setDiagramTitle(newTitle);
@@ -477,61 +473,10 @@ export function App() {
         onImportFile={handleImportFile}
       />
 
-      {/* Main Workspace (Split View) */}
+      {/* Main Workspace (Split View: Canvas on Left, Chat on Right) */}
       <div className="flex flex-1 h-[calc(100vh-3rem)] overflow-hidden relative bg-white dark:bg-black">
-        {/* Left: AI Prompt & Chat Sidebar */}
-        {!isSidebarCollapsed && (
-          <>
-            <ChatSidebar
-              width={sidebarWidth}
-              messages={messages}
-              isGenerating={isGenerating}
-              hasExistingXml={Boolean(currentXml)}
-              onSendMessage={handleSendMessage}
-              onNewChat={handleNewDiagram}
-              onSelectQuickPrompt={handleSendMessage}
-              onRestoreXml={handleRestoreXml}
-              onOpenSettings={() => setIsSettingsOpen(true)}
-              onSwitchToDemo={handleSwitchToDemo}
-              onToggleCollapse={() => setIsSidebarCollapsed(true)}
-              onImportFile={handleImportFile}
-            />
-
-            {/* Draggable Divider / Resizer */}
-            <div
-              onMouseDown={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDoubleClick={handleResetWidth}
-              className={`w-2 hover:w-2.5 bg-slate-200/80 dark:bg-[#1c1c1e] hover:bg-[#0071e3] dark:hover:bg-[#0071e3] transition-colors cursor-col-resize select-none flex items-center justify-center relative z-20 shrink-0 group ${
-                isDragging ? 'bg-[#0071e3] dark:bg-[#0071e3]' : ''
-              }`}
-              title="Drag to resize chatbot window • Double-click to reset width"
-            >
-              <div className="flex flex-col gap-1 items-center justify-center pointer-events-none">
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Floating Expand Sidebar Button (when collapsed) */}
-        {isSidebarCollapsed && (
-          <button
-            onClick={() => setIsSidebarCollapsed(false)}
-            className="absolute left-3 top-3 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1c1c1e] hover:bg-slate-100 dark:hover:bg-[#2c2c2e] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#38383a] shadow-md text-xs font-medium transition animate-in fade-in zoom-in-95"
-            title="Open Chat Assistant (Ctrl+B)"
-          >
-            <PanelLeftOpen className="w-4 h-4 text-[#29b5e8]" />
-            <span>Open Chat</span>
-          </button>
-        )}
-
         {/* Floating Quick Undo/Redo Canvas Toolbar */}
-        <div className="absolute right-4 bottom-4 z-30 flex items-center space-x-1 bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur-xs p-1 rounded-lg border border-slate-200 dark:border-[#38383a] shadow-lg">
+        <div className="absolute left-4 bottom-4 z-30 flex items-center space-x-1 bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur-xs p-1 rounded-lg border border-slate-200 dark:border-[#38383a] shadow-lg">
           <button
             onClick={handleUndo}
             disabled={historyIndex <= 0}
@@ -559,12 +504,7 @@ export function App() {
           </button>
         </div>
 
-        {/* Dragging Overlay to prevent iframe mouse interception */}
-        {isDragging && (
-          <div className="fixed inset-0 z-50 cursor-col-resize select-none" />
-        )}
-
-        {/* Right: Interactive Draw.io Canvas */}
+        {/* Left: Interactive Draw.io Canvas */}
         <div className="flex-1 h-full bg-white dark:bg-black relative overflow-hidden min-w-0">
           <DrawioViewer
             xml={currentXml}
@@ -575,6 +515,62 @@ export function App() {
             }}
           />
         </div>
+
+        {/* Floating Expand Sidebar Button (when collapsed) */}
+        {isSidebarCollapsed && (
+          <button
+            onClick={() => setIsSidebarCollapsed(false)}
+            className="absolute right-3 top-3 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1c1c1e] hover:bg-slate-100 dark:hover:bg-[#2c2c2e] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#38383a] shadow-md text-xs font-medium transition animate-in fade-in zoom-in-95"
+            title="Open Chat Assistant (Ctrl+B)"
+          >
+            <PanelRightOpen className="w-4 h-4 text-[#29b5e8]" />
+            <span>Open Chat</span>
+          </button>
+        )}
+
+        {/* Dragging Overlay to prevent iframe mouse interception */}
+        {isDragging && (
+          <div className="fixed inset-0 z-50 cursor-col-resize select-none" />
+        )}
+
+        {/* Right: AI Prompt & Chat Sidebar */}
+        {!isSidebarCollapsed && (
+          <>
+            {/* Draggable Divider / Resizer */}
+            <div
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDoubleClick={handleResetWidth}
+              className={`w-2 hover:w-2.5 bg-slate-200/80 dark:bg-[#1c1c1e] hover:bg-[#0071e3] dark:hover:bg-[#0071e3] transition-colors cursor-col-resize select-none flex items-center justify-center relative z-20 shrink-0 group ${
+                isDragging ? 'bg-[#0071e3] dark:bg-[#0071e3]' : ''
+              }`}
+              title="Drag to resize chatbot window • Double-click to reset width"
+            >
+              <div className="flex flex-col gap-1 items-center justify-center pointer-events-none">
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
+              </div>
+            </div>
+
+            <ChatSidebar
+              width={sidebarWidth}
+              messages={messages}
+              isGenerating={isGenerating}
+              hasExistingXml={Boolean(currentXml)}
+              onSendMessage={handleSendMessage}
+              onNewChat={handleNewDiagram}
+              onSelectQuickPrompt={handleSendMessage}
+              onRestoreXml={handleRestoreXml}
+              onOpenSettings={() => setIsSettingsOpen(true)}
+              onSwitchToDemo={handleSwitchToDemo}
+              onToggleCollapse={() => setIsSidebarCollapsed(true)}
+              onImportFile={handleImportFile}
+            />
+          </>
+        )}
       </div>
 
       {/* Modals & Drawers */}

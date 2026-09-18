@@ -4,17 +4,14 @@ import {
   Download,
   ExternalLink,
   Code2,
-  LayoutGrid,
   FileDown,
   Layers,
-  Palette,
   History,
   Search,
-  Upload,
-  ChevronDown
+  Upload
 } from 'lucide-react';
-import type { LLMConfig, AppUpdateInfo, ColorPalette } from '../types';
-import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl, COLOR_PALETTES } from '../services/xmlParser';
+import type { LLMConfig, AppUpdateInfo } from '../types';
+import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../services/xmlParser';
 import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
 
 interface NavbarProps {
@@ -24,10 +21,10 @@ interface NavbarProps {
   historyCount?: number;
   onOpenSettings: () => void;
   onOpenXmlEditor: () => void;
-  onOpenTemplates: () => void;
+  onOpenTemplates?: () => void;
   onOpenHistory?: () => void;
   onOpenCommandPalette?: () => void;
-  onApplyPalette?: (palette: ColorPalette) => void;
+  onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
 }
 
@@ -38,15 +35,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   historyCount = 0,
   onOpenSettings,
   onOpenXmlEditor,
-  onOpenTemplates,
   onOpenHistory,
   onOpenCommandPalette,
-  onApplyPalette,
   onImportFile,
 }) => {
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
-  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
-  const paletteRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -55,17 +48,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         setUpdateInfo(info);
       }
     });
-  }, []);
-
-  // Close palette dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (paletteRef.current && !paletteRef.current.contains(e.target as Node)) {
-        setIsPaletteOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const handleDownloadDrawio = () => {
@@ -176,55 +158,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Action Buttons */}
       <div className="flex items-center space-x-1.5">
-        {/* Templates */}
-        <button
-          onClick={onOpenTemplates}
-          className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition"
-          title="Browse preset templates"
-        >
-          <LayoutGrid className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
-          <span className="hidden sm:inline">Templates</span>
-        </button>
-
-        {/* Color Palette Switcher Dropdown */}
-        {onApplyPalette && (
-          <div className="relative" ref={paletteRef}>
-            <button
-              onClick={() => setIsPaletteOpen(!isPaletteOpen)}
-              className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-normal bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition"
-              title="Apply color theme palette to diagram"
-            >
-              <Palette className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
-              <span className="hidden lg:inline">Theme</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            </button>
-
-            {isPaletteOpen && (
-              <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-lg shadow-xl py-1 z-50 text-xs animate-in fade-in zoom-in-95">
-                <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-400 dark:text-[#a1a1aa] uppercase tracking-wider border-b border-slate-100 dark:border-[#27272a]">
-                  Diagram Themes
-                </div>
-                {(Object.entries(COLOR_PALETTES) as [ColorPalette, typeof COLOR_PALETTES[ColorPalette]][]).map(([key, pal]) => (
-                  <button
-                    key={key}
-                    onClick={() => {
-                      onApplyPalette(key);
-                      setIsPaletteOpen(false);
-                    }}
-                    className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-left transition"
-                  >
-                    <span className="text-slate-700 dark:text-[#f5f5f7]">{pal.name}</span>
-                    <span
-                      className="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-[#3f3f46] shrink-0"
-                      style={{ backgroundColor: pal.bgHex }}
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Version History Button */}
         {onOpenHistory && (
           <button
