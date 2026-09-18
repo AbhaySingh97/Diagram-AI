@@ -219,8 +219,8 @@ export function repairAndValidateXml(xml: string): string {
     if (!s.includes('endArrow='))          s += ';endArrow=classic;endFill=1;';
     if (!s.includes('strokeWidth='))       s += ';strokeWidth=2;';
     if (!s.includes('labelBackgroundColor=')) s += ';labelBackgroundColor=#ffffff;labelBorderColor=none;';
-    // Trim leading semicolon
-    s = s.replace(/^;+/, '');
+    // Trim duplicate/leading semicolons
+    s = s.replace(/;+/g, ';').replace(/^;+/, '').replace(/;+$/, '');
 
     if (styleMatch) {
       return `<mxCell${attrs.replace(/style="[^"]*"/i, `style="${s}"`)}>`;
@@ -228,6 +228,46 @@ export function repairAndValidateXml(xml: string): string {
       return `<mxCell${attrs} style="${s}">`;
     }
   });
+
+  // Single-pass vertex style enhancement — ensures html=1 and whiteSpace=wrap for proper text wrapping & HTML rendering
+  cleaned = cleaned.replace(/<mxCell([^>]*?vertex="1"[^>]*?)>/gi, (_match, attrs) => {
+    const styleMatch = attrs.match(/style="([^"]*)"/i);
+    let s = styleMatch ? styleMatch[1] : '';
+
+    if (!s.includes('html='))            s += ';html=1;';
+    if (!s.includes('whiteSpace='))     s += ';whiteSpace=wrap;';
+    if (!s.includes('overflow='))       s += ';overflow=hidden;';
+
+    // Trim duplicate/leading semicolons
+    s = s.replace(/;+/g, ';').replace(/^;+/, '').replace(/;+$/, '');
+
+    if (styleMatch) {
+      return `<mxCell${attrs.replace(/style="[^"]*"/i, `style="${s}"`)}>`;
+    } else {
+      return `<mxCell${attrs} style="${s}">`;
+    }
+  });
+
+  // Auto-expand node geometry for rich multi-line content (UML classes, ERD tables, spec nodes)
+  cleaned = cleaned.replace(
+    /(<mxCell[^>]*?value="([^"]*)"[^>]*?vertex="1"[^>]*?>[\s\S]*?<mxGeometry[^>]*?width=")([\d.]+)"(\s+height=")([\d.]+)"/gi,
+    (_match, p1, val, p3, p4, p5) => {
+      let lineCount = (val.match(/<br\s*\/?>|\n|&lt;br\s*\/?&gt;/gi) || []).length + 1;
+      let textLength = val.replace(/<[^>]*>|&[a-z]+;/gi, '').length;
+      let w = parseFloat(p3);
+      let h = parseFloat(p5);
+
+      if (lineCount >= 4 || textLength > 90) {
+        w = Math.max(w, 240);
+        h = Math.max(h, Math.min(280, 50 + lineCount * 22));
+      } else if (lineCount >= 2 || textLength > 35) {
+        w = Math.max(w, 190);
+        h = Math.max(h, 85);
+      }
+
+      return `${p1}${w}"${p4}${h}"`;
+    }
+  );
 
   // Parse existing vertices & edges
   const vertexRegex = /<mxCell([^>]*?id="([^"]+)"[^>]*?vertex="1"[^>]*?)>[\s\S]*?<mxGeometry([^>]*?x="([-\d.]+)"[^>]*?y="([-\d.]+)"[^>]*?width="([-\d.]+)"[^>]*?height="([-\d.]+)"[^>]*?)\/>/gi;
