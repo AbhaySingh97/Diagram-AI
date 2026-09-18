@@ -11,6 +11,9 @@ import { HistoryDrawerModal } from './components/HistoryDrawerModal';
 import { CloudDiagramsModal } from './components/CloudDiagramsModal';
 import { WelcomePage } from './components/WelcomePage';
 import { DocumentUploadModal } from './components/DocumentUploadModal';
+import { PricingModal } from './components/PricingModal';
+import { UpgradePromptModal } from './components/UpgradePromptModal';
+import { fetchUserEntitlement, type UserEntitlementResponse } from './services/apiClient';
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
@@ -197,6 +200,17 @@ export function App() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
+  const [isPricingOpen, setIsPricingOpen] = useState(false);
+  const [backendEntitlement, setBackendEntitlement] = useState<UserEntitlementResponse | null>(null);
+  const [lockedFeatureModal, setLockedFeatureModal] = useState<{
+    isOpen: boolean;
+    featureName: string;
+    requiredPlan: 'BASIC' | 'ENGINEER' | 'PREMIUM';
+  }>({
+    isOpen: false,
+    featureName: '',
+    requiredPlan: 'BASIC'
+  });
 
   // Firebase Authentication & Cloud Sync States
   const [user, setUser] = useState<User | null>(null);
@@ -204,6 +218,22 @@ export function App() {
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [cloudDiagramCount, setCloudDiagramCount] = useState<number>(0);
   const [syncStatus, setSyncStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const refreshBackendEntitlement = useCallback(async () => {
+    try {
+      const data = await fetchUserEntitlement();
+      setBackendEntitlement(data);
+    } catch {
+      // Fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      refreshBackendEntitlement();
+    }
+  }, [user, refreshBackendEntitlement]);
+
 
   // Subscribe to Firebase Auth State
   useEffect(() => {
@@ -691,6 +721,8 @@ export function App() {
         user={user}
         isSyncing={isSyncing}
         cloudDiagramCount={cloudDiagramCount}
+        currentPlan={backendEntitlement?.plan || 'TRIAL'}
+        onOpenPricing={() => setIsPricingOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenXmlEditor={() => setIsXmlEditorOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
@@ -893,6 +925,22 @@ export function App() {
           onGenerate={handleDocumentGenerate}
         />
       )}
+
+      <PricingModal
+        isOpen={isPricingOpen}
+        onClose={() => setIsPricingOpen(false)}
+        entitlement={backendEntitlement}
+        onRefreshEntitlement={refreshBackendEntitlement}
+      />
+
+      <UpgradePromptModal
+        isOpen={lockedFeatureModal.isOpen}
+        featureName={lockedFeatureModal.featureName}
+        requiredPlan={lockedFeatureModal.requiredPlan}
+        currentPlan={backendEntitlement?.plan || 'TRIAL'}
+        onClose={() => setLockedFeatureModal((prev) => ({ ...prev, isOpen: false }))}
+        onOpenPricing={() => setIsPricingOpen(true)}
+      />
     </div>
   );
 }

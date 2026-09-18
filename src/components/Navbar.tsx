@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Settings,
   Download,
@@ -32,12 +32,14 @@ interface NavbarProps {
   isSyncing?: boolean;
   cloudDiagramCount?: number;
   currentDiagramId?: string | null;
+  currentPlan?: string;
   onOpenSettings: () => void;
   onOpenXmlEditor: () => void;
   onOpenTemplates?: () => void;
   onOpenHistory?: () => void;
   onOpenCommandPalette?: () => void;
   onOpenCloudDiagrams?: () => void;
+  onOpenPricing?: () => void;
   onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
   onRenameTitle?: (newTitle: string) => void;
@@ -51,11 +53,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   user = null,
   isSyncing = false,
   cloudDiagramCount = 0,
+  currentPlan = 'TRIAL',
   onOpenSettings,
   onOpenXmlEditor,
   onOpenHistory,
   onOpenCommandPalette,
   onOpenCloudDiagrams,
+  onOpenPricing,
   onImportFile,
   onRenameTitle,
 }) => {
@@ -360,6 +364,25 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Update:</span>
             <span>v{updateInfo.latestVersion}</span>
+          </button>
+        )}
+
+        {/* Subscription Plan Badge */}
+        {onOpenPricing && (
+          <button
+            onClick={onOpenPricing}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold transition shadow-xs ${
+              currentPlan === 'PREMIUM'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
+                : currentPlan === 'ENGINEER'
+                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white'
+                : currentPlan === 'BASIC'
+                ? 'bg-indigo-600 text-white'
+                : 'bg-slate-100 dark:bg-[#18181b] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a]'
+            }`}
+            title="Manage Subscription & Billing"
+          >
+            <span className="uppercase tracking-wider text-[10px]">{currentPlan}</span>
           </button>
         )}
 

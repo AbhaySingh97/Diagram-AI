@@ -1,0 +1,111 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                     String         @id @default(uuid())
+  email                  String         @unique
+  passwordHash           String
+  role                   String         @default("USER") // "USER" | "ADMIN"
+  isEmailVerified        Boolean        @default(false)
+  emailVerificationToken String?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  trialRecord            TrialRecord?
+  subscription           Subscription?
+  payments               Payment[]
+  usageRecords           UsageRecord[]
+  userApiKeys            UserApiKey[]
+  files                  FileRecord[]
+}
+
+model TrialRecord {
+  id             String   @id @default(uuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trialStartedAt DateTime @default(now())
+  trialExpiresAt DateTime
+  trialUsed      Boolean  @default(true)
+  ipHash         String?
+  createdAt      DateTime @default(now())
+}
+
+model Subscription {
+  id                     String    @id @default(uuid())
+  userId                 String    @unique
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                   String    @default("TRIAL") // "TRIAL" | "BASIC" | "ENGINEER" | "PREMIUM"
+  status                 String    @default("ACTIVE") // "ACTIVE" | "HALTED" | "CANCELLED" | "EXPIRED"
+  razorpaySubscriptionId String?   @unique
+  razorpayCustomerId     String?
+  startDate              DateTime  @default(now())
+  expiryDate             DateTime?
+  renewalDate            DateTime?
+  cancellationDate       DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+}
+
+model Payment {
+  id                     String   @id @default(uuid())
+  userId                 String
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  razorpayPaymentId      String   @unique
+  razorpaySubscriptionId String?
+  amount                 Int      // in paise
+  currency               String   @default("INR")
+  status                 String   // "captured" | "failed" | "refunded"
+  createdAt              DateTime @default(now())
+}
+
+model UsageRecord {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String   // "groq" | "google" | "openrouter" | "lmstudio" | "ollama"
+  feature      String   // "generation" | "document_processing" | "export" | "import"
+  requestCount Int      @default(1)
+  tokensUsed   Int      @default(0)
+  periodStart  DateTime
+  periodEnd    DateTime
+  createdAt    DateTime @default(now())
+}
+
+model WebhookEvent {
+  id          String   @id @default(uuid())
+  eventId     String   @unique
+  eventType   String
+  payloadHash String
+  processed   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model UserApiKey {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String   // "groq" | "google" | "openrouter"
+  encryptedKey String
+  iv           String
+  authTag      String
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, provider])
+}
+
+model FileRecord {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName    String
+  fileSize    Int
+  mimeType    String
+  storagePath String
+  createdAt   DateTime @default(now())
+}
