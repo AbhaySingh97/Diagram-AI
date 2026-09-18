@@ -656,11 +656,12 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                   <Type className="w-3.5 h-3.5 text-slate-500" />
                   <span>UI Font Size &amp; Scaling</span>
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
                     { id: 'small', label: 'Compact', sample: '12px', desc: 'Maximum screen space' },
                     { id: 'medium', label: 'Standard', sample: '14px', desc: 'Default readability' },
-                    { id: 'large', label: 'Comfortable', sample: '16px', desc: 'Larger text & controls' }
+                    { id: 'large', label: 'Comfortable', sample: '16px', desc: 'Larger text & controls' },
+                    { id: 'xlarge', label: 'Extra Large', sample: '24px', desc: 'High visibility mode' }
                   ].map((f) => {
                     const isSelected = prefsForm.fontSize === f.id;
                     return (

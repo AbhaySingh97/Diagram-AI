@@ -58,6 +58,8 @@ export function App() {
       document.documentElement.style.fontSize = '12px';
     } else if (preferences.fontSize === 'large') {
       document.documentElement.style.fontSize = '16px';
+    } else if (preferences.fontSize === 'xlarge') {
+      document.documentElement.style.fontSize = '24px';
     } else {
       document.documentElement.style.fontSize = '14px';
     }

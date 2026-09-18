@@ -37,7 +37,7 @@ export interface DiagramHistoryItem {
 export type DiagramCategory = 'architecture' | 'flowchart' | 'sequence' | 'erd' | 'mindmap' | 'network' | 'cicd';
 
 export type AppTheme = 'light' | 'dark' | 'system';
-export type FontSizeSetting = 'small' | 'medium' | 'large';
+export type FontSizeSetting = 'small' | 'medium' | 'large' | 'xlarge';
 
 export type ColorPalette = 'default' | 'ocean' | 'emerald' | 'amber' | 'purple' | 'cyberpunk' | 'monochrome';
 
