@@ -171,12 +171,17 @@ The user wants to iteratively modify, extend, or update this existing diagram. K
     }
   } catch (err: any) {
     const msg = err.message || '';
-    // Do NOT swallow auth errors, missing keys, or local connection errors
+    // Do NOT swallow auth errors, missing keys, invalid requests, or local connection errors
     if (
       msg.includes('API Key is missing') ||
       msg.includes('401') ||
+      msg.includes('400') ||
+      msg.includes('403') ||
+      msg.includes('Gemini Error') ||
+      msg.includes('Gemini API Error') ||
       msg.includes('Unauthorized') ||
       msg.includes('Invalid API Key') ||
+      msg.includes('API key not valid') ||
       msg.includes('No model is currently loaded') ||
       msg.includes('Could not reach LM Studio') ||
       msg.includes('Could not reach Ollama')
@@ -342,6 +347,54 @@ async function callOpenAICompatibleApi(
   }
 }
 
+function formatGeminiContents(
+  prompt: string,
+  history: ChatMessage[]
+): Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> {
+  const sanitized: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+
+  // Filter out non-user/assistant messages or empty/welcome messages
+  const validHistory = history.filter(
+    (m) =>
+      (m.role === 'user' || m.role === 'assistant') &&
+      m.content &&
+      !m.content.includes('Welcome to **Draw.io AI**') &&
+      !m.content.includes('*(Cloud API hit rate limit')
+  );
+
+  // Take the last 4 valid messages
+  const recent = validHistory.slice(-4);
+
+  for (const m of recent) {
+    const role: 'user' | 'model' = m.role === 'assistant' ? 'model' : 'user';
+    // Gemini strictly requires the FIRST turn to be 'user'
+    if (sanitized.length === 0 && role !== 'user') {
+      continue;
+    }
+    // Gemini strictly forbids consecutive turns of the same role
+    if (sanitized.length > 0 && sanitized[sanitized.length - 1].role === role) {
+      sanitized[sanitized.length - 1].parts[0].text += `\n\n${m.content}`;
+    } else {
+      sanitized.push({
+        role,
+        parts: [{ text: m.content }]
+      });
+    }
+  }
+
+  // Add the current user prompt
+  if (sanitized.length > 0 && sanitized[sanitized.length - 1].role === 'user') {
+    sanitized[sanitized.length - 1].parts[0].text += `\n\n${prompt}`;
+  } else {
+    sanitized.push({
+      role: 'user',
+      parts: [{ text: prompt }]
+    });
+  }
+
+  return sanitized;
+}
+
 async function callGeminiApi(
   prompt: string,
   history: ChatMessage[],
@@ -356,16 +409,7 @@ async function callGeminiApi(
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
-  const contents = [
-    ...history.slice(-4).map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }]
-    })),
-    {
-      role: 'user',
-      parts: [{ text: prompt }]
-    }
-  ];
+  const contents = formatGeminiContents(prompt, history);
 
   const response = await fetch(url, {
     method: 'POST',
@@ -384,7 +428,14 @@ async function callGeminiApi(
 
   if (!response.ok) {
     const errText = await response.text();
-    throw new Error(`Gemini API Error (${response.status}): ${errText}`);
+    let msg = `Gemini API Error (${response.status}): ${errText}`;
+    try {
+      const parsed = JSON.parse(errText);
+      if (parsed?.error?.message) {
+        msg = `Gemini Error (${response.status}): ${parsed.error.message}`;
+      }
+    } catch {}
+    throw new Error(msg);
   }
 
   const data = await response.json();

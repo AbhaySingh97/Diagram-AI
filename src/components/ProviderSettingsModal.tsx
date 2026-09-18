@@ -223,7 +223,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
             <Settings className="w-4 h-4 text-slate-700 dark:text-slate-300" />
             <div className="flex items-center space-x-1.5">
               <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">Settings &amp; Preferences</h2>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v1.0.7</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v1.0.8</span>
             </div>
           </div>
 
@@ -565,7 +565,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Diagram AI Desktop</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Current App Build: <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">v1.0.7</span></p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Current App Build: <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">v1.0.8</span></p>
                   </div>
                   <a
                     href="https://github.com/AbhaySingh97/Diagram-AI/releases/latest"
