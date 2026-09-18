@@ -8,7 +8,6 @@ import {
   History,
   Search,
   Upload,
-  Share2,
   Image,
   Pencil,
   Check,
@@ -20,7 +19,6 @@ import type { LLMConfig, AppUpdateInfo, PlanType } from '../types';
 import type { User } from 'firebase/auth';
 import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../services/xmlParser';
 import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
-import { encodeDiagramToUrl, copyToClipboard } from '../services/shareService';
 import { UserProfileDropdown } from './UserProfileDropdown';
 import { BrandLogo } from './BrandLogo';
 
@@ -71,7 +69,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(diagramTitle);
-  const [shareCopied, setShareCopied] = useState(false);
   const [pngExporting, setPngExporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -142,16 +139,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     e.target.value = '';
   };
 
-  const handleShare = async () => {
-    if (!currentXml) return;
-    const url = encodeDiagramToUrl(currentXml);
-    const ok = await copyToClipboard(url);
-    if (ok) {
-      setShareCopied(true);
-      setTimeout(() => setShareCopied(false), 2500);
-    }
-  };
-
   const handleExportPng = () => {
     if (!currentXml || pngExporting) return;
     if (!isExportAllowed) {
@@ -159,16 +146,54 @@ export const Navbar: React.FC<NavbarProps> = ({
       return;
     }
     setPngExporting(true);
-    // Send export message to the embedded Draw.io iframe
+
+    const onExportReceived = (event: MessageEvent) => {
+      if (!event.data || typeof event.data !== 'string') return;
+      try {
+        const data = JSON.parse(event.data);
+        if (data.event === 'export' && data.data) {
+          window.removeEventListener('message', onExportReceived);
+          setPngExporting(false);
+
+          let dataUrl = data.data;
+          if (!dataUrl.startsWith('data:')) {
+            dataUrl = `data:image/${data.format || 'png'};base64,${data.data}`;
+          }
+
+          const filename = `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.${data.format || 'png'}`;
+          const a = document.createElement('a');
+          a.href = dataUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }
+      } catch {
+        // Ignore non-json postMessages
+      }
+    };
+
+    window.addEventListener('message', onExportReceived);
+
     const iframe = document.querySelector('iframe[title="Draw.io Diagram Editor"]') as HTMLIFrameElement;
     if (iframe?.contentWindow) {
       iframe.contentWindow.postMessage(
-        JSON.stringify({ action: 'export', format: 'png', scale: 2, transparent: false }),
+        JSON.stringify({
+          action: 'export',
+          format: 'png',
+          xml: currentXml,
+          scale: 2,
+          transparent: false,
+          border: 10
+        }),
         '*'
       );
     }
-    // Reset after 3 seconds (the iframe handles the download)
-    setTimeout(() => setPngExporting(false), 3000);
+
+    setTimeout(() => {
+      window.removeEventListener('message', onExportReceived);
+      setPngExporting(false);
+    }, 6000);
   };
 
   const handleTitleCommit = () => {
@@ -297,22 +322,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {historyCount}
               </span>
             )}
-          </button>
-        )}
-
-        {/* Share Button */}
-        {currentXml && (
-          <button
-            onClick={handleShare}
-            className={`flex items-center space-x-1 px-2 py-1 rounded text-xs font-normal border transition ${
-              shareCopied
-                ? 'bg-green-50 dark:bg-green-900/20 border-green-300 dark:border-green-700 text-green-700 dark:text-green-400'
-                : 'bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border-slate-200 dark:border-[#27272a]'
-            }`}
-            title="Copy shareable link to clipboard"
-          >
-            {shareCopied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-            <span className="hidden lg:inline">{shareCopied ? 'Copied!' : 'Share'}</span>
           </button>
         )}
 

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 
 interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -12,7 +12,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   animated = true
 }) => {
   const sizeMap = {
-    sm: { icon: 'w-7 h-7', text: 'text-sm', sub: 'text-[9px]' },
+    sm: { icon: 'w-7 h-7', text: 'text-sm', sub: 'text-[8.5px]' },
     md: { icon: 'w-10 h-10', text: 'text-lg', sub: 'text-[10px]' },
     lg: { icon: 'w-14 h-14', text: 'text-2xl', sub: 'text-xs' },
     xl: { icon: 'w-20 h-20', text: 'text-4xl', sub: 'text-sm' }
@@ -21,7 +21,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const s = sizeMap[size];
 
   return (
-    <div className="flex items-center gap-3 select-none">
+    <div className="flex items-center gap-2.5 select-none shrink-0">
       {/* 3D Holographic Isometric Icon */}
       <div className={`relative ${s.icon} shrink-0 flex items-center justify-center`}>
         {/* Ambient Glow */}
@@ -68,8 +68,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
       {/* Brand Typography */}
       {showText && (
-        <div className="flex flex-col">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-col min-w-0 shrink-0 justify-center">
+          <div className="flex items-center gap-1.5 leading-none">
             <span className={`${s.text} font-black tracking-tight text-white font-sans bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-100 to-slate-300 drop-shadow-sm`}>
               Diagram
             </span>
@@ -77,7 +77,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
               AI
             </span>
           </div>
-          <span className={`${s.sub} font-mono uppercase tracking-widest text-indigo-400/90 font-semibold`}>
+          <span className={`${s.sub} font-mono uppercase tracking-wider text-indigo-400/90 font-semibold whitespace-nowrap leading-none mt-0.5`}>
             Neural Architecture Studio
           </span>
         </div>
