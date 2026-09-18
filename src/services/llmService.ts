@@ -348,7 +348,7 @@ async function callGeminiApi(
   config: LLMConfig,
   systemPrompt: string
 ): Promise<{ textResponse: string; xml: string | null }> {
-  const model = config.model || 'gemini-1.5-flash';
+  const model = config.model || 'gemini-2.0-flash';
   const apiKey = config.apiKey.trim();
   if (!apiKey) {
     throw new Error('Gemini API Key is missing. Please enter your API key in Settings.');
@@ -363,7 +363,7 @@ async function callGeminiApi(
     })),
     {
       role: 'user',
-      parts: [{ text: `${systemPrompt}\n\nUser Request: ${prompt}` }]
+      parts: [{ text: prompt }]
     }
   ];
 
@@ -371,10 +371,13 @@ async function callGeminiApi(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      system_instruction: {
+        parts: [{ text: systemPrompt }]
+      },
       contents,
       generationConfig: {
         temperature: config.temperature ?? 0.2,
-        maxOutputTokens: 4096
+        maxOutputTokens: 8192
       }
     })
   });
@@ -387,6 +390,10 @@ async function callGeminiApi(
   const data = await response.json();
   const content = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
   const xml = extractXmlFromResponse(content);
+
+  if (!xml) {
+    throw new Error('AI model responded, but did not output a valid Draw.io XML diagram.');
+  }
 
   return {
     textResponse: content,

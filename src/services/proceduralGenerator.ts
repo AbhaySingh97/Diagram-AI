@@ -1,16 +1,22 @@
 /**
  * Universal Natural Language Architecture Compiler & Dynamic Diagram Generator.
- * Parses multi-layer architectures, pipelines, microservices, database schemas,
- * and entity flows into fully connected, beautifully styled Draw.io XML diagrams.
+ * Parses multi-step pipelines, flowcharts, branching decisions, microservices, 
+ * database schemas, and multi-tier architectures into 100% connected, beautifully styled Draw.io XML diagrams.
  */
+
 export function generateProceduralDiagram(prompt: string): { xml: string; description: string } {
   const cleanPrompt = prompt.trim();
-  
+
   // Extract overall diagram title
   let diagramTitle = 'System Architecture';
-  const titleMatch = cleanPrompt.match(/^(?:create|draw|design|build|generate|make)?\s*([A-Za-z0-9_\-\s]{3,35}?)(?::|--|\s+architecture|\s+diagram|\s+flow|\s+pipeline)/i);
+  const titleMatch = cleanPrompt.match(
+    /^(?:create|draw|design|build|generate|make)?\s*([A-Za-z0-9_\-\s]{3,40}?)(?::|--|\s+architecture|\s+diagram|\s+process|\s+flow|\s+pipeline)/i
+  );
   if (titleMatch && titleMatch[1].trim().length > 2) {
-    diagramTitle = titleMatch[1].trim() + ' Architecture';
+    diagramTitle = titleMatch[1].trim();
+    if (!/diagram|process|flow|pipeline|architecture/i.test(diagramTitle)) {
+      diagramTitle += ' Process Flow';
+    }
   } else {
     const firstColon = cleanPrompt.indexOf(':');
     if (firstColon > 3 && firstColon < 45) {
@@ -18,34 +24,265 @@ export function generateProceduralDiagram(prompt: string): { xml: string; descri
     }
   }
 
-  // Check if prompt describes a multi-layer / tiered architecture (e.g. "Layer 1 ... Layer 2 ... Layer 3")
-  const layerMatches = [...cleanPrompt.matchAll(/(?:Layer|Tier|Stage|Phase|Level)\s*(\d+|[A-ZIVX]+)[:\s\-]+([^,;\(\)]+)(?:\(([^)]+)\)|([^,;]+(?:->[^,;]+)?))/gi)];
+  // 1. Check for Step-by-Step / Pipeline / Sequential Process (e.g. "start with ... followed by ... branching into ...")
+  const isSequentialProcess =
+    /step-by-step|horizontal|left to right|pipeline|process flow|start with|connecting with|followed by|leading into|proceeding into|flowing through|passing into|branching into/i.test(
+      cleanPrompt
+    ) || cleanPrompt.includes('->') || cleanPrompt.includes('-->');
+
+  if (isSequentialProcess) {
+    const pipeline = parseSequentialProcess(cleanPrompt);
+    if (pipeline.steps.length >= 2) {
+      return generateSequentialProcessDiagram(diagramTitle, pipeline);
+    }
+  }
+
+  // 2. Check if prompt describes a multi-layer / tiered architecture (e.g. "Tier 1: ... Tier 2: ...")
+  const layerMatches = [
+    ...cleanPrompt.matchAll(
+      /(?:Layer|Tier|Level)\s*(\d+|[A-ZIVX]+)[:\s\-]+([^,;\(\)]+)(?:\(([^)]+)\)|([^,;]+(?:->[^,;]+)?))/gi
+    )
+  ];
 
   if (layerMatches.length >= 2) {
     return generateLayeredArchitectureDiagram(diagramTitle, layerMatches);
   }
 
-  // Check if prompt describes a linear pipeline (e.g. "A -> B -> C -> D")
-  if (cleanPrompt.includes('->') || cleanPrompt.includes('-->') || cleanPrompt.includes('==>')) {
-    return generatePipelineDiagram(diagramTitle, cleanPrompt);
-  }
-
-  // General Component Diagram
+  // 3. General Component Diagram
   return generateComponentArchitectureDiagram(diagramTitle, cleanPrompt);
 }
 
-interface LayerParsed {
-  layerNumber: string;
-  title: string;
-  nodes: string[];
-  subPipelines?: { from: string[]; to: string }[];
+interface ParsedStep {
+  name: string;
+  description?: string;
+  isDecision?: boolean;
+}
+
+interface ParsedBranch {
+  name: string;
+  description?: string;
+  condition: string;
+  type: 'success' | 'danger' | 'neutral';
+}
+
+interface ParsedProcess {
+  steps: ParsedStep[];
+  branches: ParsedBranch[];
+  isHorizontal: boolean;
+}
+
+/**
+ * Intelligent natural language parser for sequential workflows, pipelines, and branching processes.
+ */
+function parseSequentialProcess(prompt: string): ParsedProcess {
+  const isHorizontal = !/vertical|top to bottom/i.test(prompt);
+  const steps: ParsedStep[] = [];
+  const branches: ParsedBranch[] = [];
+
+  // Check for branching condition at the end (e.g. "and finally branching into "Safe Drinking Water" if quality passes or "Reject Drain" if unsafe")
+  const branchMatch = prompt.match(/branching into ["']?([^"']+)["']?\s*(?:if|\(|when)\s*([^,;()]+?)(?:\)|,|\sor)\s*(?:into\s*)?["']?([^"']+)["']?\s*(?:if|\(|when)\s*([^,;.()]+)/i);
+  let mainPrompt = prompt;
+
+  if (branchMatch) {
+    const branch1Name = branchMatch[1].trim();
+    const branch1Cond = branchMatch[2].trim().replace(/^quality\s+/i, '');
+    const branch2Name = branchMatch[3].trim();
+    const branch2Cond = branchMatch[4].trim();
+
+    const isB1Success = /pass|safe|ok|success|valid|true|yes|clean/i.test(branch1Cond + ' ' + branch1Name);
+    const isB2Danger = /fail|unsafe|reject|error|invalid|false|no|drain/i.test(branch2Cond + ' ' + branch2Name);
+
+    branches.push({
+      name: branch1Name,
+      condition: branch1Cond.includes('pass') || isB1Success ? 'Quality Passes (Safe)' : branch1Cond,
+      type: isB1Success ? 'success' : 'neutral'
+    });
+
+    branches.push({
+      name: branch2Name,
+      condition: branch2Cond.includes('unsafe') || isB2Danger ? 'Unsafe (Reject)' : branch2Cond,
+      type: isB2Danger ? 'danger' : 'neutral'
+    });
+
+    // Remove branching clause from main step extraction
+    mainPrompt = prompt.slice(0, branchMatch.index);
+  }
+
+  // Extract quoted or parenthesized steps: e.g. "Stage 1: Sediment Filter" (removes dirt, sand, and rust)
+  const quotedStepRegex = /["']([^"']{3,60})["'](?:\s*\(([^)]+)\))?/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = quotedStepRegex.exec(mainPrompt)) !== null) {
+    const rawName = match[1].trim();
+    const rawDesc = match[2]?.trim();
+
+    // Avoid adding diagram meta instructions as steps
+    if (/^(diagram|process|system|vitalis|pipeline|block diagram)$/i.test(rawName)) {
+      continue;
+    }
+
+    steps.push({
+      name: rawName,
+      description: rawDesc
+    });
+  }
+
+  // If no quotes were used, split by standard sequence delimiters
+  if (steps.length < 2) {
+    const arrowParts = mainPrompt.split(/(?:->|-->|==>|\b(?:then|followed by|leading into|proceeding into|flowing through|passing into|connecting with an arrow to)\b)/i);
+    arrowParts.forEach((part) => {
+      const clean = part
+        .replace(/^(create|draw|design|build|start with|showing|step-by-step)\s+/i, '')
+        .replace(/^[,\s;:\-]+|[,\s;:\-]+$/g, '')
+        .trim();
+
+      if (clean.length > 2 && !/^(horizontal|vertical|left to right|block diagram)$/i.test(clean)) {
+        // Check for parenthetical description
+        const parenMatch = clean.match(/^([^(]+)\(([^)]+)\)$/);
+        if (parenMatch) {
+          steps.push({
+            name: parenMatch[1].trim(),
+            description: parenMatch[2].trim()
+          });
+        } else {
+          steps.push({ name: clean });
+        }
+      }
+    });
+  }
+
+  return { steps, branches, isHorizontal };
+}
+
+function generateSequentialProcessDiagram(title: string, process: ParsedProcess): { xml: string; description: string } {
+  const { steps, branches } = process;
+  const nodeWidth = 190;
+  const nodeHeight = 75;
+  const pitchX = 240;
+
+  const totalCols = steps.length + (branches.length > 0 ? 1 : 0);
+  const totalWidth = Math.max(1200, totalCols * pitchX + 160);
+  const totalHeight = branches.length > 0 ? 440 : 360;
+
+  let nodesXml = '';
+  let edgesXml = '';
+  const nodeIds: string[] = [];
+
+  const startY = branches.length > 0 ? 170 : 140;
+
+  steps.forEach((step, idx) => {
+    const id = `node_step_${idx + 1}`;
+    nodeIds.push(id);
+
+    const x = 50 + idx * pitchX;
+    const y = startY;
+    const style = getProcessNodeStyle(step.name, idx);
+
+    let label = `&lt;b&gt;${escapeXml(step.name)}&lt;/b&gt;`;
+    if (step.description) {
+      label += `&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #64748b; font-weight: normal;&quot;&gt;${escapeXml(
+        step.description
+      )}&lt;/font&gt;`;
+    }
+
+    nodesXml += `
+        <mxCell id="${id}" value="${label}" style="${style}" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+
+    if (idx > 0) {
+      const prevId = nodeIds[idx - 1];
+      edgesXml += `
+        <mxCell id="e_step_${idx}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="${prevId}" target="${id}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+    }
+  });
+
+  // Render branching outcomes
+  if (branches.length > 0 && nodeIds.length > 0) {
+    const lastNodeId = nodeIds[nodeIds.length - 1];
+    const lastX = 50 + (steps.length - 1) * pitchX;
+    const branchX = lastX + pitchX;
+
+    branches.forEach((b, bIdx) => {
+      const branchId = `node_branch_${bIdx + 1}`;
+      const branchY = bIdx === 0 ? startY - 70 : startY + 70;
+
+      let bStyle = '';
+      let edgeStroke = '#475569';
+      let fontColor = '#0f172a';
+
+      if (b.type === 'success') {
+        bStyle = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#22c55e;strokeWidth=2;fontColor=#14532d;fontSize=12;fontStyle=1;';
+        edgeStroke = '#16a34a';
+        fontColor = '#15803d';
+      } else if (b.type === 'danger') {
+        bStyle = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#fef2f2;strokeColor=#ef4444;strokeWidth=2;fontColor=#7f1d1d;fontSize=12;fontStyle=1;';
+        edgeStroke = '#dc2626';
+        fontColor = '#b91c1c';
+      } else {
+        bStyle = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=2;fontColor=#0f172a;fontSize=12;fontStyle=1;';
+      }
+
+      let bLabel = `&lt;b&gt;${escapeXml(b.name)}&lt;/b&gt;`;
+      if (b.description) {
+        bLabel += `&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #64748b; font-weight: normal;&quot;&gt;${escapeXml(b.description)}&lt;/font&gt;`;
+      }
+
+      nodesXml += `
+        <mxCell id="${branchId}" value="${bLabel}" style="${bStyle}" vertex="1" parent="1">
+          <mxGeometry x="${branchX}" y="${branchY}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+
+      const exitY = bIdx === 0 ? '0.3' : '0.7';
+
+      edgesXml += `
+        <mxCell id="e_branch_${bIdx + 1}" value="${escapeXml(b.condition)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=${edgeStroke};strokeWidth=2;fontSize=11;fontStyle=1;fontColor=${fontColor};labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=1;exitY=${exitY};exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="${lastNodeId}" target="${branchId}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+    });
+  }
+
+  const xml = wrapInMxfile(title, totalWidth, totalHeight, nodesXml, edgesXml);
+  return {
+    xml,
+    description: `Generated **${title}** with ${steps.length} sequential stages${branches.length > 0 ? ` and ${branches.length} conditional branches` : ''}.`
+  };
+}
+
+function getProcessNodeStyle(name: string, index: number): string {
+  const lower = name.toLowerCase();
+
+  // Inlet / Raw source
+  if (index === 0 || /inlet|source|raw water|intake|start|input|entry/i.test(lower)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=2;fontColor=#1e3a8a;fontSize=12;fontStyle=1;';
+  }
+
+  // Sensor / Safety Valve / Meter / Quality
+  if (/sensor|valve|meter|quality|safety|monitor|smart/i.test(lower)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#f59e0b;strokeWidth=2;fontColor=#78350f;fontSize=12;fontStyle=1;';
+  }
+
+  // Disinfection / UV / RO Membrane / Specialized Filter
+  if (/uv|disinfection|ro membrane|reverse osmosis|radiation|laser|security/i.test(lower)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#8b5cf6;strokeWidth=2;fontColor=#581c87;fontSize=12;fontStyle=1;';
+  }
+
+  // Neutralization / Chemical / Calcite / Alumina / Arsenic Filter
+  if (/calcite|birm|alumina|arsenic|chemical|neutraliz|carbon|media/i.test(lower)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#10b981;strokeWidth=2;fontColor=#064e3b;fontSize=12;fontStyle=1;';
+  }
+
+  // Standard Stage
+  return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0284c7;strokeWidth=2;fontColor=#0369a1;fontSize=12;fontStyle=1;';
 }
 
 function generateLayeredArchitectureDiagram(
   mainTitle: string,
   layerMatches: RegExpMatchArray[]
 ): { xml: string; description: string } {
-  const layers: LayerParsed[] = [];
+  const layers: { layerNumber: string; title: string; nodes: string[] }[] = [];
 
   layerMatches.forEach((m) => {
     const num = m[1].trim();
@@ -53,23 +290,10 @@ function generateLayeredArchitectureDiagram(
     const innerContent = (m[3] || m[4] || '').trim();
 
     const nodes: string[] = [];
-    const subPipelines: { from: string[]; to: string }[] = [];
-
     if (innerContent.includes('->')) {
-      const parts = innerContent.split('->').map((p) => p.trim()).filter(Boolean);
-      if (parts.length >= 2) {
-        const fromItems = parts[0].split(',').map((s) => s.trim()).filter(Boolean);
-        const toTarget = parts[1].trim();
-        fromItems.forEach((f) => nodes.push(f));
-        nodes.push(toTarget);
-        subPipelines.push({ from: fromItems, to: toTarget });
-      } else {
-        parts.forEach((p) => nodes.push(p));
-      }
-    } else if (innerContent.includes(',')) {
-      innerContent.split(',').forEach((item) => {
-        const cleaned = item.replace(/^(and|with|including|such as)\s+/i, '').trim();
-        if (cleaned) nodes.push(cleaned);
+      innerContent.split('->').forEach((p) => {
+        const t = p.trim();
+        if (t) nodes.push(t);
       });
     } else if (innerContent) {
       nodes.push(innerContent);
@@ -79,37 +303,27 @@ function generateLayeredArchitectureDiagram(
 
     layers.push({
       layerNumber: num,
-      title: `Layer ${num}: ${layerName}`,
-      nodes: nodes.length > 0 ? nodes : [layerName],
-      subPipelines
+      title: `Tier ${num}: ${layerName}`,
+      nodes: nodes.length > 0 ? nodes : [layerName]
     });
   });
 
-  const maxNodesInLayer = Math.max(...layers.map((l) => l.nodes.length), 3);
-  const nodeWidth = 170;
-  const nodePitchX = 220;
-  const layerWidth = Math.max(900, maxNodesInLayer * nodePitchX + 80);
-  const layerHeight = 150;
-  const layerPitchY = 210;
+  const nodeWidth = 180;
+  const nodeHeight = 65;
+  const nodePitchX = 230;
+  const layerWidth = Math.max(900, Math.max(...layers.map((l) => l.nodes.length), 3) * nodePitchX + 80);
+  const layerPitchY = 180;
   const totalHeight = 80 + layers.length * layerPitchY + 60;
   const totalWidth = layerWidth + 80;
 
   let nodesXml = '';
   let edgesXml = '';
   let cellIdCounter = 10;
-
   const layerNodeIds: Record<number, string[]> = {};
 
   layers.forEach((layer, layerIdx) => {
-    const layerBoxId = `layer_box_${layerIdx + 1}`;
     const layerY = 80 + layerIdx * layerPitchY;
     layerNodeIds[layerIdx] = [];
-
-    // Layer container swimlane
-    nodesXml += `
-        <mxCell id="${layerBoxId}" value="&lt;b&gt;${escapeXml(layer.title)}&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#cbd5e1;strokeWidth=1.5;fontStyle=1;fontSize=12;fontColor=#1e293b;rounded=1;arcSize=3;startSize=28;collapsible=0;" vertex="1" parent="1">
-          <mxGeometry x="40" y="${layerY}" width="${layerWidth}" height="${layerHeight}" as="geometry" />
-        </mxCell>`;
 
     const count = layer.nodes.length;
     const startX = Math.max(60, 40 + Math.round((layerWidth - count * nodePitchX) / 2));
@@ -119,114 +333,36 @@ function generateLayeredArchitectureDiagram(
       layerNodeIds[layerIdx].push(nodeId);
 
       const nodeX = startX + nodeIdx * nodePitchX;
-      const nodeY = layerY + 50;
-
+      const nodeY = layerY + 20;
       const style = getNodeStyle(nodeName, layerIdx);
 
       nodesXml += `
-        <mxCell id="${nodeId}" value="${escapeXml(nodeName)}" style="${style}" vertex="1" parent="1">
-          <mxGeometry x="${nodeX}" y="${nodeY}" width="${nodeWidth}" height="65" as="geometry" />
+        <mxCell id="${nodeId}" value="&lt;b&gt;${escapeXml(nodeName)}&lt;/b&gt;" style="${style}" vertex="1" parent="1">
+          <mxGeometry x="${nodeX}" y="${nodeY}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
         </mxCell>`;
     });
-
-    // Sub-pipelines within layer (e.g. Sensors -> Sensor Acquisition Unit)
-    if (layer.subPipelines && layer.subPipelines.length > 0) {
-      layer.subPipelines.forEach((sp) => {
-        const targetIdx = layer.nodes.findIndex((n) => n === sp.to);
-        if (targetIdx !== -1) {
-          const targetId = layerNodeIds[layerIdx][targetIdx];
-          sp.from.forEach((fromName) => {
-            const fromIdx = layer.nodes.findIndex((n) => n === fromName);
-            if (fromIdx !== -1 && fromIdx !== targetIdx) {
-              const fromId = layerNodeIds[layerIdx][fromIdx];
-              edgesXml += `
-        <mxCell id="e_sub_${cellIdCounter++}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#64748b;strokeWidth=2;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="${fromId}" target="${targetId}">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>`;
-            }
-          });
-        }
-      });
-    }
   });
 
-  // Inter-layer directional connections
+  // Inter-layer connections
   for (let l = 0; l < layers.length - 1; l++) {
     const currentLayerNodes = layerNodeIds[l];
     const nextLayerNodes = layerNodeIds[l + 1];
 
     if (currentLayerNodes.length > 0 && nextLayerNodes.length > 0) {
-      // Connect last node of current layer to first node of next layer
-      const sourceId = currentLayerNodes[currentLayerNodes.length - 1] || currentLayerNodes[0];
+      const sourceId = currentLayerNodes[0];
       const targetId = nextLayerNodes[0];
 
       edgesXml += `
-        <mxCell id="e_layer_${l + 1}_${l + 2}" value="Flow &amp; Context" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#2563eb;strokeWidth=2;fontSize=11;labelBackgroundColor=#ffffff;labelBorderColor=none;fontColor=#1e40af;fontStyle=1;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;" edge="1" parent="1" source="${sourceId}" target="${targetId}">
+        <mxCell id="e_layer_${l + 1}_${l + 2}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${sourceId}" target="${targetId}">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>`;
-
-      // If multiple central hubs exist, connect them too (bottom→top)
-      if (currentLayerNodes.length > 1 && nextLayerNodes.length > 1) {
-        const midSrc = currentLayerNodes[Math.floor(currentLayerNodes.length / 2)];
-        const midTgt = nextLayerNodes[Math.floor(nextLayerNodes.length / 2)];
-        if (midSrc !== sourceId && midTgt !== targetId) {
-          edgesXml += `
-        <mxCell id="e_layer_mid_${l + 1}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=1.5;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;" edge="1" parent="1" source="${midSrc}" target="${midTgt}">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>`;
-        }
-      }
     }
   }
 
   const xml = wrapInMxfile(mainTitle, totalWidth, totalHeight, nodesXml, edgesXml);
   return {
     xml,
-    description: `Generated **${mainTitle}** with ${layers.length} structured layers and directional data flow.`
-  };
-}
-
-function generatePipelineDiagram(mainTitle: string, cleanPrompt: string): { xml: string; description: string } {
-  const steps = cleanPrompt
-    .split(/(?:->|-->|==>)/)
-    .map((s) => s.replace(/^(create|draw|design|build|pipeline)\s*/i, '').trim())
-    .filter(Boolean);
-
-  const nodeWidth = 170;
-  const nodeHeight = 65;
-  const pitchX = 230;
-  const totalWidth = Math.max(900, steps.length * pitchX + 120);
-  const totalHeight = 360;
-
-  let nodesXml = '';
-  let edgesXml = '';
-  const nodeIds: string[] = [];
-
-  steps.forEach((step, idx) => {
-    const id = `node_pipe_${idx + 1}`;
-    nodeIds.push(id);
-    const x = 60 + idx * pitchX;
-    const y = 140;
-    const style = getNodeStyle(step, idx);
-
-    nodesXml += `
-        <mxCell id="${id}" value="${escapeXml(step)}" style="${style}" vertex="1" parent="1">
-          <mxGeometry x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
-        </mxCell>`;
-
-    if (idx > 0) {
-      const prevId = nodeIds[idx - 1];
-      edgesXml += `
-        <mxCell id="e_p_${idx}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#2563eb;strokeWidth=2;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="${prevId}" target="${id}">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>`;
-    }
-  });
-
-  const xml = wrapInMxfile(mainTitle, totalWidth, totalHeight, nodesXml, edgesXml);
-  return {
-    xml,
-    description: `Generated **${mainTitle}** pipeline with ${steps.length} sequential processing stages.`
+    description: `Generated **${mainTitle}** with ${layers.length} architectural tiers.`
   };
 }
 
@@ -246,7 +382,8 @@ function generateComponentArchitectureDiagram(mainTitle: string, cleanPrompt: st
 
   const cols = items.length > 4 ? Math.ceil(items.length / 2) : items.length;
   const isMultiRow = items.length > 4;
-  const nodeWidth = 170;
+  const nodeWidth = 180;
+  const nodeHeight = 65;
   const nodePitchX = 230;
   const totalWidth = Math.max(900, cols * nodePitchX + 120);
   const totalHeight = isMultiRow ? 480 : 320;
@@ -266,14 +403,14 @@ function generateComponentArchitectureDiagram(mainTitle: string, cleanPrompt: st
     const style = getNodeStyle(item, idx);
 
     nodesXml += `
-        <mxCell id="${id}" value="${escapeXml(item)}" style="${style}" vertex="1" parent="1">
-          <mxGeometry x="${x}" y="${y}" width="${nodeWidth}" height="65" as="geometry" />
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(item)}&lt;/b&gt;" style="${style}" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
         </mxCell>`;
 
     if (idx > 0) {
       const prevId = nodeIds[idx - 1];
       edgesXml += `
-        <mxCell id="e_c_${idx}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="${prevId}" target="${id}">
+        <mxCell id="e_c_${idx}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="${prevId}" target="${id}">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>`;
     }
@@ -296,17 +433,17 @@ function getNodeStyle(name: string, layerIndex = 0): string {
 
   // Sensors / IoT / Stream / Queue
   if (/sensor|sensing|tds|turbidity|ph|orp|temp|kafka|queue|stream|sqs|event/i.test(lower)) {
-    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#f59e0b;strokeWidth=2;fontColor=#78350f;fontSize=12;fontStyle=1;';
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#f59e0b;strokeWidth=2;fontColor=#78350f;fontSize=12;fontStyle=1;';
   }
 
   // Decision / Evaluation / Router
-  if (/decision|router|evaluat|filter|check|switch|rule/i.test(lower)) {
+  if (/decision|router|evaluat|check|switch|rule/i.test(lower)) {
     return 'rhombus;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;fontColor=#7c2d12;fontSize=12;fontStyle=1;';
   }
 
   // Security / Auth / Controller / Brain
   if (/auth|security|controller|embedded|brain|guard|key/i.test(lower)) {
-    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#a855f7;strokeWidth=2;fontColor=#581c87;fontSize=12;fontStyle=1;';
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#8b5cf6;strokeWidth=2;fontColor=#581c87;fontSize=12;fontStyle=1;';
   }
 
   // Compute / Processing / Worker
@@ -326,12 +463,12 @@ function getNodeStyle(name: string, layerIndex = 0): string {
 function wrapInMxfile(title: string, width: number, height: number, nodesXml: string, edgesXml: string): string {
   return `<mxfile host="app.diagrams.net">
   <diagram id="generated_diagram" name="Page-1">
-    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${width}" pageHeight="${height}" math="0" shadow="0">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${width}" pageHeight="${height}" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="frame_title" value="&lt;b&gt;${escapeXml(title)}&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=16;fontColor=#0f172a;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="40" y="25" width="500" height="30" as="geometry" />
+          <mxGeometry x="40" y="25" width="600" height="30" as="geometry" />
         </mxCell>
         ${nodesXml}
         ${edgesXml}
@@ -413,14 +550,14 @@ function getDomainComponents(prompt: string, title: string): string[] {
     ];
   }
 
-  if (p.includes('iot') || p.includes('sensor') || p.includes('water') || p.includes('smart') || p.includes('telemetr')) {
+  if (p.includes('iot') || p.includes('water') || p.includes('sensor') || p.includes('smart') || p.includes('telemetr')) {
     return [
-      'Edge Sensors & Hardware Probes',
-      'MQTT Broker / Ingestion Gateway',
-      'Stream Processing & Filter Engine',
-      'Anomaly Detection & Rules Engine',
-      'Time-Series Database (InfluxDB)',
-      'Real-Time Telemetry Dashboard'
+      'Raw Water Intake Probe',
+      'Filtration & Purification Core',
+      'Smart Sensor & Safety Valve',
+      'Quality Analysis Controller',
+      'Safe Drinking Water Output',
+      'Telemetry & Storage'
     ];
   }
 
