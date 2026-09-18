@@ -18,11 +18,13 @@ import {
   Search,
   Check,
   Sparkles,
-  Cpu
+  Cpu,
+  Lock
 } from 'lucide-react';
 import type { LLMConfig, LLMProvider, UserPreferences, AppTheme, FontSizeSetting, AppUpdateInfo, ModelOption } from '../types';
 import { testLLMConnection, detectActiveLocalModel, fetchProviderModels } from '../services/llmService';
 import { checkForAppUpdate, triggerDirectDownload, CURRENT_APP_VERSION } from '../services/updateService';
+import { getActivePlan, type PlanType } from '../services/entitlementService';
 
 interface ProviderSettingsModalProps {
   isOpen: boolean;
@@ -31,6 +33,8 @@ interface ProviderSettingsModalProps {
   onClose: () => void;
   onSaveConfig: (newConfig: LLMConfig) => void;
   onSavePreferences: (newPrefs: UserPreferences) => void;
+  activePlan?: PlanType;
+  onUpgradeRequired?: (featureName: string, requiredPlan: 'BASIC' | 'ENGINEER' | 'PREMIUM') => void;
 }
 
 const PROVIDER_PRESETS: Record<
@@ -110,6 +114,8 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   onClose,
   onSaveConfig,
   onSavePreferences,
+  activePlan,
+  onUpgradeRequired
 }) => {
   const [activeTab, setActiveTab] = useState<'ai' | 'appearance'>('ai');
   const [form, setForm] = useState<LLMConfig>({ ...config });
@@ -171,7 +177,37 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
     }
   };
 
+  const currentPlan: PlanType = activePlan || getActivePlan() || 'TRIAL';
+
+  const getRequiredPlanForProvider = (provider: LLMProvider): 'BASIC' | 'ENGINEER' | null => {
+    if (provider === 'groq' || provider === 'mock') return null;
+    if (provider === 'lmstudio' || provider === 'ollama') return 'ENGINEER';
+    return 'BASIC'; // Google, OpenRouter, OpenAI, Anthropic
+  };
+
+  const isProviderLocked = (provider: LLMProvider): boolean => {
+    const req = getRequiredPlanForProvider(provider);
+    if (!req) return false;
+    if (req === 'BASIC') return currentPlan === 'TRIAL';
+    if (req === 'ENGINEER') return currentPlan === 'TRIAL' || currentPlan === 'BASIC';
+    return false;
+  };
+
   const handleProviderChange = (p: LLMProvider) => {
+    if (isProviderLocked(p)) {
+      const requiredPlan = getRequiredPlanForProvider(p)!;
+      const providerName = PROVIDER_PRESETS[p].name;
+      if (onUpgradeRequired) {
+        onUpgradeRequired(providerName, requiredPlan);
+      } else {
+        setTestResult({
+          success: false,
+          message: `🔒 ${providerName} is locked on your current plan. Please upgrade to ${requiredPlan} Plan.`
+        });
+      }
+      return;
+    }
+
     const preset = PROVIDER_PRESETS[p];
     setForm((prev) => ({
       ...prev,
@@ -198,6 +234,18 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   };
 
   const handleAutoDetect = async () => {
+    if (currentPlan === 'TRIAL' || currentPlan === 'BASIC') {
+      if (onUpgradeRequired) {
+        onUpgradeRequired('Local Model Auto-Detection (LM Studio & Ollama)', 'ENGINEER');
+      } else {
+        setTestResult({
+          success: false,
+          message: '🔒 Local models (LM Studio & Ollama) require the Engineer Plan (₹99/mo).'
+        });
+      }
+      return;
+    }
+
     setDetecting(true);
     setTestResult(null);
     try {
@@ -334,7 +382,14 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                 <div className="flex items-center space-x-2.5">
                   <Cpu className="w-4 h-4 text-[#0071e3]" />
                   <div>
-                    <p className="text-xs font-medium text-slate-900 dark:text-[#f5f5f7]">Local Model Auto-Detection</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-medium text-slate-900 dark:text-[#f5f5f7]">Local Model Auto-Detection</p>
+                      {(currentPlan === 'TRIAL' || currentPlan === 'BASIC') && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1">
+                          <Lock className="w-2.5 h-2.5" /> Engineer Plan
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">Scans LM Studio &amp; Ollama for active models</p>
                   </div>
                 </div>
@@ -342,7 +397,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                   type="button"
                   onClick={handleAutoDetect}
                   disabled={detecting}
-                  className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition shrink-0"
+                  className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition shrink-0 cursor-pointer"
                 >
                   {detecting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" /> : <RefreshCw className="w-3.5 h-3.5 text-slate-500" />}
                   <span>{detecting ? 'Scanning...' : 'Auto-Detect'}</span>
@@ -351,29 +406,46 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
 
               {/* Provider Selection */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7] flex items-center gap-1.5">
-                  <span>1. Choose AI Provider</span>
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7] flex items-center gap-1.5">
+                    <span>1. Choose AI Provider</span>
+                  </label>
+                  {currentPlan === 'TRIAL' && (
+                    <span className="text-[10px] text-indigo-500 dark:text-indigo-400 font-medium">
+                      Free Trial: Groq AI Enabled (Upgrade for all providers)
+                    </span>
+                  )}
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {(Object.keys(PROVIDER_PRESETS) as LLMProvider[]).map((p) => {
                     const isSelected = form.provider === p;
+                    const locked = isProviderLocked(p);
+                    const requiredPlan = getRequiredPlanForProvider(p);
                     return (
                       <button
                         key={p}
                         type="button"
                         onClick={() => handleProviderChange(p)}
-                        className={`p-2 rounded-lg text-left border transition flex flex-col justify-between ${
+                        className={`p-2 rounded-lg text-left border transition flex flex-col justify-between relative cursor-pointer ${
                           isSelected
                             ? 'bg-slate-100 dark:bg-[#1c1c1e] border-[#0071e3] text-slate-900 dark:text-[#f5f5f7] font-medium ring-1 ring-[#0071e3]'
+                            : locked
+                            ? 'bg-slate-50/50 dark:bg-[#151518] border-slate-200/60 dark:border-[#222226] text-slate-400 dark:text-slate-500 hover:border-amber-500/40 hover:bg-amber-500/[0.03]'
                             : 'bg-white dark:bg-[#18181b] border-slate-200 dark:border-[#27272a] text-slate-700 dark:text-[#a1a1aa] hover:bg-slate-50 dark:hover:bg-[#1c1c1e]'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-1">
                           <span className="text-xs font-medium truncate">{PROVIDER_PRESETS[p].name.split(' ')[0]}</span>
-                          {isSelected && <Check className="w-3 h-3 text-[#0071e3] dark:text-[#0a84ff]" />}
+                          {isSelected && <Check className="w-3 h-3 text-[#0071e3] dark:text-[#0a84ff] shrink-0" />}
+                          {locked && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-0.5 shrink-0">
+                              <Lock className="w-2.5 h-2.5" />
+                              {requiredPlan === 'BASIC' ? 'Basic' : 'Eng'}
+                            </span>
+                          )}
                         </div>
                         <span className="text-[10px] text-slate-400 dark:text-[#71717a] mt-0.5">
-                          {p === 'mock' ? 'Offline' : p === 'lmstudio' || p === 'ollama' ? 'Local' : p === 'groq' || p === 'openrouter' || p === 'gemini' ? 'Free Cloud' : 'Cloud'}
+                          {p === 'mock' ? 'Offline' : p === 'lmstudio' || p === 'ollama' ? 'Local' : p === 'groq' ? 'Free on Trial' : p === 'openrouter' || p === 'gemini' ? 'Free Cloud' : 'Cloud'}
                         </span>
                       </button>
                     );

@@ -944,9 +944,18 @@ export function App() {
         isOpen={isSettingsOpen}
         config={config}
         preferences={preferences}
+        activePlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
         onClose={() => setIsSettingsOpen(false)}
         onSaveConfig={saveConfig}
         onSavePreferences={savePreferences}
+        onUpgradeRequired={(featureName, requiredPlan) => {
+          setIsSettingsOpen(false);
+          setLockedFeatureModal({
+            isOpen: true,
+            featureName,
+            requiredPlan
+          });
+        }}
       />
 
       <XmlEditorModal
