@@ -1,0 +1,39 @@
+export type LLMProvider = 'openrouter' | 'lmstudio' | 'ollama' | 'gemini' | 'openai' | 'groq' | 'anthropic' | 'mock';
+
+export interface LLMConfig {
+  provider: LLMProvider;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  temperature: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  timestamp: number;
+  xmlSnippet?: string;
+  status?: 'pending' | 'success' | 'error';
+  errorMessage?: string;
+}
+
+export interface DiagramHistoryItem {
+  id: string;
+  timestamp: number;
+  title: string;
+  prompt: string;
+  xml: string;
+}
+
+export type DiagramCategory = 'architecture' | 'flowchart' | 'sequence' | 'erd' | 'mindmap' | 'network' | 'cicd';
+
+export interface SampleTemplate {
+  id: string;
+  title: string;
+  category: DiagramCategory;
+  description: string;
+  prompt: string;
+  xml: string;
+  iconName: string;
+}

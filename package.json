@@ -1,0 +1,64 @@
+{
+  "name": "diagram-ai",
+  "productName": "DiagramAI",
+  "appId": "com.diagramai.app",
+  "version": "1.0.0",
+  "description": "Prompt to Draw.io Diagram Generator",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "desktop": "npm run build && electron .",
+    "app": "electron .",
+    "dist": "npm run build && npx electron-builder --win"
+  },
+  "dependencies": {
+    "@types/pako": "^2.0.4",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.47.0",
+    "pako": "^3.0.2",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "tailwind-merge": "^3.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "autoprefixer": "^10.6.1",
+    "electron": "^34.0.0",
+    "electron-builder": "^26.15.3",
+    "postcss": "^8.5.28",
+    "tailwindcss": "^3.4.17",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0"
+  },
+  "build": {
+    "appId": "com.diagramai.app",
+    "productName": "DiagramAI",
+    "directories": {
+      "output": "C:/Users/User/DiagramAI-Build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DiagramAI"
+    },
+    "electronVersion": "34.0.0"
+  },
+  "author": "DiagramAI"
+}

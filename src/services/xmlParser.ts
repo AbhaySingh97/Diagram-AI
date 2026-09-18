@@ -1,0 +1,408 @@
+import { deflateRaw } from 'pako';
+
+/**
+ * Extracts and cleans Draw.io XML from LLM response
+ */
+export function extractXmlFromResponse(rawText: string): string | null {
+  if (!rawText || typeof rawText !== 'string') return null;
+
+  // 0. Clean thinking tags and decode HTML entities if model output was entity-encoded
+  let text = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  if (text.includes('&lt;mxfile') || text.includes('&lt;mxGraphModel') || text.includes('&lt;mxCell')) {
+    text = text
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'");
+  }
+
+  const candidates: string[] = [];
+
+  // 1. Extract all fenced code blocks (```xml ... ```, ```drawio ... ```, ``` ... ```)
+  const codeBlockRegex = /```(?:xml|drawio|html)?\s*([\s\S]*?)```/gi;
+  let blockMatch: RegExpExecArray | null;
+  while ((blockMatch = codeBlockRegex.exec(text)) !== null) {
+    const rawContent = blockMatch[1].trim();
+    if (
+      rawContent.includes('<mxfile') ||
+      rawContent.includes('<mxGraphModel') ||
+      rawContent.includes('<root') ||
+      rawContent.includes('<mxCell')
+    ) {
+      candidates.push(rawContent);
+    }
+  }
+
+  // 2. Direct full tags matching (<mxfile ... </mxfile>)
+  const mxfileRegex = /<mxfile[\s\S]*?<\/mxfile>/gi;
+  let fileMatch: RegExpExecArray | null;
+  while ((fileMatch = mxfileRegex.exec(text)) !== null) {
+    candidates.push(fileMatch[0]);
+  }
+
+  // 3. Direct <mxGraphModel ... </mxGraphModel>
+  const modelRegex = /<mxGraphModel[\s\S]*?<\/mxGraphModel>/gi;
+  let modelMatch: RegExpExecArray | null;
+  while ((modelMatch = modelRegex.exec(text)) !== null) {
+    candidates.push(modelMatch[0]);
+  }
+
+  // 4. Direct <root ... </root>
+  const rootRegex = /<root[\s\S]*?<\/root>/gi;
+  let rootMatch: RegExpExecArray | null;
+  while ((rootMatch = rootRegex.exec(text)) !== null) {
+    candidates.push(rootMatch[0]);
+  }
+
+  // 5. Fallback: Search from first <mxfile or <mxGraphModel or <mxCell up to last closing tag
+  const lastCloseIndex = Math.max(
+    text.lastIndexOf('</mxfile>'),
+    text.lastIndexOf('</mxGraphModel>'),
+    text.lastIndexOf('</root>'),
+    text.lastIndexOf('</mxCell>')
+  );
+
+  const firstOpenIndex = (() => {
+    const iFile = text.indexOf('<mxfile');
+    if (iFile !== -1) return iFile;
+    const iModel = text.indexOf('<mxGraphModel');
+    if (iModel !== -1) return iModel;
+    const iRoot = text.indexOf('<root>');
+    if (iRoot !== -1) return iRoot;
+    const iCell = text.indexOf('<mxCell');
+    if (iCell !== -1) return iCell;
+    return -1;
+  })();
+
+  if (firstOpenIndex !== -1 && lastCloseIndex > firstOpenIndex) {
+    const endTagEnd = text.indexOf('>', lastCloseIndex);
+    if (endTagEnd !== -1) {
+      candidates.push(text.slice(firstOpenIndex, endTagEnd + 1));
+    }
+  }
+
+  // Evaluate candidates in reverse order (most complete / final code blocks come last)
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    const candidate = candidates[i];
+    const repaired = repairAndValidateXml(candidate);
+    if (repaired && isValidXmlString(repaired) && repaired.includes('<mxCell')) {
+      return repaired;
+    }
+  }
+
+  // If no candidate passed strict DOM validation, try best effort repair on the last candidate
+  if (candidates.length > 0) {
+    const bestEffort = repairAndValidateXml(candidates[candidates.length - 1]);
+    if (bestEffort && bestEffort.includes('<mxCell')) {
+      return bestEffort;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Validates whether an XML string can be parsed by the browser's DOMParser without error
+ */
+export function isValidXmlString(xml: string): boolean {
+  if (typeof DOMParser === 'undefined') return true;
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xml, 'application/xml');
+    const parserError = doc.querySelector('parsererror');
+    return !parserError;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ensures standard mxfile wrapper, cell 0 & 1 roots, parent attributes, directional arrows, collision-free layout, and valid XML structure
+ */
+export function repairAndValidateXml(xml: string): string {
+  if (!xml) return '';
+  let cleaned = xml.trim();
+
+  // Strip leading/trailing markdown code fences if present
+  cleaned = cleaned.replace(/^```(?:xml|drawio|html)?\s*/i, '');
+  cleaned = cleaned.replace(/\s*```$/i, '');
+
+  // Strip any trailing non-XML markdown text after the last valid XML tag
+  const lastClosingTagPos = Math.max(
+    cleaned.lastIndexOf('</mxfile>'),
+    cleaned.lastIndexOf('</mxGraphModel>'),
+    cleaned.lastIndexOf('</root>')
+  );
+  if (lastClosingTagPos !== -1) {
+    const tagEnd = cleaned.indexOf('>', lastClosingTagPos);
+    if (tagEnd !== -1 && tagEnd < cleaned.length - 1) {
+      cleaned = cleaned.slice(0, tagEnd + 1);
+    }
+  }
+
+  // Handle bare & inside attribute values and text
+  cleaned = cleaned.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+
+  // If attributes x,y,width,height are directly on mxCell without mxGeometry, convert them
+  cleaned = cleaned.replace(
+    /<mxCell([^>]*?)(?:\s*x="([^"]+)")(?:\s*y="([^"]+)")(?:\s*width="([^"]+)")(?:\s*height="([^"]+)")([^>]*?)(\/?>)/gi,
+    (match, p1, x, y, w, h, p2) => {
+      if (match.includes('<mxGeometry')) return match;
+      const rest = `${p1} ${p2}`.replace(/\s+/g, ' ').trim();
+      return `<mxCell ${rest}><mxGeometry x="${x}" y="${y}" width="${w}" height="${h}" as="geometry"/></mxCell>`;
+    }
+  );
+
+  // Convert self-closing edge <mxCell ... edge="1" ... /> into <mxCell ...><mxGeometry relative="1" as="geometry"/></mxCell>
+  cleaned = cleaned.replace(/<mxCell([^>]*?edge="1"[^>]*?)\/>/gi, (_match, attrs) => {
+    return `<mxCell${attrs}><mxGeometry relative="1" as="geometry"/></mxCell>`;
+  });
+
+  // Ensure paired <mxCell ... edge="1" ...> has <mxGeometry relative="1" as="geometry"/>
+  cleaned = cleaned.replace(/<mxCell([^>]*?edge="1"[^>]*?)>([\s\S]*?)<\/mxCell>/gi, (match, attrs, inner) => {
+    if (!inner.includes('<mxGeometry')) {
+      return `<mxCell${attrs}>${inner}\n  <mxGeometry relative="1" as="geometry"/>\n</mxCell>`;
+    }
+    return match;
+  });
+
+  // Ensure all vertices have <mxGeometry>
+  cleaned = cleaned.replace(/<mxCell([^>]*?vertex="1"[^>]*?)\/>/gi, (_match, attrs) => {
+    return `<mxCell${attrs}><mxGeometry x="100" y="100" width="160" height="65" as="geometry"/></mxCell>`;
+  });
+
+  // Ensure vertex <mxGeometry> has width and height attributes
+  cleaned = cleaned.replace(/<mxGeometry([^>]*?as="geometry"[^>]*?)\/>/gi, (match, attrs) => {
+    if (attrs.includes('relative="1"')) return match;
+    let a = attrs;
+    if (!a.includes('x=')) a += ' x="100"';
+    if (!a.includes('y=')) a += ' y="100"';
+    if (!a.includes('width=')) a += ' width="160"';
+    if (!a.includes('height=')) a += ' height="65"';
+    return `<mxGeometry${a}/>`;
+  });
+
+  // Ensure every mxCell vertex/edge has parent="1" if no parent attribute specified
+  cleaned = cleaned.replace(/<mxCell\s+([^>]*?)(\/?>|>)/gi, (match, attrs, close) => {
+    if (attrs.includes('id="0"') || attrs.includes('id="1"')) return match;
+    if (!attrs.includes('parent=')) {
+      return `<mxCell parent="1" ${attrs}${close}`;
+    }
+    return match;
+  });
+
+  // Single-pass edge style enhancement — handles ALL edges (with or without edgeStyle already)
+  // Runs once per mxCell edge="1" element to prevent duplicate style attributes
+  cleaned = cleaned.replace(/<mxCell([^>]*?edge="1"[^>]*?)>/gi, (_match, attrs) => {
+    // Extract existing style value (if any)
+    const styleMatch = attrs.match(/style="([^"]*)"/i);
+    let s = styleMatch ? styleMatch[1] : '';
+
+    if (!s.includes('edgeStyle='))         s += ';edgeStyle=orthogonalEdgeStyle;';
+    if (!s.includes('rounded='))           s += ';rounded=1;';
+    if (!s.includes('orthogonalLoop='))    s += ';orthogonalLoop=1;';
+    if (!s.includes('jettySize='))         s += ';jettySize=auto;';
+    if (!s.includes('html='))              s += ';html=1;';
+    if (!s.includes('endArrow='))          s += ';endArrow=classic;endFill=1;';
+    if (!s.includes('strokeWidth='))       s += ';strokeWidth=2;';
+    if (!s.includes('labelBackgroundColor=')) s += ';labelBackgroundColor=#ffffff;labelBorderColor=none;';
+    // Trim leading semicolon
+    s = s.replace(/^;+/, '');
+
+    if (styleMatch) {
+      return `<mxCell${attrs.replace(/style="[^"]*"/i, `style="${s}"`)}>`;
+    } else {
+      return `<mxCell${attrs} style="${s}">`;
+    }
+  });
+
+  // Parse existing vertices & edges
+  const vertexRegex = /<mxCell([^>]*?id="([^"]+)"[^>]*?vertex="1"[^>]*?)>[\s\S]*?<mxGeometry([^>]*?x="([-\d.]+)"[^>]*?y="([-\d.]+)"[^>]*?width="([-\d.]+)"[^>]*?height="([-\d.]+)"[^>]*?)\/>/gi;
+  const vertices: Array<{ fullMatch: string; id: string; x: number; y: number; w: number; h: number; newX?: number }> = [];
+  let vm: RegExpExecArray | null;
+  while ((vm = vertexRegex.exec(cleaned)) !== null) {
+    vertices.push({
+      fullMatch: vm[0],
+      id: vm[2],
+      x: parseFloat(vm[4]),
+      y: parseFloat(vm[5]),
+      w: parseFloat(vm[6]),
+      h: parseFloat(vm[7])
+    });
+  }
+
+  // Count edges (after enhancement above)
+  const edgeCount = (cleaned.match(/<mxCell[^>]*?edge="1"/gi) || []).length;
+
+  // AUTO-CONNECTOR: Only if LLM produced vertices with NO edges at all
+  if (vertices.length >= 2 && edgeCount === 0) {
+    // Sort vertices by visual flow: top-to-bottom rows, left-to-right within row
+    const sortedVertices = [...vertices].sort((a, b) => {
+      const yDiff = a.y - b.y;
+      if (Math.abs(yDiff) > 80) return yDiff;
+      return a.x - b.x;
+    });
+
+    // Determine primary direction: horizontal (same row) or vertical (stacked rows)
+    const ySpread = sortedVertices[sortedVertices.length - 1].y - sortedVertices[0].y;
+    const xSpread = sortedVertices.reduce((max, v) => Math.max(max, v.x), 0) - sortedVertices[0].x;
+    const isHorizontal = xSpread > ySpread;
+
+    const exitAttrs  = isHorizontal ? 'exitX=1;exitY=0.5;exitPerimeter=0;' : 'exitX=0.5;exitY=1;exitPerimeter=0;';
+    const entryAttrs = isHorizontal ? 'entryX=0;entryY=0.5;entryPerimeter=0;' : 'entryX=0.5;entryY=0;entryPerimeter=0;';
+
+    let autoEdgesXml = '';
+    for (let i = 0; i < sortedVertices.length - 1; i++) {
+      const src = sortedVertices[i].id;
+      const tgt = sortedVertices[i + 1].id;
+      const edgeId = `auto_edge_${i + 1}`;
+      autoEdgesXml += `\n        <mxCell id="${edgeId}" edge="1" parent="1" source="${src}" target="${tgt}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;${exitAttrs}${entryAttrs}labelBackgroundColor=#ffffff;labelBorderColor=none;fontSize=11;">\n          <mxGeometry relative="1" as="geometry"/>\n        </mxCell>`;
+    }
+
+    if (cleaned.includes('</root>')) {
+      cleaned = cleaned.replace('</root>', `${autoEdgesXml}\n      </root>`);
+    }
+  }
+
+  // Automatic Horizontal Collision Resolver for Nodes in the Same Row
+  try {
+    const rows: Array<{ y: number; nodes: typeof vertices }> = [];
+    vertices.forEach((node) => {
+      let row = rows.find((r) => Math.abs(r.y - node.y) < 55);
+      if (!row) {
+        row = { y: node.y, nodes: [] };
+        rows.push(row);
+      }
+      row.nodes.push(node);
+    });
+
+    const replacements = new Map<string, string>();
+    rows.forEach((row) => {
+      row.nodes.sort((a, b) => a.x - b.x);
+      row.nodes.forEach((node, idx) => {
+        if (idx > 0) {
+          const prev = row.nodes[idx - 1];
+          const minX = (prev.newX !== undefined ? prev.newX : prev.x) + prev.w + 60;
+          if (node.x < minX) {
+            node.newX = minX;
+          } else {
+            node.newX = node.x;
+          }
+        } else {
+          node.newX = node.x;
+        }
+
+        if (node.newX !== undefined && node.newX !== node.x) {
+          const oldGeo = `x="${node.x}"`;
+          const newGeo = `x="${Math.round(node.newX)}"`;
+          replacements.set(node.fullMatch, node.fullMatch.replace(oldGeo, newGeo));
+        }
+      });
+    });
+
+    replacements.forEach((newTag, oldTag) => {
+      cleaned = cleaned.replace(oldTag, newTag);
+    });
+  } catch (err) {
+    console.warn('Layout auto-spacing skipped:', err);
+  }
+
+  // Ensure <root> has <mxCell id="0" /> and <mxCell id="1" parent="0" />
+  if (cleaned.includes('<root>')) {
+    if (!/<mxCell\s+id="0"\s*\/?>/i.test(cleaned)) {
+      cleaned = cleaned.replace('<root>', '<root>\n        <mxCell id="0" />\n        <mxCell id="1" parent="0" />');
+    } else if (!/<mxCell\s+id="1"[^>]*\/?>/i.test(cleaned)) {
+      cleaned = cleaned.replace(/<mxCell\s+id="0"\s*\/?>/i, '<mxCell id="0" />\n        <mxCell id="1" parent="0" />');
+    }
+  }
+
+  // If XML was cut off mid-tag at the end, strip the broken trailing tag
+  cleaned = cleaned.replace(/<[^>]*$/, '');
+
+  // Auto-close missing tags in hierarchical order
+  if (cleaned.includes('<root') && !cleaned.includes('</root>')) {
+    cleaned += '\n</root>';
+  }
+  if (cleaned.includes('<mxGraphModel') && !cleaned.includes('</mxGraphModel>')) {
+    cleaned += '\n</mxGraphModel>';
+  }
+  if (cleaned.includes('<diagram') && !cleaned.includes('</diagram>')) {
+    cleaned += '\n</diagram>';
+  }
+  if (cleaned.includes('<mxfile') && !cleaned.includes('</mxfile>')) {
+    cleaned += '\n</mxfile>';
+  }
+
+  // If starts with <mxGraphModel>, wrap it in <mxfile><diagram>
+  if (cleaned.startsWith('<mxGraphModel') && !cleaned.includes('<mxfile')) {
+    cleaned = `<mxfile host="app.diagrams.net">
+  <diagram id="generated_diagram" name="Page-1">
+    ${cleaned}
+  </diagram>
+</mxfile>`;
+  }
+
+  // If starts with <root>, wrap it in full model
+  if (cleaned.startsWith('<root>') && !cleaned.includes('<mxGraphModel')) {
+    cleaned = `<mxfile host="app.diagrams.net">
+  <diagram id="generated_diagram" name="Page-1">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+      ${cleaned}
+    </mxGraphModel>
+  </diagram>
+</mxfile>`;
+  }
+
+  return cleaned;
+}
+
+/**
+ * Generates an official diagrams.net URL with the XML embedded into the hash
+ */
+export function generateDrawioUrl(xml: string): string {
+  try {
+    const encoded = encodeURIComponent(xml);
+    const deflated = deflateRaw(new TextEncoder().encode(encoded));
+    
+    let binary = '';
+    const bytes = new Uint8Array(deflated);
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    const b64 = btoa(binary);
+    return `https://app.diagrams.net/#R${encodeURIComponent(b64)}`;
+  } catch (err) {
+    console.warn('Failed to compress XML for URL, fallback to raw', err);
+    return `https://app.diagrams.net/`;
+  }
+}
+
+/**
+ * Download diagram as .drawio file
+ */
+export function downloadDrawioFile(xml: string, filename = 'diagram.drawio') {
+  const blob = new Blob([xml], { type: 'application/vnd.jgraph.mxfile;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename.endsWith('.drawio') ? filename : `${filename}.drawio`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Download diagram as .xml file
+ */
+export function downloadXmlFile(xml: string, filename = 'diagram.xml') {
+  const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename.endsWith('.xml') ? filename : `${filename}.xml`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
