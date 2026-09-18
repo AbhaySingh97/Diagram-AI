@@ -166,15 +166,13 @@ export function App() {
 
   // Firebase Authentication & Cloud Sync States
   const [user, setUser] = useState<User | null>(null);
-  const [isFirebaseConfigured, setIsFirebaseConfigured] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [cloudDiagramCount, setCloudDiagramCount] = useState<number>(0);
 
   // Subscribe to Firebase Auth State
   useEffect(() => {
-    const unsubscribe = subscribeToAuth((currentUser, configured) => {
+    const unsubscribe = subscribeToAuth((currentUser) => {
       setUser(currentUser);
-      setIsFirebaseConfigured(configured);
       if (currentUser) {
         fetchUserDiagrams(currentUser.uid).then((list) => {
           setCloudDiagramCount(list.length);
@@ -523,7 +521,6 @@ export function App() {
         config={config}
         historyCount={historyStack.length}
         user={user}
-        isFirebaseConfigured={isFirebaseConfigured}
         isSyncing={isSyncing}
         cloudDiagramCount={cloudDiagramCount}
         onOpenSettings={() => setIsSettingsOpen(true)}

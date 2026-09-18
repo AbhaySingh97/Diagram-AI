@@ -18,13 +18,11 @@ import {
   Search,
   Check,
   Sparkles,
-  Cpu,
-  Cloud
+  Cpu
 } from 'lucide-react';
 import type { LLMConfig, LLMProvider, UserPreferences, AppTheme, FontSizeSetting, AppUpdateInfo, ModelOption } from '../types';
 import { testLLMConnection, detectActiveLocalModel, fetchProviderModels } from '../services/llmService';
 import { checkForAppUpdate, triggerDirectDownload, CURRENT_APP_VERSION } from '../services/updateService';
-import { getStoredFirebaseConfig, saveFirebaseConfig, type FirebaseConfig, initializeFirebaseServices } from '../services/firebase';
 
 interface ProviderSettingsModalProps {
   isOpen: boolean;
@@ -113,10 +111,9 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   onSaveConfig,
   onSavePreferences,
 }) => {
-  const [activeTab, setActiveTab] = useState<'ai' | 'cloud' | 'appearance'>('ai');
+  const [activeTab, setActiveTab] = useState<'ai' | 'appearance'>('ai');
   const [form, setForm] = useState<LLMConfig>({ ...config });
   const [prefsForm, setPrefsForm] = useState<UserPreferences>({ ...preferences });
-  const [firebaseForm, setFirebaseForm] = useState<FirebaseConfig>(() => getStoredFirebaseConfig());
   const [testing, setTesting] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [loadingModels, setLoadingModels] = useState(false);
@@ -131,7 +128,6 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   useEffect(() => {
     setForm({ ...config });
     setPrefsForm({ ...preferences });
-    setFirebaseForm(getStoredFirebaseConfig());
     setTestResult(null);
     if (isOpen) {
       loadModelsForProvider(config.provider, config.baseUrl, config.apiKey);
@@ -257,8 +253,6 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   const handleSave = () => {
     onSaveConfig(form);
     onSavePreferences(prefsForm);
-    saveFirebaseConfig(firebaseForm);
-    initializeFirebaseServices();
     onClose();
   };
 
@@ -315,19 +309,6 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
           >
             <Server className="w-3.5 h-3.5" />
             <span>AI Provider &amp; Free Models</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('cloud')}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition ${
-              activeTab === 'cloud'
-                ? 'border-[#0071e3] text-[#0071e3] dark:text-[#0a84ff] bg-white dark:bg-[#18181b] rounded-t'
-                : 'border-transparent text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7]'
-            }`}
-          >
-            <Cloud className="w-3.5 h-3.5" />
-            <span>Firebase &amp; Cloud Sync</span>
           </button>
 
           <button
@@ -629,129 +610,6 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                 </div>
               )}
             </>
-          )}
-
-          {activeTab === 'cloud' && (
-            <div className="space-y-4">
-              {/* Firebase Cloud Info Banner */}
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Cloud className="w-4 h-4 text-[#0071e3]" />
-                    <span className="font-semibold text-xs text-slate-800 dark:text-[#f5f5f7]">
-                      Firebase Google Authentication &amp; Firestore
-                    </span>
-                  </div>
-                  <a
-                    href="https://console.firebase.google.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[11px] text-[#0071e3] hover:underline flex items-center space-x-1 font-medium"
-                  >
-                    <span>Firebase Console</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa] leading-relaxed">
-                  Enter your Firebase Project credentials below to enable <strong>Google Sign-In</strong> and auto-sync your architecture diagrams to the cloud.
-                </p>
-              </div>
-
-              {/* Form Fields */}
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7]">
-                    Firebase API Key <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="password"
-                    value={firebaseForm.apiKey}
-                    onChange={(e) => setFirebaseForm({ ...firebaseForm, apiKey: e.target.value.trim() })}
-                    placeholder="AIzaSy..."
-                    className="w-full px-3 py-1.5 bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-lg text-xs font-mono text-slate-800 dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7]">
-                      Project ID <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={firebaseForm.projectId}
-                      onChange={(e) => setFirebaseForm({ ...firebaseForm, projectId: e.target.value.trim() })}
-                      placeholder="diagram-ai-app"
-                      className="w-full px-3 py-1.5 bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-lg text-xs font-mono text-slate-800 dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7]">
-                      Auth Domain
-                    </label>
-                    <input
-                      type="text"
-                      value={firebaseForm.authDomain}
-                      onChange={(e) => setFirebaseForm({ ...firebaseForm, authDomain: e.target.value.trim() })}
-                      placeholder="diagram-ai-app.firebaseapp.com"
-                      className="w-full px-3 py-1.5 bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-lg text-xs font-mono text-slate-800 dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3]"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-600 dark:text-[#a1a1aa]">
-                      Storage Bucket
-                    </label>
-                    <input
-                      type="text"
-                      value={firebaseForm.storageBucket}
-                      onChange={(e) => setFirebaseForm({ ...firebaseForm, storageBucket: e.target.value.trim() })}
-                      placeholder="app.appspot.com"
-                      className="w-full px-2.5 py-1 bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-lg text-xs font-mono text-slate-800 dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-600 dark:text-[#a1a1aa]">
-                      Messaging Sender ID
-                    </label>
-                    <input
-                      type="text"
-                      value={firebaseForm.messagingSenderId}
-                      onChange={(e) => setFirebaseForm({ ...firebaseForm, messagingSenderId: e.target.value.trim() })}
-                      placeholder="123456789"
-                      className="w-full px-2.5 py-1 bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-lg text-xs font-mono text-slate-800 dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-slate-600 dark:text-[#a1a1aa]">
-                      App ID
-                    </label>
-                    <input
-                      type="text"
-                      value={firebaseForm.appId}
-                      onChange={(e) => setFirebaseForm({ ...firebaseForm, appId: e.target.value.trim() })}
-                      placeholder="1:12345:web:abcdef"
-                      className="w-full px-2.5 py-1 bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-lg text-xs font-mono text-slate-800 dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Setup Guide Callout */}
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] text-[11px] text-slate-500 dark:text-[#a1a1aa] space-y-1.5">
-                <p className="font-semibold text-slate-700 dark:text-[#f5f5f7]">Quick Setup Checklist:</p>
-                <ol className="list-decimal list-inside space-y-1 leading-relaxed">
-                  <li>In Firebase Console, go to <strong>Authentication &gt; Sign-in method</strong> and enable <strong>Google</strong>.</li>
-                  <li>In Firebase Console, go to <strong>Firestore Database</strong> and click <strong>Create database</strong>.</li>
-                  <li>Copy your web app config from <strong>Project Settings</strong> and paste the keys above.</li>
-                </ol>
-              </div>
-            </div>
           )}
 
           {activeTab === 'appearance' && (

@@ -3,7 +3,6 @@ import type { User } from 'firebase/auth';
 import {
   LogOut,
   FolderKanban,
-  Settings,
   ChevronDown,
   Loader2
 } from 'lucide-react';
@@ -11,21 +10,17 @@ import { loginWithGoogle, logoutUser } from '../services/authService';
 
 interface UserProfileDropdownProps {
   user: User | null;
-  isConfigured: boolean;
   isSyncing?: boolean;
   cloudDiagramCount?: number;
   onOpenCloudDiagrams: () => void;
-  onOpenSettings: () => void;
   onAuthError?: (error: string) => void;
 }
 
 export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
   user,
-  isConfigured,
   isSyncing = false,
   cloudDiagramCount = 0,
   onOpenCloudDiagrams,
-  onOpenSettings,
   onAuthError
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -43,11 +38,6 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
   }, []);
 
   const handleLogin = async () => {
-    if (!isConfigured) {
-      onOpenSettings();
-      return;
-    }
-
     setIsLoggingIn(true);
     const { error } = await loginWithGoogle();
     setIsLoggingIn(false);
@@ -94,7 +84,7 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
         onClick={handleLogin}
         disabled={isLoggingIn}
         className="flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-medium bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition shadow-xs"
-        title={isConfigured ? 'Sign in with Google to sync diagrams to cloud' : 'Configure Firebase to enable Google Cloud Sync'}
+        title="Sign in with Google"
       >
         {isLoggingIn ? (
           <>
@@ -170,17 +160,6 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
                   {cloudDiagramCount}
                 </span>
               )}
-            </button>
-
-            <button
-              onClick={() => {
-                setIsOpen(false);
-                onOpenSettings();
-              }}
-              className="w-full flex items-center space-x-2 px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition"
-            >
-              <Settings className="w-4 h-4 text-slate-500 dark:text-[#a1a1aa]" />
-              <span>Firebase Cloud Settings</span>
             </button>
           </div>
 

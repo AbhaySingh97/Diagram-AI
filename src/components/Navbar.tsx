@@ -22,7 +22,6 @@ interface NavbarProps {
   config: LLMConfig;
   historyCount?: number;
   user?: User | null;
-  isFirebaseConfigured?: boolean;
   isSyncing?: boolean;
   cloudDiagramCount?: number;
   onOpenSettings: () => void;
@@ -41,7 +40,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   config,
   historyCount = 0,
   user = null,
-  isFirebaseConfigured = false,
   isSyncing = false,
   cloudDiagramCount = 0,
   onOpenSettings,
@@ -265,11 +263,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Google User Profile Dropdown */}
         <UserProfileDropdown
           user={user}
-          isConfigured={isFirebaseConfigured}
           isSyncing={isSyncing}
           cloudDiagramCount={cloudDiagramCount}
           onOpenCloudDiagrams={onOpenCloudDiagrams || (() => {})}
-          onOpenSettings={onOpenSettings}
         />
       </div>
     </header>
