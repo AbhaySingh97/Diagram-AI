@@ -168,6 +168,7 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [cloudDiagramCount, setCloudDiagramCount] = useState<number>(0);
+  const [syncStatus, setSyncStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Subscribe to Firebase Auth State
   useEffect(() => {
@@ -189,17 +190,26 @@ export function App() {
     if (!user || !xml) return;
     try {
       setIsSyncing(true);
-      await saveDiagramToCloud(user.uid, {
+      const result = await saveDiagramToCloud(user.uid, {
         title: title || 'Untitled Diagram',
         xml,
         prompt: promptText || ''
       });
       const list = await fetchUserDiagrams(user.uid);
       setCloudDiagramCount(list.length);
-    } catch (err) {
+      if (result.success) {
+        setSyncStatus({ type: 'success', message: '✓ Saved to cloud' });
+      } else {
+        setSyncStatus({ type: 'error', message: `Cloud save failed: ${result.error || 'Unknown error'}` });
+        console.error('Cloud save failed:', result.error);
+      }
+    } catch (err: any) {
       console.error('Cloud auto-sync error:', err);
+      setSyncStatus({ type: 'error', message: `Cloud save error: ${err.message || 'Unknown error'}` });
     } finally {
       setIsSyncing(false);
+      // Auto-clear after 4 seconds
+      setTimeout(() => setSyncStatus(null), 4000);
     }
   }, [user]);
 
@@ -514,6 +524,18 @@ export function App() {
 
   return (
     <div className="flex flex-col h-screen w-screen bg-slate-50 text-slate-800 dark:bg-black dark:text-[#f5f5f7] overflow-hidden select-none transition-colors">
+      {/* Cloud Sync Status Toast */}
+      {syncStatus && (
+        <div
+          className={`fixed top-4 right-4 z-[9999] px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium transition-all pointer-events-none ${
+            syncStatus.type === 'success'
+              ? 'bg-green-500 text-white'
+              : 'bg-red-500 text-white'
+          }`}
+        >
+          {syncStatus.message}
+        </div>
+      )}
       {/* Navbar */}
       <Navbar
         currentXml={currentXml}
