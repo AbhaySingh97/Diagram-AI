@@ -11,7 +11,16 @@ export interface FirebaseConfig {
   appId: string;
 }
 
-// Read from Vite environment variables first, then fallback to localStorage
+const DEFAULT_FIREBASE_CONFIG: FirebaseConfig = {
+  apiKey: "AIzaSyAnB7CysMi0PGi4bsBc3WDZzOTWmTkH024",
+  authDomain: "diagram-ai-13572.firebaseapp.com",
+  projectId: "diagram-ai-13572",
+  storageBucket: "diagram-ai-13572.firebasestorage.app",
+  messagingSenderId: "1006379584771",
+  appId: "1:1006379584771:web:d526257bb5ffdba230ed36"
+};
+
+// Read from Vite environment variables first, then fallback to default project config
 export function getStoredFirebaseConfig(): FirebaseConfig {
   const envApiKey = (import.meta as any).env?.VITE_FIREBASE_API_KEY || '';
   const envProjectId = (import.meta as any).env?.VITE_FIREBASE_PROJECT_ID || '';
@@ -19,32 +28,15 @@ export function getStoredFirebaseConfig(): FirebaseConfig {
   if (envApiKey && envProjectId) {
     return {
       apiKey: envApiKey,
-      authDomain: (import.meta as any).env?.VITE_FIREBASE_AUTH_DOMAIN || '',
+      authDomain: (import.meta as any).env?.VITE_FIREBASE_AUTH_DOMAIN || DEFAULT_FIREBASE_CONFIG.authDomain,
       projectId: envProjectId,
-      storageBucket: (import.meta as any).env?.VITE_FIREBASE_STORAGE_BUCKET || '',
-      messagingSenderId: (import.meta as any).env?.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
-      appId: (import.meta as any).env?.VITE_FIREBASE_APP_ID || ''
+      storageBucket: (import.meta as any).env?.VITE_FIREBASE_STORAGE_BUCKET || DEFAULT_FIREBASE_CONFIG.storageBucket,
+      messagingSenderId: (import.meta as any).env?.VITE_FIREBASE_MESSAGING_SENDER_ID || DEFAULT_FIREBASE_CONFIG.messagingSenderId,
+      appId: (import.meta as any).env?.VITE_FIREBASE_APP_ID || DEFAULT_FIREBASE_CONFIG.appId
     };
   }
 
-  try {
-    const saved = localStorage.getItem('diagramai_firebase_config');
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (parsed.apiKey && parsed.projectId) {
-        return parsed;
-      }
-    }
-  } catch {}
-
-  return {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: ''
-  };
+  return DEFAULT_FIREBASE_CONFIG;
 }
 
 export function saveFirebaseConfig(config: FirebaseConfig): void {
