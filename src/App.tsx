@@ -14,6 +14,7 @@ import { DocumentUploadModal } from './components/DocumentUploadModal';
 import { PricingModal } from './components/PricingModal';
 import { UpgradePromptModal } from './components/UpgradePromptModal';
 import { fetchUserEntitlement, type UserEntitlementResponse } from './services/apiClient';
+import { getActivePlan, type PlanType } from './services/entitlementService';
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
@@ -251,9 +252,14 @@ export function App() {
     return () => unsubscribe();
   }, []);
 
-  // Sync to Cloud Storage helper
+  // Sync to Cloud Storage helper (Premium Only)
   const syncToCloud = useCallback(async (xml: string, title?: string, promptText?: string) => {
     if (!user || !xml) return;
+    const activePlan = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
+    if (activePlan !== 'PREMIUM') {
+      // Cloud storage is restricted to Premium plan
+      return;
+    }
     try {
       setIsSyncing(true);
       const result = await saveDiagramToCloud(user.uid, {
@@ -454,6 +460,60 @@ export function App() {
   const handleSendMessage = async (prompt: string) => {
     if (!prompt.trim() || isGenerating) return;
 
+    const activePlan: PlanType = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
+
+    // Strict Free Trial Provider Lock (Groq only)
+    if (activePlan === 'TRIAL' && config.provider !== 'groq' && config.provider !== 'mock') {
+      setLockedFeatureModal({
+        isOpen: true,
+        featureName: `AI Provider (${config.provider.toUpperCase()})`,
+        requiredPlan: 'BASIC'
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `user-${Date.now()}`,
+          role: 'user',
+          content: prompt,
+          timestamp: Date.now()
+        },
+        {
+          id: `lock-${Date.now() + 1}`,
+          role: 'assistant',
+          content: `🔒 **Provider Locked on Free Trial**: The Free Trial plan allows **Groq** only with your own Groq API key.\n\nTo use **Google**, **OpenRouter**, or other cloud AI models, please upgrade to the **Basic Plan (₹79/mo)**.`,
+          timestamp: Date.now() + 1,
+          status: 'error'
+        }
+      ]);
+      return;
+    }
+
+    // Strict Basic Provider Lock (No Local Models)
+    if (activePlan === 'BASIC' && (config.provider === 'lmstudio' || config.provider === 'ollama')) {
+      setLockedFeatureModal({
+        isOpen: true,
+        featureName: 'Local Models (LM Studio & Ollama)',
+        requiredPlan: 'ENGINEER'
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `user-${Date.now()}`,
+          role: 'user',
+          content: prompt,
+          timestamp: Date.now()
+        },
+        {
+          id: `lock-${Date.now() + 1}`,
+          role: 'assistant',
+          content: `🔒 **Local Models Locked**: Connecting to local LLMs (LM Studio / Ollama) is exclusive to the **Engineer Plan (₹99/mo)**.\n\nPlease upgrade to the Engineer plan to run models locally.`,
+          timestamp: Date.now() + 1,
+          status: 'error'
+        }
+      ]);
+      return;
+    }
+
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
       role: 'user',
@@ -580,6 +640,16 @@ export function App() {
   const handleDocumentGenerate = async (parsedDoc: ParsedDocument, intent: DiagramIntent) => {
     if (!parsedDoc.text || isGenerating) return;
 
+    const activePlan: PlanType = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
+    if (activePlan !== 'PREMIUM') {
+      setLockedFeatureModal({
+        isOpen: true,
+        featureName: 'PDF & Document AI Summarizer',
+        requiredPlan: 'PREMIUM'
+      });
+      return;
+    }
+
     const docPrompt = buildDocumentToDiagramPrompt(intent, parsedDoc.text, parsedDoc.fileName);
     const userDisplayMsg = `📄 Converted **${parsedDoc.fileName}** (${parsedDoc.wordCount.toLocaleString()} words) into a **${intent}** diagram.`;
 
@@ -644,9 +714,28 @@ export function App() {
   };
 
   const handleImportFile = (file: File) => {
+    const activePlan: PlanType = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
     const name = file.name.toLowerCase();
+
     if (name.endsWith('.pdf') || name.endsWith('.docx') || name.endsWith('.md') || name.endsWith('.markdown')) {
+      if (activePlan !== 'PREMIUM') {
+        setLockedFeatureModal({
+          isOpen: true,
+          featureName: 'PDF & Document AI Summarizer',
+          requiredPlan: 'PREMIUM'
+        });
+        return;
+      }
       setDocumentToUpload(file);
+      return;
+    }
+
+    if (activePlan === 'TRIAL') {
+      setLockedFeatureModal({
+        isOpen: true,
+        featureName: 'Project & Schema Import',
+        requiredPlan: 'BASIC'
+      });
       return;
     }
 
@@ -667,6 +756,14 @@ export function App() {
       } else if (file.name.endsWith('.sql') || /CREATE\s+TABLE/i.test(text)) {
         handleSendMessage(`Convert this SQL schema into a database ERD diagram:\n\n${text}`);
       } else {
+        if (activePlan !== 'PREMIUM') {
+          setLockedFeatureModal({
+            isOpen: true,
+            featureName: 'Document AI Summarizer',
+            requiredPlan: 'PREMIUM'
+          });
+          return;
+        }
         setDocumentToUpload(file);
       }
     };
@@ -732,6 +829,13 @@ export function App() {
         onApplyPalette={handleApplyPalette}
         onImportFile={handleImportFile}
         onRenameTitle={handleRenameTitle}
+        onLockTrigger={(featureName, requiredPlan) => {
+          setLockedFeatureModal({
+            isOpen: true,
+            featureName,
+            requiredPlan
+          });
+        }}
       />
 
       {/* Main Workspace (Split View: Canvas on Left, Chat on Right) */}

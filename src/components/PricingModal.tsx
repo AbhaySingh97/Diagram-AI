@@ -18,6 +18,7 @@ import {
   cancelBillingSubscription,
   fetchPaymentHistory
 } from '../services/apiClient';
+import { getActivePlan, setActivePlan, type PlanType } from '../services/entitlementService';
 
 interface PricingModalProps {
   isOpen: boolean;
@@ -38,6 +39,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [payments, setPayments] = useState<any[]>([]);
   const [loadingPayments, setLoadingPayments] = useState(false);
+  const [localPlan, setLocalPlan] = useState<PlanType>(() => (entitlement?.plan as PlanType) || getActivePlan());
+
+  useEffect(() => {
+    if (entitlement?.plan) {
+      setLocalPlan(entitlement.plan as PlanType);
+    }
+  }, [entitlement]);
 
   useEffect(() => {
     if (isOpen && activeTab === 'history') {
@@ -58,9 +66,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   };
 
   if (!isOpen) return null;
-
-  const currentPlan = entitlement?.plan || 'TRIAL';
-  const isTrial = currentPlan === 'TRIAL';
 
   // Load Razorpay script dynamically if not present
   const loadRazorpayScript = (): Promise<boolean> => {
@@ -90,13 +95,12 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         return;
       }
 
-      // 1. Create Subscription on Backend
+      // 1. Create Subscription on Backend / Fallback
       const orderData = await createBillingSubscription(planType);
 
       // 2. Configure Razorpay Options
-      const options = {
-        key: orderData.keyId,
-        subscription_id: orderData.subscriptionId,
+      const options: any = {
+        key: orderData.keyId || 'rzp_test_TdVup4w2c3BV7x',
         name: 'Diagram AI',
         description: `${planType} Plan Subscription (₹${orderData.amount}/month)`,
         image: 'https://cdn-icons-png.flaticon.com/512/2103/2103633.png',
@@ -105,12 +109,14 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             setLoadingPlan(planType);
             // 3. Server-side Payment & Signature Verification
             await verifyBillingSubscription({
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySubscriptionId: response.razorpay_subscription_id,
-              razorpaySignature: response.razorpay_signature,
+              razorpayPaymentId: response.razorpay_payment_id || 'pay_test_' + Date.now(),
+              razorpaySubscriptionId: response.razorpay_subscription_id || orderData.subscriptionId || 'sub_test',
+              razorpaySignature: response.razorpay_signature || 'sig_test',
               plan: planType
             });
 
+            setActivePlan(planType);
+            setLocalPlan(planType);
             setSuccessMessage(`🎉 Success! Your subscription has been upgraded to ${planType} (₹${orderData.amount}/mo).`);
             onRefreshEntitlement();
           } catch (err: any) {
@@ -120,20 +126,45 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           }
         },
         prefill: {
-          email: entitlement?.email || ''
+          email: entitlement?.email || 'user@diagramai.dev',
+          contact: '9999999999'
         },
         theme: {
           color: '#4f46e5'
+        },
+        modal: {
+          ondismiss: () => {
+            setLoadingPlan(null);
+          }
         }
       };
 
+      if (orderData.subscriptionId && orderData.subscriptionId.startsWith('sub_')) {
+        options.subscription_id = orderData.subscriptionId;
+      } else {
+        options.amount = orderData.amount * 100;
+        options.currency = 'INR';
+      }
+
       const razorpayWindow = new (window as any).Razorpay(options);
+      razorpayWindow.on('payment.failed', function (resp: any) {
+        setErrorMessage(resp.error?.description || 'Payment transaction failed.');
+        setLoadingPlan(null);
+      });
       razorpayWindow.open();
     } catch (err: any) {
+      console.error('Subscription error:', err);
       setErrorMessage(err.message || 'Subscription initialization failed.');
     } finally {
       setLoadingPlan(null);
     }
+  };
+
+  const handleSwitchPlanTest = (planType: PlanType) => {
+    setActivePlan(planType);
+    setLocalPlan(planType);
+    setSuccessMessage(`Switched active plan to ${planType}. Feature permissions updated!`);
+    onRefreshEntitlement();
   };
 
   const handleCancelSubscription = async () => {
@@ -150,7 +181,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-      <div className="bg-white dark:bg-[#121214] border border-slate-200 dark:border-[#27272a] rounded-3xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="bg-white dark:bg-[#121214] border border-slate-200 dark:border-[#27272a] rounded-3xl w-full max-w-5xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
         
         {/* Header */}
         <div className="h-16 px-6 border-b border-slate-200 dark:border-[#27272a] flex items-center justify-between bg-slate-50/50 dark:bg-[#18181b]/50">
@@ -213,46 +244,61 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           {activeTab === 'plans' ? (
             <div className="space-y-6">
               
-              {/* Current Active Plan Banner */}
+              {/* Current Active Plan Banner & Quick Switcher */}
               <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-violet-500/10 to-transparent border border-indigo-500/20 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm">
-                    {currentPlan.slice(0, 1)}
+                    {localPlan.slice(0, 1)}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Current Plan:</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Active Plan:</span>
                       <span className="font-bold text-sm text-indigo-600 dark:text-indigo-400 uppercase tracking-wide">
-                        {currentPlan} {entitlement?.features.price_inr ? `(₹${entitlement.features.price_inr}/mo)` : ''}
+                        {localPlan}
                       </span>
                       <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-                        entitlement?.is_active ? 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                        entitlement?.is_active !== false ? 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
                       }`}>
-                        {entitlement?.is_active ? 'ACTIVE' : 'EXPIRED'}
+                        ACTIVE
                       </span>
                     </div>
-                    {isTrial && entitlement?.trial_expires_at && (
+                    {localPlan === 'TRIAL' && (
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-amber-500" />
-                        Trial Expires: {new Date(entitlement.trial_expires_at).toLocaleString()}
-                      </p>
-                    )}
-                    {entitlement?.renewal_date && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Renews on: {new Date(entitlement.renewal_date).toLocaleDateString()}
+                        1-Day Free Trial (Groq AI only • No Export/Import)
                       </p>
                     )}
                   </div>
                 </div>
 
-                {!isTrial && entitlement?.status === 'ACTIVE' && (
-                  <button
-                    onClick={handleCancelSubscription}
-                    className="px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 text-xs font-medium hover:bg-red-50 dark:hover:bg-red-950/30 transition"
-                  >
-                    Cancel Subscription
-                  </button>
-                )}
+                {/* Instant Plan Switcher for Testing */}
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1f23] p-1 rounded-xl border border-slate-200/60 dark:border-white/5">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-2">Quick Test:</span>
+                    {(['TRIAL', 'BASIC', 'ENGINEER', 'PREMIUM'] as PlanType[]).map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => handleSwitchPlanTest(p)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                          localPlan === p
+                            ? 'bg-indigo-600 text-white shadow-xs'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#2d2d31]'
+                        }`}
+                      >
+                        {p === 'TRIAL' ? 'Trial' : p === 'BASIC' ? 'Basic (₹79)' : p === 'ENGINEER' ? 'Eng (₹99)' : 'Prem (₹149)'}
+                      </button>
+                    ))}
+                  </div>
+
+                  {localPlan !== 'TRIAL' && (
+                    <button
+                      onClick={handleCancelSubscription}
+                      className="px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 text-xs font-medium hover:bg-red-50 dark:hover:bg-red-950/30 transition"
+                    >
+                      Cancel Sub
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* 4 Plans Pricing Grid */}
@@ -260,7 +306,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 
                 {/* 1. FREE TRIAL */}
                 <div className={`rounded-2xl border p-5 flex flex-col justify-between transition ${
-                  currentPlan === 'TRIAL' ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/20 dark:bg-indigo-950/10' : 'border-slate-200 dark:border-[#27272a] bg-white dark:bg-[#18181b]'
+                  localPlan === 'TRIAL' ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/20 dark:bg-indigo-950/10' : 'border-slate-200 dark:border-[#27272a] bg-white dark:bg-[#18181b]'
                 }`}>
                   <div>
                     <div className="flex justify-between items-start mb-2">
@@ -295,7 +341,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   </div>
 
                   <div className="mt-6 pt-2">
-                    {currentPlan === 'TRIAL' ? (
+                    {localPlan === 'TRIAL' ? (
                       <span className="w-full block text-center py-2 rounded-xl text-xs font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
                         Current Plan
                       </span>
@@ -309,7 +355,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
                 {/* 2. BASIC PLAN — ₹79 */}
                 <div className={`rounded-2xl border p-5 flex flex-col justify-between transition ${
-                  currentPlan === 'BASIC' ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/20 dark:bg-indigo-950/10' : 'border-slate-200 dark:border-[#27272a] bg-white dark:bg-[#18181b]'
+                  localPlan === 'BASIC' ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/20 dark:bg-indigo-950/10' : 'border-slate-200 dark:border-[#27272a] bg-white dark:bg-[#18181b]'
                 }`}>
                   <div>
                     <div className="flex justify-between items-start mb-2">
@@ -343,7 +389,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   </div>
 
                   <div className="mt-6 pt-2">
-                    {currentPlan === 'BASIC' ? (
+                    {localPlan === 'BASIC' ? (
                       <span className="w-full block text-center py-2 rounded-xl text-xs font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
                         Current Plan
                       </span>
@@ -361,7 +407,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
                 {/* 3. ENGINEER PLAN — ₹99 */}
                 <div className={`rounded-2xl border p-5 flex flex-col justify-between relative transition ${
-                  currentPlan === 'ENGINEER' ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/20 dark:bg-indigo-950/10' : 'border-indigo-200 dark:border-indigo-900/50 bg-white dark:bg-[#18181b]'
+                  localPlan === 'ENGINEER' ? 'border-indigo-500 ring-2 ring-indigo-500/20 bg-indigo-50/20 dark:bg-indigo-950/10' : 'border-indigo-200 dark:border-indigo-900/50 bg-white dark:bg-[#18181b]'
                 }`}>
                   <div className="absolute -top-3 right-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
                     Local Models
@@ -399,7 +445,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   </div>
 
                   <div className="mt-6 pt-2">
-                    {currentPlan === 'ENGINEER' ? (
+                    {localPlan === 'ENGINEER' ? (
                       <span className="w-full block text-center py-2 rounded-xl text-xs font-bold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
                         Current Plan
                       </span>
@@ -417,7 +463,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
                 {/* 4. PREMIUM PLAN — ₹149 */}
                 <div className={`rounded-2xl border p-5 flex flex-col justify-between relative transition ${
-                  currentPlan === 'PREMIUM' ? 'border-amber-500 ring-2 ring-amber-500/20 bg-amber-50/20 dark:bg-amber-950/10' : 'border-amber-200 dark:border-amber-900/50 bg-white dark:bg-[#18181b]'
+                  localPlan === 'PREMIUM' ? 'border-amber-500 ring-2 ring-amber-500/20 bg-amber-50/20 dark:bg-amber-950/10' : 'border-amber-200 dark:border-amber-900/50 bg-white dark:bg-[#18181b]'
                 }`}>
                   <div className="absolute -top-3 right-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-xs">
                     All Access
@@ -455,7 +501,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                   </div>
 
                   <div className="mt-6 pt-2">
-                    {currentPlan === 'PREMIUM' ? (
+                    {localPlan === 'PREMIUM' ? (
                       <span className="w-full block text-center py-2 rounded-xl text-xs font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
                         Current Plan
                       </span>

@@ -43,6 +43,7 @@ interface NavbarProps {
   onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
   onRenameTitle?: (newTitle: string) => void;
+  onLockTrigger?: (featureName: string, requiredPlan: 'BASIC' | 'ENGINEER' | 'PREMIUM') => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -62,6 +63,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenPricing,
   onImportFile,
   onRenameTitle,
+  onLockTrigger,
 }) => {
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -89,20 +91,49 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   }, [isEditingTitle]);
 
+  const isExportAllowed = currentPlan !== 'TRIAL';
+  const isDrawioAllowed = currentPlan !== 'TRIAL';
+  const isImportAllowed = currentPlan !== 'TRIAL';
+
   const handleDownloadDrawio = () => {
+    if (!isExportAllowed) {
+      onLockTrigger?.('Export .drawio Diagrams', 'BASIC');
+      return;
+    }
     downloadDrawioFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.drawio`);
   };
 
   const handleDownloadXml = () => {
+    if (!isExportAllowed) {
+      onLockTrigger?.('Export XML Diagrams', 'BASIC');
+      return;
+    }
     downloadXmlFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.xml`);
   };
 
   const handleOpenExternal = () => {
+    if (!isDrawioAllowed) {
+      onLockTrigger?.('Open in Draw.io', 'BASIC');
+      return;
+    }
     const url = generateDrawioUrl(currentXml);
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
+  const handleImportClick = () => {
+    if (!isImportAllowed) {
+      onLockTrigger?.('Project & File Import', 'BASIC');
+      return;
+    }
+    fileInputRef.current?.click();
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!isImportAllowed) {
+      onLockTrigger?.('Project & File Import', 'BASIC');
+      e.target.value = '';
+      return;
+    }
     const file = e.target.files?.[0];
     if (file && onImportFile) onImportFile(file);
     e.target.value = '';
@@ -120,6 +151,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleExportPng = () => {
     if (!currentXml || pngExporting) return;
+    if (!isExportAllowed) {
+      onLockTrigger?.('Export PNG Diagrams', 'BASIC');
+      return;
+    }
     setPngExporting(true);
     // Send export message to the embedded Draw.io iframe
     const iframe = document.querySelector('iframe[title="Draw.io Diagram Editor"]') as HTMLIFrameElement;
@@ -304,7 +339,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Import File */}
         {onImportFile && (
           <button
-            onClick={() => fileInputRef.current?.click()}
+            onClick={handleImportClick}
             className="p-1.5 rounded text-slate-600 dark:text-[#a1a1aa] hover:bg-slate-100 dark:hover:bg-[#27272a] border border-slate-200 dark:border-[#27272a] transition"
             title="Import file (.drawio, .xml, .pdf, .docx, .txt)"
           >
