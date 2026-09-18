@@ -17,14 +17,14 @@ import {
   ExternalLink,
   Search,
   Check,
-  Sparkles,
+  Zap,
   Cpu,
   Lock
 } from 'lucide-react';
 import type { LLMConfig, LLMProvider, UserPreferences, AppTheme, FontSizeSetting, AppUpdateInfo, ModelOption } from '../types';
 import { testLLMConnection, detectActiveLocalModel, fetchProviderModels } from '../services/llmService';
 import { checkForAppUpdate, triggerDirectDownload, CURRENT_APP_VERSION } from '../services/updateService';
-import { getActivePlan, type PlanType } from '../services/entitlementService';
+import type { PlanType } from '../services/entitlementService';
 
 interface ProviderSettingsModalProps {
   isOpen: boolean;
@@ -177,15 +177,22 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
     }
   };
 
-  const currentPlan: PlanType = activePlan || getActivePlan() || 'TRIAL';
+  const currentPlan: PlanType = activePlan || 'TRIAL';
 
   const getRequiredPlanForProvider = (provider: LLMProvider): 'BASIC' | 'ENGINEER' | null => {
+    if (currentPlan === 'TRIAL_EXPIRED') {
+      if (provider === 'mock') return null;
+      if (provider === 'lmstudio' || provider === 'ollama') return 'ENGINEER';
+      return 'BASIC';
+    }
     if (provider === 'groq' || provider === 'mock') return null;
     if (provider === 'lmstudio' || provider === 'ollama') return 'ENGINEER';
     return 'BASIC'; // Google, OpenRouter, OpenAI, Anthropic
   };
 
   const isProviderLocked = (provider: LLMProvider): boolean => {
+    if (provider === 'mock') return false;
+    if (currentPlan === 'TRIAL_EXPIRED') return true;
     const req = getRequiredPlanForProvider(provider);
     if (!req) return false;
     if (req === 'BASIC') return currentPlan === 'TRIAL';
@@ -512,7 +519,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7] flex items-center space-x-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+                      <Zap className="w-3.5 h-3.5 text-emerald-500" />
                       <span>3. Select AI Model</span>
                     </label>
 

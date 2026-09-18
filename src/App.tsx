@@ -14,8 +14,11 @@ import { DocumentUploadModal } from './components/DocumentUploadModal';
 import { PricingModal } from './components/PricingModal';
 import { UpgradePromptModal } from './components/UpgradePromptModal';
 import { SupportModal } from './components/SupportModal';
-import { fetchUserEntitlement, type UserEntitlementResponse } from './services/apiClient';
-import { getActivePlan, type PlanType } from './services/entitlementService';
+import {
+  resolveUserEntitlement,
+  type UserEntitlementRecord,
+  type PlanType
+} from './services/entitlementService';
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
@@ -204,7 +207,7 @@ export function App() {
   const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
   const [isPricingOpen, setIsPricingOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
-  const [backendEntitlement, setBackendEntitlement] = useState<UserEntitlementResponse | null>(null);
+  const [userEntitlement, setUserEntitlement] = useState<UserEntitlementRecord | null>(null);
   const [lockedFeatureModal, setLockedFeatureModal] = useState<{
     isOpen: boolean;
     featureName: string;
@@ -222,21 +225,29 @@ export function App() {
   const [cloudDiagramCount, setCloudDiagramCount] = useState<number>(0);
   const [syncStatus, setSyncStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const refreshBackendEntitlement = useCallback(async () => {
-    try {
-      const data = await fetchUserEntitlement();
-      setBackendEntitlement(data);
-    } catch {
-      // Fallback
+  const currentPlan: PlanType = userEntitlement?.isExpired ? 'TRIAL_EXPIRED' : (userEntitlement?.plan || 'TRIAL');
+
+  const refreshBackendEntitlement = useCallback(async (targetUser?: User | null) => {
+    const u = targetUser !== undefined ? targetUser : user;
+    if (!u) {
+      setUserEntitlement(null);
+      return;
     }
-  }, []);
+    try {
+      const data = await resolveUserEntitlement(u);
+      setUserEntitlement(data);
+    } catch (err) {
+      console.error('Failed to resolve user entitlement:', err);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (user) {
-      refreshBackendEntitlement();
+      refreshBackendEntitlement(user);
+    } else {
+      setUserEntitlement(null);
     }
   }, [user, refreshBackendEntitlement]);
-
 
   // Subscribe to Firebase Auth State
   useEffect(() => {
@@ -244,20 +255,22 @@ export function App() {
       setUser(currentUser);
       setIsAuthLoading(false); // Auth state resolved — stop showing loading screen
       if (currentUser) {
+        refreshBackendEntitlement(currentUser);
         fetchUserDiagrams(currentUser.uid).then((list) => {
           setCloudDiagramCount(list.length);
         }).catch((err) => console.error('Failed to count cloud diagrams', err));
       } else {
+        setUserEntitlement(null);
         setCloudDiagramCount(0);
       }
     });
     return () => unsubscribe();
-  }, []);
+  }, [refreshBackendEntitlement]);
 
   // Sync to Cloud Storage helper (Premium Only)
   const syncToCloud = useCallback(async (xml: string, title?: string, promptText?: string) => {
     if (!user || !xml) return;
-    const activePlan = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
+    const activePlan = userEntitlement?.plan || 'TRIAL';
     if (activePlan !== 'PREMIUM') {
       // Cloud storage is restricted to Premium plan
       return;
@@ -407,8 +420,7 @@ export function App() {
         setIsSidebarCollapsed((prev) => !prev);
       } else if (cmdOrCtrl && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        const activePlan: PlanType = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
-        if (activePlan === 'TRIAL') {
+        if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
           setLockedFeatureModal({
             isOpen: true,
             featureName: 'Save & Export .drawio Diagrams',
@@ -471,10 +483,34 @@ export function App() {
   const handleSendMessage = async (prompt: string) => {
     if (!prompt.trim() || isGenerating) return;
 
-    const activePlan: PlanType = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
+    // Strict Free Trial Expiration Check (24h single use per Gmail)
+    if (currentPlan === 'TRIAL_EXPIRED' || userEntitlement?.isExpired) {
+      setLockedFeatureModal({
+        isOpen: true,
+        featureName: 'AI Diagram Generator (24h Free Trial Expired)',
+        requiredPlan: 'BASIC'
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `user-${Date.now()}`,
+          role: 'user',
+          content: prompt,
+          timestamp: Date.now()
+        },
+        {
+          id: `lock-${Date.now() + 1}`,
+          role: 'assistant',
+          content: `🔒 **24-Hour Free Trial Expired**: Your 24-hour free trial has ended for account **${user?.email || 'user'}**.\n\nFree trials can only be activated once per Google Account. Please upgrade to **Basic (₹79/mo)**, **Engineer (₹99/mo)**, or **Premium (₹199/mo)** to continue generating diagrams.`,
+          timestamp: Date.now() + 1,
+          status: 'error'
+        }
+      ]);
+      return;
+    }
 
     // Strict Free Trial Provider Lock (Groq only)
-    if (activePlan === 'TRIAL' && config.provider !== 'groq' && config.provider !== 'mock') {
+    if (currentPlan === 'TRIAL' && config.provider !== 'groq' && config.provider !== 'mock') {
       setLockedFeatureModal({
         isOpen: true,
         featureName: `AI Provider (${config.provider.toUpperCase()})`,
@@ -500,7 +536,7 @@ export function App() {
     }
 
     // Strict Basic Provider Lock (No Local Models)
-    if (activePlan === 'BASIC' && (config.provider === 'lmstudio' || config.provider === 'ollama')) {
+    if (currentPlan === 'BASIC' && (config.provider === 'lmstudio' || config.provider === 'ollama')) {
       setLockedFeatureModal({
         isOpen: true,
         featureName: 'Local Models (LM Studio & Ollama)',
@@ -651,8 +687,7 @@ export function App() {
   const handleDocumentGenerate = async (parsedDoc: ParsedDocument, intent: DiagramIntent) => {
     if (!parsedDoc.text || isGenerating) return;
 
-    const activePlan: PlanType = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
-    if (activePlan !== 'PREMIUM') {
+    if (currentPlan !== 'PREMIUM') {
       setLockedFeatureModal({
         isOpen: true,
         featureName: 'PDF & Document AI Summarizer',
@@ -725,11 +760,10 @@ export function App() {
   };
 
   const handleImportFile = (file: File) => {
-    const activePlan: PlanType = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
     const name = file.name.toLowerCase();
 
     if (name.endsWith('.pdf') || name.endsWith('.docx') || name.endsWith('.md') || name.endsWith('.markdown')) {
-      if (activePlan !== 'PREMIUM') {
+      if (currentPlan !== 'PREMIUM') {
         setLockedFeatureModal({
           isOpen: true,
           featureName: 'PDF & Document AI Summarizer',
@@ -741,7 +775,7 @@ export function App() {
       return;
     }
 
-    if (activePlan === 'TRIAL') {
+    if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
       setLockedFeatureModal({
         isOpen: true,
         featureName: 'Project & Schema Import',
@@ -767,7 +801,7 @@ export function App() {
       } else if (file.name.endsWith('.sql') || /CREATE\s+TABLE/i.test(text)) {
         handleSendMessage(`Convert this SQL schema into a database ERD diagram:\n\n${text}`);
       } else {
-        if (activePlan !== 'PREMIUM') {
+        if (currentPlan !== 'PREMIUM') {
           setLockedFeatureModal({
             isOpen: true,
             featureName: 'Document AI Summarizer',
@@ -785,17 +819,15 @@ export function App() {
   // Show a full-screen spinner while Firebase resolves auth state
   if (isAuthLoading) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-slate-50 dark:bg-[#0d0d0f]">
+      <div className="flex h-screen w-screen items-center justify-center bg-slate-50 dark:bg-[#121214]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-xl animate-pulse">
-            <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" />
+          <div className="w-12 h-12 rounded-2xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 flex items-center justify-center shadow-xl">
+            <svg className="w-6 h-6 animate-spin text-indigo-500 dark:text-indigo-400" viewBox="0 0 24 24" fill="none">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
           </div>
-          <svg className="w-6 h-6 animate-spin text-indigo-400" viewBox="0 0 24 24" fill="none">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+          <span className="text-xs font-mono text-slate-500 dark:text-zinc-400">Loading Antigravity Architecture...</span>
         </div>
       </div>
     );
@@ -829,7 +861,7 @@ export function App() {
         user={user}
         isSyncing={isSyncing}
         cloudDiagramCount={cloudDiagramCount}
-        currentPlan={backendEntitlement?.plan || 'TRIAL'}
+        currentPlan={currentPlan}
         onOpenPricing={() => setIsPricingOpen(true)}
         onOpenSupport={() => setIsSupportOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
@@ -897,11 +929,11 @@ export function App() {
         {isSidebarCollapsed && (
           <button
             onClick={() => setIsSidebarCollapsed(false)}
-            className="absolute right-3 top-3 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1c1c1e] hover:bg-slate-100 dark:hover:bg-[#2c2c2e] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#38383a] shadow-md text-xs font-medium transition animate-in fade-in zoom-in-95"
-            title="Open Chat Assistant (Ctrl+B)"
+            className="absolute right-3 top-3 z-30 flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border border-slate-200 dark:border-zinc-700/70 shadow-lg text-xs font-medium transition animate-in fade-in zoom-in-95"
+            title="Open Antigravity Assistant (Ctrl+B)"
           >
-            <PanelRightOpen className="w-4 h-4 text-[#29b5e8]" />
-            <span>Open Chat</span>
+            <PanelRightOpen className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+            <span>Assistant</span>
           </button>
         )}
 
@@ -920,15 +952,15 @@ export function App() {
                 setIsDragging(true);
               }}
               onDoubleClick={handleResetWidth}
-              className={`w-2 hover:w-2.5 bg-slate-200/80 dark:bg-[#1c1c1e] hover:bg-[#0071e3] dark:hover:bg-[#0071e3] transition-colors cursor-col-resize select-none flex items-center justify-center relative z-20 shrink-0 group ${
-                isDragging ? 'bg-[#0071e3] dark:bg-[#0071e3]' : ''
+              className={`w-1.5 hover:w-2 bg-slate-200/80 dark:bg-[#18181b] hover:bg-indigo-600 dark:hover:bg-indigo-600 transition-colors cursor-col-resize select-none flex items-center justify-center relative z-20 shrink-0 group ${
+                isDragging ? 'bg-indigo-600 dark:bg-indigo-600' : ''
               }`}
               title="Drag to resize chatbot window • Double-click to reset width"
             >
               <div className="flex flex-col gap-1 items-center justify-center pointer-events-none">
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-[#ffffff]" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-zinc-600 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-zinc-600 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-zinc-600 group-hover:bg-white" />
               </div>
             </div>
 
@@ -937,7 +969,7 @@ export function App() {
               messages={messages}
               isGenerating={isGenerating}
               hasExistingXml={Boolean(currentXml)}
-              currentPlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
+              currentPlan={currentPlan}
               onSendMessage={handleSendMessage}
               onNewChat={handleNewDiagram}
               onSelectQuickPrompt={handleSendMessage}
@@ -964,7 +996,7 @@ export function App() {
         isOpen={isSettingsOpen}
         config={config}
         preferences={preferences}
-        activePlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
+        activePlan={currentPlan}
         onClose={() => setIsSettingsOpen(false)}
         onSaveConfig={saveConfig}
         onSavePreferences={savePreferences}
@@ -981,7 +1013,7 @@ export function App() {
       <XmlEditorModal
         isOpen={isXmlEditorOpen}
         xml={currentXml}
-        activePlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
+        activePlan={currentPlan}
         onLockTrigger={(featureName, requiredPlan) => {
           setLockedFeatureModal({
             isOpen: true,
@@ -1011,8 +1043,7 @@ export function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onDownloadDrawio={() => {
-          const activePlan = backendEntitlement?.plan || getActivePlan() || 'TRIAL';
-          if (activePlan === 'TRIAL') {
+          if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
             setLockedFeatureModal({
               isOpen: true,
               featureName: 'Export .drawio Diagrams',
@@ -1023,8 +1054,7 @@ export function App() {
           if (currentXml) downloadDrawioFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.drawio`);
         }}
         onDownloadXml={() => {
-          const activePlan = backendEntitlement?.plan || getActivePlan() || 'TRIAL';
-          if (activePlan === 'TRIAL') {
+          if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
             setLockedFeatureModal({
               isOpen: true,
               featureName: 'Export XML Diagrams',
@@ -1035,8 +1065,7 @@ export function App() {
           if (currentXml) downloadXmlFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.xml`);
         }}
         onOpenExternal={() => {
-          const activePlan = backendEntitlement?.plan || getActivePlan() || 'TRIAL';
-          if (activePlan === 'TRIAL') {
+          if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
             setLockedFeatureModal({
               isOpen: true,
               featureName: 'Open in Draw.io Online',
@@ -1066,7 +1095,7 @@ export function App() {
       <CloudDiagramsModal
         isOpen={isCloudModalOpen}
         userId={user ? user.uid : null}
-        activePlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
+        activePlan={currentPlan}
         onLockTrigger={(featureName, requiredPlan) => {
           setLockedFeatureModal({
             isOpen: true,
@@ -1105,7 +1134,8 @@ export function App() {
       <PricingModal
         isOpen={isPricingOpen}
         onClose={() => setIsPricingOpen(false)}
-        entitlement={backendEntitlement}
+        entitlement={userEntitlement}
+        user={user}
         onRefreshEntitlement={refreshBackendEntitlement}
       />
 
@@ -1113,14 +1143,14 @@ export function App() {
         isOpen={lockedFeatureModal.isOpen}
         featureName={lockedFeatureModal.featureName}
         requiredPlan={lockedFeatureModal.requiredPlan}
-        currentPlan={backendEntitlement?.plan || 'TRIAL'}
+        currentPlan={currentPlan}
         onClose={() => setLockedFeatureModal((prev) => ({ ...prev, isOpen: false }))}
         onOpenPricing={() => setIsPricingOpen(true)}
       />
 
       <SupportModal
         isOpen={isSupportOpen}
-        currentPlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
+        currentPlan={currentPlan}
         userEmail={user?.email}
         onClose={() => setIsSupportOpen(false)}
         onOpenPricing={() => {

@@ -10,7 +10,6 @@ import {
   Palette,
   Layers,
   History,
-  Sparkles,
   Zap,
   ArrowRight
 } from 'lucide-react';
@@ -179,7 +178,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       id: `tpl-${tpl.id}`,
       title: `Template: ${tpl.title}`,
       category: 'Templates' as const,
-      icon: <Sparkles className="w-4 h-4 text-amber-500" />,
+      icon: <LayoutGrid className="w-4 h-4 text-indigo-400" />,
       action: () => { onSelectTemplate(tpl); onClose(); }
     }))
   ];

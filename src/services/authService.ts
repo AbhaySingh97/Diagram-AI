@@ -5,6 +5,7 @@ import {
   type User
 } from 'firebase/auth';
 import { getFirebaseAuth, googleProvider, initializeFirebaseServices } from './firebase';
+import { clearEntitlementCache } from './entitlementService';
 
 export interface AuthState {
   user: User | null;
@@ -43,6 +44,7 @@ export async function loginWithGoogle(): Promise<{ user: User | null; error?: st
 
 export async function logoutUser(): Promise<{ success: boolean; error?: string }> {
   const auth = getFirebaseAuth();
+  clearEntitlementCache();
   if (!auth) return { success: true };
 
   try {

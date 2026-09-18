@@ -1,6 +1,6 @@
 export type LLMProvider = 'openrouter' | 'lmstudio' | 'ollama' | 'gemini' | 'openai' | 'groq' | 'anthropic' | 'mock';
 
-export type PlanType = 'TRIAL' | 'BASIC' | 'ENGINEER' | 'PREMIUM';
+export type PlanType = 'TRIAL' | 'TRIAL_EXPIRED' | 'BASIC' | 'ENGINEER' | 'PREMIUM';
 
 export interface LLMConfig {
   provider: LLMProvider;

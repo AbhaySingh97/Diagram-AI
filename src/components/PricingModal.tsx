@@ -1,16 +1,17 @@
 import React, { useState, useEffect } from 'react';
+import type { User } from 'firebase/auth';
 import {
   X,
   Check,
   ShieldCheck,
   Loader2,
   Clock,
-  Sparkles,
   AlertCircle,
   FileText,
   Lock,
   Cpu,
-  Mail
+  Mail,
+  AlertTriangle
 } from 'lucide-react';
 import {
   type UserEntitlementResponse,
@@ -19,12 +20,19 @@ import {
   cancelBillingSubscription,
   fetchPaymentHistory
 } from '../services/apiClient';
-import { getActivePlan, setActivePlan, type PlanType } from '../services/entitlementService';
+import {
+  getActivePlan,
+  setActivePlan,
+  saveUserPaidSubscription,
+  type PlanType,
+  type UserEntitlementRecord
+} from '../services/entitlementService';
 
 interface PricingModalProps {
   isOpen: boolean;
   onClose: () => void;
-  entitlement: UserEntitlementResponse | null;
+  entitlement: UserEntitlementRecord | UserEntitlementResponse | null;
+  user?: User | null;
   onRefreshEntitlement: () => void;
 }
 
@@ -32,6 +40,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   isOpen,
   onClose,
   entitlement,
+  user = null,
   onRefreshEntitlement
 }) => {
   const [activeTab, setActiveTab] = useState<'plans' | 'history'>('plans');
@@ -116,7 +125,15 @@ export const PricingModal: React.FC<PricingModalProps> = ({
               plan: planType
             });
 
-            setActivePlan(planType);
+            if (user) {
+              await saveUserPaidSubscription(user, planType as any, {
+                paymentId: response.razorpay_payment_id || 'pay_test_' + Date.now(),
+                subscriptionId: response.razorpay_subscription_id || orderData.subscriptionId || 'sub_test',
+                amount: orderData.amount
+              });
+            }
+
+            setActivePlan(planType, user?.uid);
             setLocalPlan(planType);
             setSuccessMessage(`🎉 Success! Your subscription has been upgraded to ${planType} (₹${orderData.amount}/mo).`);
             onRefreshEntitlement();
@@ -127,7 +144,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           }
         },
         prefill: {
-          email: entitlement?.email || 'user@diagramai.dev',
+          email: user?.email || entitlement?.email || 'user@diagramai.dev',
           contact: '9999999999'
         },
         theme: {
@@ -161,10 +178,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
     }
   };
 
-  const handleSwitchPlanTest = (planType: PlanType) => {
-    setActivePlan(planType);
+  const handleSwitchPlanTest = async (planType: PlanType) => {
+    if (user && planType !== 'TRIAL' && planType !== 'TRIAL_EXPIRED') {
+      await saveUserPaidSubscription(user, planType as any, { testMode: true });
+    }
+    setActivePlan(planType, user?.uid);
     setLocalPlan(planType);
-    setSuccessMessage(`Switched active plan to ${planType}. Feature permissions updated!`);
+    setSuccessMessage(`Switched active plan to ${planType} for ${user?.email || 'current session'}. Feature permissions updated!`);
     onRefreshEntitlement();
   };
 
@@ -187,8 +207,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         {/* Header */}
         <div className="h-16 px-6 border-b border-slate-200 dark:border-[#27272a] flex items-center justify-between bg-slate-50/50 dark:bg-[#18181b]/50">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-white shadow-md">
-              <Sparkles className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md">
+              <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <h2 className="font-bold text-base text-slate-900 dark:text-white">
@@ -246,27 +266,41 @@ export const PricingModal: React.FC<PricingModalProps> = ({
             <div className="space-y-6">
               
               {/* Current Active Plan Banner & Quick Switcher */}
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-500/10 via-violet-500/10 to-transparent border border-indigo-500/20 flex flex-wrap items-center justify-between gap-4">
+              <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900/40 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm">
                     {localPlan.slice(0, 1)}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Account:</span>
+                      <span className="font-mono text-xs text-slate-800 dark:text-zinc-200">{user?.email || 'Authenticated User'}</span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-1">
                       <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Active Plan:</span>
-                      <span className="font-bold text-sm text-indigo-600 dark:text-indigo-400 uppercase tracking-wide">
-                        {localPlan}
+                      <span className={`font-bold text-sm uppercase tracking-wide ${
+                        localPlan === 'TRIAL_EXPIRED' ? 'text-red-500 dark:text-red-400' : 'text-indigo-600 dark:text-indigo-400'
+                      }`}>
+                        {localPlan === 'TRIAL_EXPIRED' ? 'TRIAL EXPIRED' : localPlan}
                       </span>
                       <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-                        entitlement?.is_active !== false ? 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                        localPlan === 'TRIAL_EXPIRED'
+                          ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                          : 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'
                       }`}>
-                        ACTIVE
+                        {localPlan === 'TRIAL_EXPIRED' ? 'EXPIRED' : 'ACTIVE'}
                       </span>
                     </div>
+                    {localPlan === 'TRIAL_EXPIRED' && (
+                      <p className="text-xs text-red-600 dark:text-red-400 mt-1 flex items-center gap-1 font-medium">
+                        <AlertTriangle className="w-3.5 h-3.5 text-red-500" />
+                        24-Hour Free Trial has expired for this Gmail ID. Upgrade to continue.
+                      </p>
+                    )}
                     {localPlan === 'TRIAL' && (
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-amber-500" />
-                        1-Day Free Trial (Groq AI only • No Export/Import)
+                        24-Hour Free Trial (Single-use per Gmail account)
                       </p>
                     )}
                   </div>

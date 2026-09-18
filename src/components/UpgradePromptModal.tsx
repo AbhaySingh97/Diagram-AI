@@ -1,5 +1,5 @@
 import React from 'react';
-import { Lock, X, Sparkles, ArrowRight } from 'lucide-react';
+import { Lock, X, ArrowRight } from 'lucide-react';
 
 interface UpgradePromptModalProps {
   isOpen: boolean;
@@ -40,16 +40,24 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
         </button>
 
         {/* Lock Icon */}
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/30 mx-auto mb-4">
-          <Lock className="w-7 h-7 text-white" />
+        <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 flex items-center justify-center shadow-lg text-indigo-600 dark:text-indigo-400 mx-auto mb-4">
+          <Lock className="w-6 h-6" />
         </div>
 
         <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
-          Feature Locked
+          {currentPlan === 'TRIAL_EXPIRED' ? '24-Hour Free Trial Expired' : 'Feature Locked'}
         </h3>
 
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-          <strong className="text-slate-700 dark:text-slate-200">{featureName}</strong> is restricted on your current plan (<span className="uppercase font-semibold text-indigo-600 dark:text-indigo-400">{currentPlan}</span>).
+          {currentPlan === 'TRIAL_EXPIRED' ? (
+            <>
+              Your single-use 24-hour free trial has ended. Each Gmail ID can only use the free trial once. Upgrade to a paid plan below to unlock <strong>{featureName}</strong> and continue creating architecture diagrams.
+            </>
+          ) : (
+            <>
+              <strong className="text-slate-700 dark:text-slate-200">{featureName}</strong> is restricted on your current plan (<span className="uppercase font-semibold text-indigo-600 dark:text-indigo-400">{currentPlan}</span>).
+            </>
+          )}
         </p>
 
         {/* Plan Upgrade Pill */}
@@ -71,9 +79,8 @@ export const UpgradePromptModal: React.FC<UpgradePromptModalProps> = ({
               onClose();
               onOpenPricing();
             }}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white transition shadow-md"
+            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-md"
           >
-            <Sparkles className="w-4 h-4" />
             <span>Upgrade to {requiredPlan} ({getPlanPrice()})</span>
             <ArrowRight className="w-4 h-4" />
           </button>

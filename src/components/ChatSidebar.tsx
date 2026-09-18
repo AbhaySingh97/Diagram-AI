@@ -3,19 +3,19 @@ import {
   Send,
   Plus,
   AlertCircle,
-  CheckCircle,
-  ArrowRight,
+  CheckCircle2,
   History,
-  MessageSquare,
   Layers,
   Settings,
   Zap,
   Loader2,
   Paperclip,
   PanelRightClose,
-  Sparkles,
   Copy,
-  Check
+  Check,
+  Bot,
+  Terminal,
+  ArrowRight
 } from 'lucide-react';
 import type { ChatMessage, PlanType } from '../types';
 import { QUICK_PROMPTS } from '../services/promptTemplates';
@@ -48,6 +48,106 @@ const REFINEMENT_CHIPS = [
   { label: '+ Decision Diamond', text: 'Add conditional branching decision check diamond' },
   { label: '+ Top-to-Bottom', text: 'Reorganize into a clean top-to-bottom flowchart layout' }
 ];
+
+function renderInlineMarkdown(str: string): React.ReactNode[] {
+  const parts: React.ReactNode[] = [];
+  const regex = /(\*\*.*?\*\*|`.*?`)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(str)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(str.substring(lastIndex, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      parts.push(
+        <strong key={match.index} className="font-semibold text-zinc-100">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      parts.push(
+        <code
+          key={match.index}
+          className="font-mono text-indigo-300 bg-zinc-800/80 border border-zinc-700/50 px-1 py-0.5 rounded text-[11px]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < str.length) {
+    parts.push(str.substring(lastIndex));
+  }
+
+  return parts.length > 0 ? parts : [str];
+}
+
+function formatMarkdownContent(text: string): React.ReactNode {
+  if (!text) return null;
+  const lines = text.split('\n');
+
+  return (
+    <div className="space-y-1.5 leading-relaxed">
+      {lines.map((line, lineIdx) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={lineIdx} className="h-0.5" />;
+        }
+
+        // Heading ### or ##
+        if (trimmed.startsWith('### ')) {
+          return (
+            <h4 key={lineIdx} className="font-semibold text-zinc-100 text-[12px] mt-2 mb-1">
+              {renderInlineMarkdown(trimmed.replace(/^###\s+/, ''))}
+            </h4>
+          );
+        }
+        if (trimmed.startsWith('## ')) {
+          return (
+            <h3 key={lineIdx} className="font-bold text-zinc-100 text-[12.5px] mt-2.5 mb-1 text-indigo-300">
+              {renderInlineMarkdown(trimmed.replace(/^##\s+/, ''))}
+            </h3>
+          );
+        }
+
+        // List item - or *
+        if (/^[-*]\s+/.test(trimmed)) {
+          const content = trimmed.replace(/^[-*]\s+/, '');
+          return (
+            <div key={lineIdx} className="flex items-start gap-2 ml-1 text-zinc-300 text-xs">
+              <span className="text-indigo-400 mt-1 select-none text-[8px]">•</span>
+              <span className="flex-1">{renderInlineMarkdown(content)}</span>
+            </div>
+          );
+        }
+
+        // Numbered list item
+        if (/^\d+\.\s+/.test(trimmed)) {
+          const match = trimmed.match(/^(\d+\.)\s+(.*)$/);
+          if (match) {
+            return (
+              <div key={lineIdx} className="flex items-start gap-1.5 ml-1 text-zinc-300 text-xs">
+                <span className="font-mono text-indigo-400 text-[11px] select-none shrink-0">{match[1]}</span>
+                <span className="flex-1">{renderInlineMarkdown(match[2])}</span>
+              </div>
+            );
+          }
+        }
+
+        // Normal paragraph
+        return (
+          <p key={lineIdx} className="text-zinc-200 text-xs leading-relaxed">
+            {renderInlineMarkdown(trimmed)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 
 export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   width = 380,
@@ -224,8 +324,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`flex flex-col h-full bg-[#f8f9fa] dark:bg-black border-l border-slate-200 dark:border-[#27272a] select-none text-slate-800 dark:text-[#f5f5f7] transition-[background-color,border-color] shrink-0 overflow-hidden ${
-        isDraggingFile ? 'ring-2 ring-[#0071e3] ring-inset bg-blue-50/20 dark:bg-blue-950/20' : ''
+      className={`flex flex-col h-full bg-[#18181b] dark:bg-[#121214] border-l border-zinc-800 dark:border-[#27272a] select-none text-zinc-100 transition-[background-color,border-color] shrink-0 overflow-hidden ${
+        isDraggingFile ? 'ring-2 ring-indigo-500 ring-inset bg-indigo-950/20' : ''
       }`}
     >
       {/* Hidden File Input */}
@@ -238,28 +338,33 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       />
 
       {/* Header */}
-      <div className="h-12 px-3.5 border-b border-slate-200 dark:border-[#27272a] flex items-center justify-between bg-white dark:bg-[#121212] shrink-0">
+      <div className="h-12 px-3.5 border-b border-zinc-800 dark:border-[#27272a] flex items-center justify-between bg-[#18181b] dark:bg-[#121214] shrink-0">
         <div className="flex items-center space-x-2">
-          <MessageSquare className="w-4 h-4 text-[#29b5e8]" />
-          <span className="font-semibold text-xs text-slate-800 dark:text-[#f5f5f7] tracking-tight">
-            Prompt Assistant
+          <div className="w-6 h-6 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
+            <Terminal className="w-3.5 h-3.5" />
+          </div>
+          <span className="font-semibold text-xs text-zinc-100 tracking-tight">
+            Antigravity Assistant
+          </span>
+          <span className="text-[9.5px] font-mono font-medium px-1.5 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700/60">
+            v2.0
           </span>
         </div>
 
-        <div className="flex items-center space-x-1">
+        <div className="flex items-center space-x-1.5">
           <button
             onClick={onNewChat}
-            className="flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-normal bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition"
+            className="flex items-center space-x-1 px-2.5 py-1 rounded-md text-xs font-medium bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 hover:text-white border border-zinc-700/60 transition shadow-xs"
             title="Clear chat and start new diagram"
           >
-            <Plus className="w-3.5 h-3.5 text-slate-500 dark:text-[#a1a1aa]" />
+            <Plus className="w-3.5 h-3.5 text-zinc-400" />
             <span>New</span>
           </button>
 
           {onToggleCollapse && (
             <button
               onClick={onToggleCollapse}
-              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-400 hover:text-slate-600 dark:hover:text-[#f5f5f7] transition"
+              className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition"
               title="Collapse sidebar (Ctrl+B)"
             >
               <PanelRightClose className="w-4 h-4" />
@@ -269,38 +374,40 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       </div>
 
       {/* Messages Stream */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 select-text bg-[#f8f9fa] dark:bg-black">
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 select-text bg-[#18181b] dark:bg-[#121214]">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col justify-between py-1">
-            <div className="space-y-1.5 my-auto">
-              <div className="flex items-center space-x-1.5 text-xs font-medium text-slate-800 dark:text-[#f5f5f7]">
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                <span>Describe a diagram to generate</span>
+            <div className="space-y-2 my-auto p-3 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
+              <div className="flex items-center space-x-2 text-xs font-semibold text-zinc-100">
+                <div className="w-5 h-5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
+                  <Bot className="w-3.5 h-3.5" />
+                </div>
+                <span>Architecture Assistant</span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa] leading-relaxed">
-                Enter any software architecture, flowchart, database ERD, sequence flow, or pipeline, and Draw.io XML will be created automatically.
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Describe any cloud topology, system architecture, flowchart, or ERD, and Antigravity will generate Draw.io diagram code automatically.
               </p>
             </div>
 
             {/* Quick Prompts List */}
             <div className="space-y-1.5 mt-3">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-[#a1a1aa] px-0.5">
+              <div className="text-[11px] font-medium text-zinc-400 px-0.5">
                 Suggested Prompts
               </div>
-              <div className="grid grid-cols-1 gap-1">
+              <div className="grid grid-cols-1 gap-1.5">
                 {QUICK_PROMPTS.slice(0, 4).map((qp, i) => (
                   <button
                     key={i}
                     onClick={() => onSelectQuickPrompt(qp.prompt)}
-                    className="w-full text-left p-2 rounded bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] border border-slate-200 dark:border-[#27272a] transition group"
+                    className="w-full text-left p-2.5 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800/80 hover:border-indigo-500/40 transition group shadow-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7] group-hover:text-slate-900 dark:group-hover:text-white">
+                      <span className="text-xs font-medium text-zinc-200 group-hover:text-white">
                         {qp.label}
                       </span>
-                      <ArrowRight className="w-3 h-3 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-[#a1a1aa] transition" />
+                      <ArrowRight className="w-3 h-3 text-zinc-500 group-hover:text-indigo-400 transition" />
                     </div>
-                    <span className="text-[10px] text-slate-400 dark:text-[#71717a] line-clamp-1 mt-0.5">
+                    <span className="text-[10.5px] text-zinc-400 line-clamp-1 mt-0.5 font-mono">
                       {qp.prompt}
                     </span>
                   </button>
@@ -316,33 +423,40 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 msg.role === 'user' ? 'items-end' : 'items-start'
               }`}
             >
-              <div className="text-[10px] text-slate-400 dark:text-[#71717a] px-0.5 font-medium">
-                {msg.role === 'user' ? 'You' : 'Draw.io AI'}
+              <div className="text-[10px] text-zinc-400 px-1 font-medium flex items-center gap-1">
+                {msg.role === 'user' ? (
+                  <span>You</span>
+                ) : (
+                  <div className="flex items-center gap-1 text-zinc-300">
+                    <Bot className="w-3 h-3 text-indigo-400" />
+                    <span>Antigravity Assistant</span>
+                  </div>
+                )}
               </div>
 
               <div
-                className={`max-w-[95%] rounded-lg p-2.5 text-xs leading-relaxed ${
+                className={`max-w-[95%] rounded-2xl p-3 text-xs leading-relaxed shadow-xs ${
                   msg.role === 'user'
-                    ? 'bg-[#0071e3] text-white rounded-br-none'
+                    ? 'bg-zinc-800 text-zinc-100 border border-zinc-700/60 rounded-tr-xs'
                     : msg.status === 'error'
-                    ? 'bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-900 dark:text-red-200 rounded-bl-none'
-                    : 'bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] text-slate-800 dark:text-[#f5f5f7] rounded-bl-none shadow-xs'
+                    ? 'bg-red-950/40 border border-red-900 text-red-200 rounded-tl-xs'
+                    : 'bg-zinc-900/80 dark:bg-[#18181c] border border-zinc-800/80 text-zinc-200 rounded-tl-xs'
                 }`}
               >
                 {msg.status === 'error' ? (
                   <div className="space-y-2">
-                    <div className="flex items-center space-x-1.5 font-medium text-red-600 dark:text-red-400 text-xs">
+                    <div className="flex items-center space-x-1.5 font-medium text-red-400 text-xs">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>Provider Error</span>
                     </div>
-                    <p className="text-[11px] text-red-700 dark:text-red-300 leading-relaxed">
+                    <p className="text-xs text-red-300 leading-relaxed">
                       {msg.errorMessage || 'Could not reach AI provider.'}
                     </p>
 
-                    <div className="pt-1.5 border-t border-red-200 dark:border-red-800 flex flex-wrap gap-1">
+                    <div className="pt-2 border-t border-red-900/50 flex flex-wrap gap-1.5">
                       <button
                         onClick={onOpenSettings}
-                        className="flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-normal bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition"
+                        className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
                       >
                         <Settings className="w-3 h-3" />
                         <span>Settings</span>
@@ -350,40 +464,52 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
                       <button
                         onClick={onSwitchToDemo}
-                        className="flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-normal bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition"
+                        className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
                       >
-                        <Zap className="w-3 h-3 text-amber-500" />
+                        <Zap className="w-3 h-3 text-amber-400" />
                         <span>Switch to Demo Mode</span>
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div>
-                    <p className="whitespace-pre-wrap leading-relaxed">
-                      {msg.role === 'user' ? msg.content : cleanAssistantChatResponse(msg.content)}
-                    </p>
+                    {msg.role === 'user' ? (
+                      <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                    ) : (
+                      formatMarkdownContent(cleanAssistantChatResponse(msg.content))
+                    )}
+
                     {msg.xmlSnippet && (
-                      <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-[#27272a] flex items-center justify-between gap-2">
-                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
-                          <CheckCircle className="w-3 h-3" /> Ready
-                        </span>
+                      <div className="mt-2.5 p-2.5 rounded-xl bg-zinc-950/70 dark:bg-[#101014] border border-zinc-800 flex items-center justify-between gap-3 shadow-xs">
+                        <div className="flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <div className="flex flex-col">
+                            <span className="text-[11px] font-semibold text-emerald-400 leading-none">
+                              Diagram Ready
+                            </span>
+                            <span className="text-[9.5px] font-mono text-zinc-500 mt-0.5">
+                              Draw.io XML Compiled
+                            </span>
+                          </div>
+                        </div>
+
                         <button
                           onClick={() => handleRestore(msg.id, msg.xmlSnippet!)}
-                          className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-normal transition ${
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm ${
                             restoredMsgId === msg.id
-                              ? 'bg-emerald-600 text-white font-medium'
-                              : 'bg-slate-100 dark:bg-[#27272a] hover:bg-slate-200 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#3f3f46]'
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white'
                           }`}
                           title="Load this diagram directly onto the Draw.io canvas"
                         >
                           {restoredMsgId === msg.id ? (
                             <>
-                              <CheckCircle className="w-3 h-3 text-white" />
+                              <Check className="w-3.5 h-3.5 text-white" />
                               <span>Loaded!</span>
                             </>
                           ) : (
                             <>
-                              <History className="w-3 h-3 text-slate-500 dark:text-[#a1a1aa]" />
+                              <History className="w-3.5 h-3.5 text-white/80" />
                               <span>Load to Canvas</span>
                             </>
                           )}
@@ -393,15 +519,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                   </div>
                 )}
               </div>
-              {/* Copy button — shown for assistant messages only */}
+
+              {/* Copy button */}
               {msg.role === 'assistant' && msg.status !== 'error' && (
                 <button
                   onClick={() => handleCopyMessage(msg.id, cleanAssistantChatResponse(msg.content))}
-                  className="self-start opacity-0 group-hover:opacity-100 focus:opacity-100 transition p-1 rounded hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-400 hover:text-slate-600 dark:hover:text-[#a1a1aa]"
+                  className="self-start opacity-0 group-hover:opacity-100 focus:opacity-100 transition p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200"
                   title="Copy message"
                 >
                   {copiedMsgId === msg.id ? (
-                    <Check className="w-3 h-3 text-emerald-500" />
+                    <Check className="w-3 h-3 text-emerald-400" />
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
@@ -413,34 +540,34 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
         {/* Live Generation Progress Card */}
         {isGenerating && (
-          <div className="p-3.5 rounded-xl bg-white dark:bg-[#18181b] border border-blue-200 dark:border-blue-900/60 shadow-md space-y-2.5 animate-in fade-in zoom-in-95">
+          <div className="p-3.5 rounded-2xl bg-zinc-900/90 dark:bg-[#18181c] border border-indigo-500/30 shadow-lg space-y-2.5 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Loader2 className="w-4 h-4 text-[#0071e3] animate-spin" />
-                <span className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7]">
-                  Building Architecture...
+                <Loader2 className="w-4 h-4 text-indigo-400 animate-spin" />
+                <span className="text-xs font-semibold text-zinc-100">
+                  Synthesizing Architecture...
                 </span>
               </div>
-              <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-[#0071e3] dark:text-[#29b5e8]">
+              <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-indigo-950/60 text-indigo-300 border border-indigo-800/40">
                 {(elapsedMs / 1000).toFixed(1)}s
               </span>
             </div>
 
             {/* Visual Step Progress Bar */}
-            <div className="w-full bg-slate-100 dark:bg-[#27272a] h-1.5 rounded-full overflow-hidden">
+            <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-300 ease-out"
+                className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-400 transition-all duration-300 ease-out"
                 style={{
                   width: `${Math.min(95, Math.max(15, (getGenerationStepInfo().step / 4) * 100))}%`
                 }}
               />
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-[#a1a1aa]">
-              <span className="font-medium text-[#0071e3] dark:text-[#29b5e8]">
+            <div className="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
+              <span className="text-indigo-300">
                 {getGenerationStepInfo().label}
               </span>
-              <span className="text-[10px] font-mono">Step {getGenerationStepInfo().step} of 4</span>
+              <span className="text-[10px]">Step {getGenerationStepInfo().step} of 4</span>
             </div>
           </div>
         )}
@@ -449,7 +576,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       </div>
 
       {/* Input & Quick Chips Area */}
-      <div className="p-3 border-t border-slate-200 dark:border-[#27272a] bg-white dark:bg-[#121212] shrink-0">
+      <div className="p-3 border-t border-zinc-800 dark:border-[#27272a] bg-[#18181b] dark:bg-[#121214] shrink-0">
         {/* Quick Refinement Chips */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none">
           {REFINEMENT_CHIPS.map((chip, idx) => (
@@ -457,7 +584,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               key={idx}
               type="button"
               onClick={() => handleChipClick(chip.text)}
-              className="text-[10px] px-2 py-1 rounded-full whitespace-nowrap bg-slate-100 dark:bg-[#1c1c1e] hover:bg-slate-200 dark:hover:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] transition shrink-0"
+              className="text-[11px] px-2.5 py-1 rounded-full whitespace-nowrap bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700/50 hover:border-indigo-500/50 transition shrink-0 shadow-xs active:scale-95"
             >
               {chip.label}
             </button>
@@ -465,17 +592,21 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         </div>
 
         {hasExistingXml && (
-          <div className="mb-1.5 flex items-center justify-between text-[10px] px-0.5 text-slate-500 dark:text-[#a1a1aa]">
-            <span className="flex items-center gap-1 text-slate-600 dark:text-[#a1a1aa]">
-              <Layers className="w-3 h-3 text-slate-500 dark:text-[#a1a1aa]" /> Iterative Mode
+          <div className="mb-2 flex items-center justify-between text-[10.5px] px-1 text-zinc-400 font-mono">
+            <span className="flex items-center gap-1.5 text-zinc-300">
+              <Layers className="w-3.5 h-3.5 text-indigo-400" /> Iterative Mode
             </span>
-            <span className="text-slate-400 dark:text-[#71717a]">
-              Modifies current diagram
+            <span className="text-zinc-500">
+              Modifies active diagram
             </span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="relative">
+        {/* Floating Input Box */}
+        <form
+          onSubmit={handleSubmit}
+          className="relative bg-zinc-900/90 dark:bg-[#18181c] border border-zinc-700/80 focus-within:border-indigo-500/90 focus-within:ring-2 focus-within:ring-indigo-500/20 rounded-2xl p-2 transition-all shadow-lg"
+        >
           <textarea
             ref={textareaRef}
             rows={2}
@@ -485,46 +616,52 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             placeholder={
               hasExistingXml
                 ? "Describe changes (e.g. 'Add Redis cache', 'Color db orange')..."
-                : "Describe diagram or drop a .sql / .drawio file..."
+                : "Ask Antigravity to create a diagram or drop .sql / .drawio..."
             }
-            className="w-full bg-slate-50 dark:bg-[#18181b] hover:bg-white dark:hover:bg-[#1c1c1e] focus:bg-white dark:focus:bg-[#1c1c1e] border border-slate-300 dark:border-[#27272a] rounded-lg pl-2.5 pr-14 py-2 text-xs text-slate-900 dark:text-[#f5f5f7] placeholder-slate-400 dark:placeholder-[#71717a] focus:outline-none focus:border-[#0071e3] dark:focus:border-[#0071e3] resize-none transition"
+            className="w-full bg-transparent text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none resize-none leading-relaxed px-1"
             disabled={isGenerating}
           />
 
           {/* Action Tools (Attach file, Send) */}
-          <div className="absolute right-1.5 bottom-2.5 flex items-center space-x-1">
-            {/* File Attach Button */}
-            <button
-              type="button"
-              onClick={() => {
-                if (currentPlan === 'TRIAL') {
-                  onLockTrigger?.('Document & File Attachment (PDF, Word, Schema)', 'PREMIUM');
-                  return;
+          <div className="flex items-center justify-between pt-1 border-t border-zinc-800/60 mt-1">
+            <div className="flex items-center gap-1.5">
+              {/* File Attach Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (currentPlan === 'TRIAL') {
+                    onLockTrigger?.('Document & File Attachment (PDF, Word, Schema)', 'PREMIUM');
+                    return;
+                  }
+                  fileInputRef.current?.click();
+                }}
+                className={`p-1.5 rounded-lg transition ${
+                  currentPlan === 'TRIAL'
+                    ? 'text-amber-400 hover:bg-amber-950/40'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
+                }`}
+                title={
+                  currentPlan === 'TRIAL'
+                    ? 'Attach Document / File requires Premium (Locked)'
+                    : 'Attach .drawio, .xml, .sql, or document'
                 }
-                fileInputRef.current?.click();
-              }}
-              className={`p-1 rounded transition ${
-                currentPlan === 'TRIAL'
-                  ? 'text-amber-500 hover:bg-amber-100/50 dark:hover:bg-amber-950/40'
-                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-[#f5f5f7] hover:bg-slate-200/50 dark:hover:bg-[#27272a]'
-              }`}
-              title={
-                currentPlan === 'TRIAL'
-                  ? 'Attach Document / File requires Premium (Locked)'
-                  : 'Attach .drawio, .xml, .sql, or document'
-              }
-            >
-              <Paperclip className="w-3.5 h-3.5" />
-            </button>
+              >
+                <Paperclip className="w-3.5 h-3.5" />
+              </button>
+
+              <span className="text-[10px] font-mono text-zinc-500 hidden sm:inline">
+                Architecture Engine
+              </span>
+            </div>
 
             {/* Send Button */}
             <button
               type="submit"
               disabled={!input.trim() || isGenerating}
-              className={`p-1 rounded transition ${
+              className={`p-1.5 rounded-xl transition shadow-sm ${
                 input.trim() && !isGenerating
-                  ? 'bg-[#0071e3] hover:bg-[#0077ed] text-white'
-                  : 'bg-slate-100 dark:bg-[#18181b] text-slate-300 dark:text-[#3f3f46] border border-slate-200 dark:border-[#27272a] cursor-not-allowed'
+                  ? 'bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white'
+                  : 'bg-zinc-800 text-zinc-600 cursor-not-allowed border border-zinc-700/50'
               }`}
               title="Generate diagram (Enter)"
             >

@@ -1,9 +1,15 @@
-﻿/**
- * entitlementService.ts (Frontend Entitlement Engine)
- * Defines the client-side permission matrix matching backend rules.
+/**
+ * entitlementService.ts (Firestore-Backed Entitlement & Security Engine)
+ * - Restricts each Gmail ID to exactly one 24-hour Free Trial permanently stored in Firestore.
+ * - Restricts Paid Subscriptions strictly to the specific Google Account that purchased it.
+ * - Prevents multi-account leakage across the same computer/browser.
  */
 
-export type PlanType = 'TRIAL' | 'BASIC' | 'ENGINEER' | 'PREMIUM';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import type { User } from 'firebase/auth';
+import { getFirebaseDb } from './firebase';
+
+export type PlanType = 'TRIAL' | 'BASIC' | 'ENGINEER' | 'PREMIUM' | 'TRIAL_EXPIRED';
 
 export interface PlanEntitlements {
   plan: PlanType;
@@ -22,6 +28,18 @@ export interface PlanEntitlements {
   price_inr: number;
 }
 
+export interface UserEntitlementRecord {
+  plan: PlanType;
+  isPaid: boolean;
+  isTrial: boolean;
+  isExpired: boolean;
+  trialExpiresAt?: number;
+  trialRemainingMs?: number;
+  email: string;
+  userId: string;
+  features: PlanEntitlements;
+}
+
 export const PLAN_CONFIGS: Record<PlanType, PlanEntitlements> = {
   TRIAL: {
     plan: 'TRIAL',
@@ -36,6 +54,22 @@ export const PLAN_CONFIGS: Record<PlanType, PlanEntitlements> = {
     advanced_features_enabled: false,
     monthly_usage_limit: 20,
     file_size_limit_mb: 1,
+    storage_limit_mb: 0,
+    price_inr: 0
+  },
+  TRIAL_EXPIRED: {
+    plan: 'TRIAL_EXPIRED',
+    allowed_llm_providers: [],
+    local_models_enabled: false,
+    import_enabled: false,
+    export_enabled: false,
+    drawio_enabled: false,
+    pdf_upload_enabled: false,
+    word_upload_enabled: false,
+    cloud_storage_enabled: false,
+    advanced_features_enabled: false,
+    monthly_usage_limit: 0,
+    file_size_limit_mb: 0,
     storage_limit_mb: 0,
     price_inr: 0
   },
@@ -89,23 +123,269 @@ export const PLAN_CONFIGS: Record<PlanType, PlanEntitlements> = {
   }
 };
 
-export function getActivePlan(): PlanType {
+// In-memory entitlement cache indexed by User UID to prevent cross-account leak
+const userEntitlementMemory: Record<string, UserEntitlementRecord> = {};
+
+export function getEffectiveEntitlements(plan?: PlanType): PlanEntitlements {
+  const targetPlan = plan || 'TRIAL';
+  return PLAN_CONFIGS[targetPlan] || PLAN_CONFIGS.TRIAL;
+}
+
+/**
+ * Resolves the authenticated user's entitlement and enforces the 24-hour trial strictly via Firestore.
+ */
+export async function resolveUserEntitlement(user: User | null): Promise<UserEntitlementRecord> {
+  if (!user) {
+    return {
+      plan: 'TRIAL',
+      isPaid: false,
+      isTrial: true,
+      isExpired: false,
+      email: '',
+      userId: '',
+      features: PLAN_CONFIGS.TRIAL
+    };
+  }
+
+  const userId = user.uid;
+  const rawEmail = user.email || '';
+  const email = rawEmail.toLowerCase().trim();
+
+  // If email is empty, fallback to UID
+  const emailKey = email || userId;
+  const db = getFirebaseDb();
+
+  if (!db) {
+    // If DB is offline, default to safe trial
+    return {
+      plan: 'TRIAL',
+      isPaid: false,
+      isTrial: true,
+      isExpired: false,
+      email,
+      userId,
+      features: PLAN_CONFIGS.TRIAL
+    };
+  }
+
   try {
-    const saved = localStorage.getItem('diagramai_active_plan');
-    if (saved && (saved === 'TRIAL' || saved === 'BASIC' || saved === 'ENGINEER' || saved === 'PREMIUM')) {
-      return saved as PlanType;
+    // 1. Check if user has an active PAID subscription in Firestore
+    const userDocRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userDocRef);
+
+    if (userSnap.exists()) {
+      const userData = userSnap.data();
+      if (userData.isPaid === true && userData.status === 'ACTIVE' && userData.plan && userData.plan !== 'TRIAL') {
+        const paidPlan = userData.plan as PlanType;
+        const record: UserEntitlementRecord = {
+          plan: paidPlan,
+          isPaid: true,
+          isTrial: false,
+          isExpired: false,
+          email,
+          userId,
+          features: PLAN_CONFIGS[paidPlan] || PLAN_CONFIGS.BASIC
+        };
+        userEntitlementMemory[userId] = record;
+        return record;
+      }
     }
+
+    // Also check subscription collection by email
+    const subDocRef = doc(db, 'subscriptions', emailKey);
+    const subSnap = await getDoc(subDocRef);
+
+    if (subSnap.exists()) {
+      const subData = subSnap.data();
+      if (subData.isPaid === true && subData.status === 'ACTIVE' && subData.plan && subData.plan !== 'TRIAL') {
+        const paidPlan = subData.plan as PlanType;
+        const record: UserEntitlementRecord = {
+          plan: paidPlan,
+          isPaid: true,
+          isTrial: false,
+          isExpired: false,
+          email,
+          userId,
+          features: PLAN_CONFIGS[paidPlan] || PLAN_CONFIGS.BASIC
+        };
+        userEntitlementMemory[userId] = record;
+        return record;
+      }
+    }
+
+    // 2. No Paid Subscription — Check Permanent 24-Hour Free Trial in Firestore
+    const trialDocRef = doc(db, 'trials', emailKey);
+    const trialSnap = await getDoc(trialDocRef);
+    const now = Date.now();
+    const TRIAL_DURATION_MS = 24 * 60 * 60 * 1000; // Exactly 24 Hours
+
+    if (!trialSnap.exists()) {
+      // First time this Gmail ID has ever logged in — Start 24-Hour Trial
+      const expiresAt = now + TRIAL_DURATION_MS;
+      await setDoc(trialDocRef, {
+        email: emailKey,
+        userId,
+        trialStartedAt: now,
+        trialExpiresAt: expiresAt,
+        trialUsed: true,
+        isExpired: false,
+        createdAt: now
+      });
+
+      const record: UserEntitlementRecord = {
+        plan: 'TRIAL',
+        isPaid: false,
+        isTrial: true,
+        isExpired: false,
+        trialExpiresAt: expiresAt,
+        trialRemainingMs: TRIAL_DURATION_MS,
+        email,
+        userId,
+        features: PLAN_CONFIGS.TRIAL
+      };
+      userEntitlementMemory[userId] = record;
+      return record;
+    }
+
+    // Trial record exists — verify if 24 hours have elapsed
+    const trialData = trialSnap.data();
+    const trialExpiresAt = Number(trialData.trialExpiresAt) || (Number(trialData.trialStartedAt) + TRIAL_DURATION_MS);
+    const isPastExpiry = now >= trialExpiresAt;
+
+    if (isPastExpiry || trialData.isExpired === true) {
+      // Permanently expired
+      if (!trialData.isExpired) {
+        await setDoc(trialDocRef, { isExpired: true, expiredAt: now }, { merge: true });
+      }
+
+      const record: UserEntitlementRecord = {
+        plan: 'TRIAL_EXPIRED',
+        isPaid: false,
+        isTrial: true,
+        isExpired: true,
+        trialExpiresAt,
+        trialRemainingMs: 0,
+        email,
+        userId,
+        features: PLAN_CONFIGS.TRIAL_EXPIRED
+      };
+      userEntitlementMemory[userId] = record;
+      return record;
+    }
+
+    // Trial is still currently active
+    const remainingMs = Math.max(0, trialExpiresAt - now);
+    const record: UserEntitlementRecord = {
+      plan: 'TRIAL',
+      isPaid: false,
+      isTrial: true,
+      isExpired: false,
+      trialExpiresAt,
+      trialRemainingMs: remainingMs,
+      email,
+      userId,
+      features: PLAN_CONFIGS.TRIAL
+    };
+    userEntitlementMemory[userId] = record;
+    return record;
+
+  } catch (err) {
+    console.error('Error resolving user entitlement in Firestore:', err);
+    return {
+      plan: 'TRIAL',
+      isPaid: false,
+      isTrial: true,
+      isExpired: false,
+      email,
+      userId,
+      features: PLAN_CONFIGS.TRIAL
+    };
+  }
+}
+
+/**
+ * Saves paid subscription permanently in Firestore tied specifically to this User UID & Gmail ID.
+ */
+export async function saveUserPaidSubscription(
+  user: User,
+  plan: 'BASIC' | 'ENGINEER' | 'PREMIUM',
+  paymentDetails?: any
+): Promise<boolean> {
+  const db = getFirebaseDb();
+  if (!db || !user) return false;
+
+  const userId = user.uid;
+  const rawEmail = user.email || '';
+  const email = rawEmail.toLowerCase().trim() || userId;
+  const now = Date.now();
+  const expiresAt = now + (30 * 24 * 60 * 60 * 1000); // 30 Days
+
+  try {
+    // 1. Save to users/{userId}
+    await setDoc(doc(db, 'users', userId), {
+      email,
+      plan,
+      status: 'ACTIVE',
+      isPaid: true,
+      purchasedAt: now,
+      expiresAt,
+      paymentDetails: paymentDetails || {},
+      updatedAt: now
+    }, { merge: true });
+
+    // 2. Save to subscriptions/{email}
+    await setDoc(doc(db, 'subscriptions', email), {
+      userId,
+      email,
+      plan,
+      status: 'ACTIVE',
+      isPaid: true,
+      purchasedAt: now,
+      expiresAt,
+      paymentDetails: paymentDetails || {},
+      updatedAt: now
+    }, { merge: true });
+
+    // Update in-memory record
+    userEntitlementMemory[userId] = {
+      plan,
+      isPaid: true,
+      isTrial: false,
+      isExpired: false,
+      email,
+      userId,
+      features: PLAN_CONFIGS[plan]
+    };
+
+    return true;
+  } catch (err) {
+    console.error('Error saving paid subscription to Firestore:', err);
+    return false;
+  }
+}
+
+/**
+ * Clears cached user state on sign out so the next account does not inherit any permissions.
+ */
+export function clearEntitlementCache(): void {
+  for (const key in userEntitlementMemory) {
+    delete userEntitlementMemory[key];
+  }
+  try {
+    localStorage.removeItem('diagramai_active_plan');
   } catch {}
+}
+
+export function getActivePlan(userId?: string): PlanType {
+  if (userId && userEntitlementMemory[userId]) {
+    return userEntitlementMemory[userId].plan;
+  }
   return 'TRIAL';
 }
 
-export function setActivePlan(plan: PlanType): void {
-  try {
-    localStorage.setItem('diagramai_active_plan', plan);
-  } catch {}
+export function setActivePlan(plan: PlanType, userId?: string): void {
+  if (userId && userEntitlementMemory[userId]) {
+    userEntitlementMemory[userId].plan = plan;
+  }
 }
 
-export function getEffectiveEntitlements(plan?: PlanType): PlanEntitlements {
-  const targetPlan = plan || getActivePlan();
-  return PLAN_CONFIGS[targetPlan] || PLAN_CONFIGS.TRIAL;
-}

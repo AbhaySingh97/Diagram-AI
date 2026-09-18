@@ -1,5 +1,5 @@
-﻿import React, { useState } from 'react';
-import { X, FileText, Loader2, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, FileText, Loader2, FileCode, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { parseDocument, formatFileSize, DIAGRAM_INTENT_LABELS, type DiagramIntent, type ParsedDocument } from '../services/documentParser';
 
 interface DocumentUploadModalProps {
@@ -144,9 +144,9 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({ file, 
           ) : (
             <button
               onClick={handleGenerate}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white transition shadow-sm"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-sm"
             >
-              <Sparkles className="w-4 h-4" />
+              <FileCode className="w-4 h-4" />
               Generate Diagram
             </button>
           )}

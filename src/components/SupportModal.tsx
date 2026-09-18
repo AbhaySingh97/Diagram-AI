@@ -7,7 +7,6 @@ import {
   ExternalLink,
   ShieldCheck,
   Headphones,
-  Sparkles,
   Clock,
   Send
 } from 'lucide-react';
@@ -160,9 +159,9 @@ export const SupportModal: React.FC<SupportModalProps> = ({
                     onClose();
                     onOpenPricing();
                   }}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-blue-600 to-violet-600 text-white text-xs font-bold shadow-lg hover:shadow-indigo-500/25 transition flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md transition flex items-center justify-center gap-1.5"
                 >
-                  <Sparkles className="w-4 h-4" />
+                  <ShieldCheck className="w-4 h-4" />
                   <span>Upgrade to Unlock (₹79)</span>
                 </button>
               </div>

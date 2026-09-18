@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useCallback } from 'react';
-import { Sparkles, FileText, Network, GitBranch } from 'lucide-react';
+import { LayoutGrid, FileText, Network, GitBranch } from 'lucide-react';
 import { repairAndValidateXml } from '../services/xmlParser';
 
 interface DrawioViewerProps {
@@ -122,35 +122,35 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full bg-white dark:bg-black flex flex-col overflow-hidden transition-colors"
+      className="relative w-full h-full bg-white dark:bg-[#121214] flex flex-col overflow-hidden transition-colors"
     >
       {/* Empty state overlay — shown when no diagram is loaded */}
       {isEmpty && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-50/95 dark:bg-[#0a0a0a]/95 pointer-events-none">
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-50/95 dark:bg-[#121214]/95 pointer-events-none">
           <div className="flex flex-col items-center text-center max-w-sm px-6">
-            {/* Animated icon */}
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-xl mb-5 animate-pulse">
-              <Sparkles className="w-8 h-8 text-white" strokeWidth={1.5} />
+            {/* Clean IDE Architecture Icon */}
+            <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 flex items-center justify-center shadow-lg mb-5 text-indigo-500 dark:text-indigo-400">
+              <LayoutGrid className="w-7 h-7" strokeWidth={1.75} />
             </div>
-            <h3 className="text-base font-semibold text-slate-700 dark:text-[#f5f5f7] mb-2">
-              Your canvas is ready
+            <h3 className="text-sm font-semibold text-slate-800 dark:text-zinc-100 mb-1.5">
+              Canvas Ready
             </h3>
-            <p className="text-sm text-slate-500 dark:text-[#a1a1aa] mb-6 leading-relaxed">
-              Describe a diagram in the chat panel, upload a document, or start from a template.
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-5 leading-relaxed">
+              Describe a system architecture, flowchart, or diagram in the assistant sidebar to generate.
             </p>
             {/* Example prompts */}
             <div className="flex flex-col gap-2 w-full">
               {[
-                { icon: Network, text: 'Microservices architecture for a food delivery app' },
-                { icon: GitBranch, text: 'CI/CD pipeline from Git push to Kubernetes deploy' },
-                { icon: FileText, text: 'Upload a PDF to convert it into a diagram' },
+                { icon: Network, text: 'Microservices architecture with API Gateway' },
+                { icon: GitBranch, text: 'CI/CD pipeline with Docker and Kubernetes' },
+                { icon: FileText, text: 'Convert system specification to architecture diagram' },
               ].map(({ icon: Icon, text }) => (
                 <div
                   key={text}
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white dark:bg-[#1c1c1e] border border-slate-200 dark:border-[#2c2c2e] text-left"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 text-left shadow-xs"
                 >
-                  <Icon className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
-                  <span className="text-xs text-slate-600 dark:text-[#a1a1aa] italic">"{text}"</span>
+                  <Icon className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0" />
+                  <span className="text-[11px] text-slate-600 dark:text-zinc-300">"{text}"</span>
                 </div>
               ))}
             </div>

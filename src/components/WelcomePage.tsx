@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { loginWithGoogle } from '../services/authService';
 import {
-  Sparkles,
+  Terminal,
   Layers,
   Lock,
   FileText,
@@ -265,7 +265,7 @@ export function WelcomePage() {
                       <span>Templates</span>
                     </div>
                     <div className="flex items-center gap-2 px-2 py-1 rounded-md bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 cursor-pointer">
-                      <Sparkles className="w-3 h-3 text-cyan-400 animate-spin" style={{ animationDuration: '6s' }} />
+                      <Terminal className="w-3 h-3 text-cyan-400" />
                       <span>AI Assist</span>
                     </div>
                     <div className="flex items-center gap-2 px-2 py-1 rounded-md hover:bg-white/[0.04] cursor-pointer">
@@ -488,7 +488,7 @@ export function WelcomePage() {
             {/* Feature 1: AI-Powered Diagram Generation */}
             <div className="flex items-start gap-3.5">
               <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-cyan-400 shrink-0">
-                <Sparkles className="w-5 h-5" />
+                <Terminal className="w-5 h-5" />
               </div>
               <div>
                 <h4 className="text-sm font-bold text-white">AI-Powered Diagram Generation</h4>
@@ -544,7 +544,7 @@ export function WelcomePage() {
             <div className="h-14 px-6 border-b border-slate-800 bg-[#0c101b] flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-cyan-400">
-                  <Sparkles className="w-4 h-4 animate-spin" style={{ animationDuration: '6s' }} />
+                  <Terminal className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="font-bold text-sm text-white">Live AI Architecture Pipeline</h3>
