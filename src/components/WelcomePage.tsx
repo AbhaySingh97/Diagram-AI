@@ -115,26 +115,11 @@ export function WelcomePage() {
           </div>
         </div>
 
-        {/* Center Nav Links */}
-        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
-          <a href="#product" className="hover:text-white transition">Product</a>
-          <a href="#solutions" className="hover:text-white transition">Solutions</a>
-          <a href="#resources" className="hover:text-white transition">Resources</a>
-          <a href="#pricing" className="hover:text-white transition">Pricing</a>
-          <a href="#enterprise" className="hover:text-white transition">Enterprise</a>
-        </nav>
-
-        {/* Right Nav Actions */}
-        <div className="flex items-center gap-5">
+        {/* Right Nav Action */}
+        <div className="flex items-center">
           <button
             onClick={handleGoogleSignIn}
-            className="text-sm font-medium text-slate-200 hover:text-white transition"
-          >
-            Sign in
-          </button>
-          <button
-            onClick={handleGoogleSignIn}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#4f46e5] to-[#6366f1] hover:from-[#4338ca] hover:to-[#4f46e5] shadow-lg shadow-indigo-500/25 transition active:scale-95"
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#4f46e5] to-[#6366f1] hover:from-[#4338ca] hover:to-[#4f46e5] shadow-lg shadow-indigo-500/25 transition active:scale-95 cursor-pointer"
           >
             Get Started
           </button>
