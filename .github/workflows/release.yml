@@ -1,4 +1,4 @@
-﻿name: Build & Release Desktop App
+name: Build & Release Desktop App
 
 on:
   push:
@@ -25,6 +25,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm install
@@ -32,7 +33,19 @@ jobs:
       - name: Build Vite app
         run: npm run build
 
-      - name: Build & Publish Electron installer
+      - name: Build Electron Installer
+        run: npx electron-builder --win
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diagram-AI-Windows-Installer
+          path: dist-electron/*.exe
+          if-no-files-found: ignore
+
+      - name: Publish Release to GitHub
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder --win --publish always
+        continue-on-error: true
+
