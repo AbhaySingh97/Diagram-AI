@@ -1,20 +1,24 @@
 {
   "name": "diagram-ai",
-  "productName": "DiagramAI",
-  "appId": "com.diagramai.app",
+  "productName": "Diagram AI",
+  "appId": "com.abhaySingh97.diagram-ai",
   "version": "1.0.0",
-  "description": "Prompt to Draw.io Diagram Generator",
+  "description": "AI-powered Draw.io diagram generator",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "desktop": "npm run build && electron .",
     "app": "electron .",
-    "dist": "npm run build && npx electron-builder --win"
+    "dist:win": "npm run build && electron-builder --win --publish always",
+    "dist:mac": "npm run build && electron-builder --mac --publish always",
+    "dist:linux": "npm run build && electron-builder --linux --publish always",
+    "dist:local": "npm run build && electron-builder --win"
   },
   "dependencies": {
     "@types/pako": "^2.0.4",
     "clsx": "^2.1.1",
+    "electron-updater": "^6.3.9",
     "lucide-react": "^1.47.0",
     "pako": "^3.0.2",
     "react": "^19.2.8",
@@ -35,10 +39,15 @@
     "vite": "^8.3.0"
   },
   "build": {
-    "appId": "com.diagramai.app",
-    "productName": "DiagramAI",
+    "appId": "com.abhaySingh97.diagram-ai",
+    "productName": "Diagram AI",
+    "publish": {
+      "provider": "github",
+      "owner": "AbhaySingh97",
+      "repo": "Diagram-AI"
+    },
     "directories": {
-      "output": "C:/Users/User/DiagramAI-Build"
+      "output": "dist-electron"
     },
     "files": [
       "dist/**/*",
@@ -47,8 +56,19 @@
     ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "public/favicon.svg"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["x64", "arm64"] }
+      ]
+    },
+    "linux": {
+      "target": [
+        { "target": "AppImage", "arch": ["x64"] }
       ]
     },
     "nsis": {
@@ -56,9 +76,9 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "DiagramAI"
+      "shortcutName": "Diagram AI"
     },
     "electronVersion": "34.0.0"
   },
-  "author": "DiagramAI"
+  "author": "AbhaySingh97"
 }

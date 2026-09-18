@@ -13,7 +13,7 @@ import { repairAndValidateXml } from './services/xmlParser';
 const DEFAULT_CONFIG: LLMConfig = {
   provider: 'openrouter',
   baseUrl: 'https://openrouter.ai/api/v1',
-  apiKey: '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',
+  apiKey: '',        // Users enter their own key via Settings
   model: 'openrouter/free',
   temperature: 0.1
 };
@@ -24,7 +24,6 @@ export function App() {
       const saved = localStorage.getItem('diagramai_config');
       if (saved) {
         const parsed = JSON.parse(saved);
-        // If it was the old nemotron model that had token reasoning issues, upgrade to openrouter/free
         if (parsed.model === 'nvidia/nemotron-3.5-lightning:free') {
           parsed.model = 'openrouter/free';
         }
@@ -51,45 +50,17 @@ export function App() {
   ]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
 
-  // Auto-detect and auto-assign running local model on app launch
-  useEffect(() => {
-    let isMounted = true;
-    async function autoDetectRunningModelOnLaunch() {
-      try {
-        const detected = await detectActiveLocalModel();
-        if (detected && isMounted) {
-          const updatedConfig: LLMConfig = {
-            ...config,
-            provider: detected.provider,
-            baseUrl: detected.baseUrl,
-            model: detected.model
-          };
-          saveConfig(updatedConfig);
-
-          const providerName = detected.provider === 'lmstudio' ? 'LM Studio' : 'Ollama';
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: `auto-detected-${Date.now()}`,
-              role: 'assistant',
-              content: `Connected to local model \`${detected.model}\` on ${providerName}.`,
-              timestamp: Date.now()
-            }
-          ]);
-        }
-      } catch (err) {
-        console.warn('Auto-detection on launch skipped:', err);
-      }
+  // Auto-open Settings on first launch if no API key is saved
+  const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('diagramai_config');
+      if (!saved) return true; // first visit — open settings immediately
+      const parsed = JSON.parse(saved);
+      return !parsed.apiKey; // no key saved yet
+    } catch {
+      return true;
     }
-
-    autoDetectRunningModelOnLaunch();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  });
   const [isXmlEditorOpen, setIsXmlEditorOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
 

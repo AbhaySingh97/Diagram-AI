@@ -39,4 +39,4 @@ DiagramAI.vbs
 launch.bat
 build-release/
 release/
-electron/
+dist-electron/
