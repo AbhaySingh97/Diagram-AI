@@ -81,16 +81,15 @@ const PROVIDER_PRESETS: Record<
 };
 
 const OPENROUTER_SUGGESTIONS = [
-  { id: 'openrouter/free', name: 'OpenRouter Free Auto-Router (Recommended)' },
-  { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B (Free)' },
+  { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B (Free - Fast)' },
+  { id: 'qwen/qwen-2.5-coder-32b-instruct:free', name: 'Qwen 2.5 Coder 32B (Free - Best for XML)' },
   { id: 'deepseek/deepseek-chat:free', name: 'DeepSeek Chat (Free)' },
   { id: 'deepseek/deepseek-r1:free', name: 'DeepSeek R1 Reasoner (Free)' },
-  { id: 'mistralai/mistral-small-3.1-24b-instruct:free', name: 'Mistral Small 24B (Free)' },
   { id: 'google/gemini-2.0-flash-exp:free', name: 'Google Gemini 2.0 Flash (Free)' },
-  { id: 'qwen/qwen-2.5-72b-instruct:free', name: 'Qwen 2.5 72B (Free)' },
-  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA Nemotron 3.5 Lightning (Free)' },
+  { id: 'mistralai/mistral-small-3.1-24b-instruct:free', name: 'Mistral Small 24B (Free)' },
+  { id: 'openrouter/free', name: 'OpenRouter Free Auto-Router' },
   { id: 'openai/gpt-4o-mini', name: 'OpenAI GPT-4o Mini' },
-  { id: 'anthropic/claude-3.5-sonnet', name: 'Claude 3.5 Sonnet' }
+  { id: 'google/gemini-2.0-flash-001', name: 'Gemini 2.0 Flash (Paid/Fast)' }
 ];
 
 export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({

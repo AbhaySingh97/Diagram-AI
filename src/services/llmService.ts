@@ -118,11 +118,11 @@ export async function fetchAvailableModels(baseUrl: string): Promise<string[]> {
 
 const OPENROUTER_FALLBACK_MODELS = [
   'meta-llama/llama-3.3-70b-instruct:free',
+  'qwen/qwen-2.5-coder-32b-instruct:free',
   'deepseek/deepseek-chat:free',
-  'qwen/qwen-2.5-72b-instruct:free',
+  'deepseek/deepseek-r1:free',
   'google/gemini-2.0-flash-exp:free',
   'mistralai/mistral-small-3.1-24b-instruct:free',
-  'nvidia/nemotron-3.5-lightning:free',
   'openrouter/free'
 ];
 
@@ -138,6 +138,12 @@ export async function generateDiagramXml(
       textResponse: procedural.description,
       xml: procedural.xml
     };
+  }
+
+  // Validate API key for cloud providers
+  const isCloudProvider = config.provider !== 'lmstudio' && config.provider !== 'ollama';
+  if (isCloudProvider && !config.apiKey?.trim()) {
+    throw new Error('API Key is missing. Please click Settings (gear icon in the top right) to enter your API key.');
   }
 
   const systemPrompt = currentXml
@@ -164,7 +170,17 @@ The user wants to iteratively modify, extend, or update this existing diagram. K
         return await callOpenAICompatibleApi(prompt, history, config, systemPrompt);
     }
   } catch (err: any) {
-    if (err.message?.includes('No model is currently loaded') || err.message?.includes('Could not reach LM Studio') || err.message?.includes('Could not reach Ollama')) {
+    const msg = err.message || '';
+    // Do NOT swallow auth errors, missing keys, or local connection errors
+    if (
+      msg.includes('API Key is missing') ||
+      msg.includes('401') ||
+      msg.includes('Unauthorized') ||
+      msg.includes('Invalid API Key') ||
+      msg.includes('No model is currently loaded') ||
+      msg.includes('Could not reach LM Studio') ||
+      msg.includes('Could not reach Ollama')
+    ) {
       throw err;
     }
 
@@ -233,7 +249,15 @@ async function callOpenAICompatibleApi(
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      if ((response.status === 429 || response.status === 402 || response.status === 403 || response.status === 400) && isOpenRouter) {
+      if (response.status === 401) {
+        throw new Error('Invalid API Key (401 Unauthorized). Please check your API key in Settings.');
+      }
+
+      if (response.status === 402) {
+        throw new Error(`Insufficient credits (402 Payment Required) for model "${targetModel}". Please select a free model (e.g. meta-llama/llama-3.3-70b-instruct:free) or add credits in OpenRouter.`);
+      }
+
+      if ((response.status === 429 || response.status === 403 || response.status === 400) && isOpenRouter) {
         const nextModel = OPENROUTER_FALLBACK_MODELS.find((m) => !triedModels.has(m));
         if (nextModel) {
           console.warn(`Model ${targetModel} returned HTTP ${response.status} on OpenRouter. Cascading to fallback model: ${nextModel}...`);
@@ -485,10 +509,24 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
           };
         }
 
+        if (res.status === 401) {
+          return {
+            success: false,
+            message: `Invalid API Key (401 Unauthorized). Please verify your ${config.provider.toUpperCase()} API key.`
+          };
+        }
+
+        if (res.status === 402) {
+          return {
+            success: false,
+            message: `Insufficient credits (402 Payment Required) for "${config.model}". Try switching to a free model (e.g. meta-llama/llama-3.3-70b-instruct:free) or add credits.`
+          };
+        }
+
         if (res.status === 429) {
           return {
             success: false,
-            message: `Rate limit on "${config.model}". Try switching model to "nvidia/nemotron-3.5-lightning:free" or "openrouter/free" in Settings.`
+            message: `Rate limit on "${config.model}" (429 Too Many Requests). Try switching to "meta-llama/llama-3.3-70b-instruct:free" or "qwen/qwen-2.5-coder-32b-instruct:free" in Settings.`
           };
         }
 

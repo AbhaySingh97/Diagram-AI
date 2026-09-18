@@ -241,13 +241,7 @@ function generateComponentArchitectureDiagram(mainTitle: string, cleanPrompt: st
   }
 
   if (items.length < 2) {
-    items = [
-      'Client / External Ingestion',
-      'API Gateway & Auth',
-      'Core Application Service',
-      'Primary Database Store',
-      'Telemetry & Analytics'
-    ];
+    items = getDomainComponents(cleanPrompt, mainTitle);
   }
 
   const cols = items.length > 4 ? Math.ceil(items.length / 2) : items.length;
@@ -354,4 +348,113 @@ function escapeXml(unsafe: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
+}
+
+function getDomainComponents(prompt: string, title: string): string[] {
+  const p = (prompt + ' ' + title).toLowerCase();
+
+  if (p.includes('librar') || p.includes('book')) {
+    return [
+      'Student & Faculty Web Portal',
+      'API Gateway & Auth Service',
+      'Catalog & Search Engine',
+      'Book Borrowing & Return Manager',
+      'Fines & Overdue Billing',
+      'Library Inventory Database (PostgreSQL)',
+      'Notification Service (Email/SMS)'
+    ];
+  }
+
+  if (p.includes('hospital') || p.includes('health') || p.includes('clinic') || p.includes('patient')) {
+    return [
+      'Patient & Doctor Portal / App',
+      'Healthcare API Gateway',
+      'Electronic Health Records (EHR)',
+      'Appointment Scheduling Service',
+      'Pharmacy & Lab Diagnostic Engine',
+      'HIPAA-Compliant Patient Database',
+      'Audit & Medical Compliance Logs'
+    ];
+  }
+
+  if (p.includes('e-com') || p.includes('ecommerce') || p.includes('shop') || p.includes('store') || p.includes('retail')) {
+    return [
+      'Web / Mobile Shopper Storefront',
+      'Cloudflare CDN & API Gateway',
+      'Product Catalog & Search Engine',
+      'Shopping Cart & Checkout Service',
+      'Payment Gateway (Stripe/PayPal)',
+      'Order & Inventory Database',
+      'Order Tracking & Notification Engine'
+    ];
+  }
+
+  if (p.includes('bank') || p.includes('fintech') || p.includes('payment') || p.includes('wallet')) {
+    return [
+      'Mobile Banking App (iOS / Android)',
+      'Secure Gateway & 2FA Auth',
+      'Account & Ledger Service',
+      'Fraud Detection & Risk Engine',
+      'Payment & Fund Transfer Service',
+      'Core Banking SQL Database',
+      'Regulatory Compliance & Audit Log'
+    ];
+  }
+
+  if (p.includes('food') || p.includes('restaurant') || p.includes('deliver')) {
+    return [
+      'Customer App & Restaurant Dashboard',
+      'Load Balancer & API Gateway',
+      'Menu & Restaurant Catalog',
+      'Order Dispatch & Routing Engine',
+      'Realtime Driver GPS Tracking (WebSockets)',
+      'Transactional Database (PostgreSQL)',
+      'Push Notification & SMS Alerts'
+    ];
+  }
+
+  if (p.includes('iot') || p.includes('sensor') || p.includes('water') || p.includes('smart') || p.includes('telemetr')) {
+    return [
+      'Edge Sensors & Hardware Probes',
+      'MQTT Broker / Ingestion Gateway',
+      'Stream Processing & Filter Engine',
+      'Anomaly Detection & Rules Engine',
+      'Time-Series Database (InfluxDB)',
+      'Real-Time Telemetry Dashboard'
+    ];
+  }
+
+  if (p.includes('school') || p.includes('college') || p.includes('student') || p.includes('educat')) {
+    return [
+      'Student & Teacher Web Portal',
+      'Identity & Access Management (SSO)',
+      'Course & Attendance Management',
+      'Exam & Grading Evaluation Engine',
+      'Fee Collection & Payment System',
+      'Academic Records Database',
+      'Parent Alert & Communication Service'
+    ];
+  }
+
+  if (p.includes('chat') || p.includes('messag') || p.includes('social')) {
+    return [
+      'Mobile / Web Chat Client',
+      'WebSocket Realtime Gateway',
+      'Chat Session & Presence Service',
+      'Feed & Message Routing Engine',
+      'Message Archive & Media Store (S3)',
+      'NoSQL Chat History (Cassandra/Redis)',
+      'Push Notification Service'
+    ];
+  }
+
+  // Default clean layered system
+  return [
+    'Client / Frontend Ingestion',
+    'API Gateway & Auth Service',
+    'Core Business Logic Engine',
+    'Primary Transactional Database',
+    'Cache & In-Memory Store (Redis)',
+    'Event Bus & Notification Service'
+  ];
 }
