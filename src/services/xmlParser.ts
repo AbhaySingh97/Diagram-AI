@@ -81,19 +81,32 @@ export function extractXmlFromResponse(rawText: string): string | null {
     }
   }
 
+  // 6. Truncation Recovery: If model output was cut off mid-response, salvage all valid nodes & auto-close tags
+  if (firstOpenIndex !== -1) {
+    let rawTail = text.slice(firstOpenIndex).trim();
+    // Strip trailing incomplete tag fragment (e.g. `<mxCell id="e2" style="...` that never closed with `>`)
+    rawTail = rawTail.replace(/<[^>]*$/, '').trim();
+    if (!rawTail.includes('</root>')) rawTail += '\n      </root>';
+    if (!rawTail.includes('</mxGraphModel>')) rawTail += '\n    </mxGraphModel>';
+    if (!rawTail.includes('</diagram>')) rawTail += '\n  </diagram>';
+    if (!rawTail.includes('</mxfile>')) rawTail += '\n</mxfile>';
+    candidates.push(rawTail);
+  }
+
   // Evaluate candidates in reverse order (most complete / final code blocks come last)
   for (let i = candidates.length - 1; i >= 0; i--) {
     const candidate = candidates[i];
     const repaired = repairAndValidateXml(candidate);
-    if (repaired && isValidXmlString(repaired) && repaired.includes('<mxCell')) {
+    // Must be valid XML and contain at least 2 vertex nodes
+    if (repaired && isValidXmlString(repaired) && (repaired.match(/vertex="1"/gi) || []).length >= 2) {
       return repaired;
     }
   }
 
-  // If no candidate passed strict DOM validation, try best effort repair on the last candidate
-  if (candidates.length > 0) {
-    const bestEffort = repairAndValidateXml(candidates[candidates.length - 1]);
-    if (bestEffort && bestEffort.includes('<mxCell')) {
+  // If no candidate had >= 2 vertices, try best effort repair on candidates
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    const bestEffort = repairAndValidateXml(candidates[i]);
+    if (bestEffort && (bestEffort.match(/vertex="1"/gi) || []).length >= 2) {
       return bestEffort;
     }
   }

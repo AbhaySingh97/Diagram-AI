@@ -4,8 +4,20 @@
  * database schemas, and multi-tier architectures into 100% connected, beautifully styled Draw.io XML diagrams.
  */
 
-export function generateProceduralDiagram(prompt: string): { xml: string; description: string } {
+export interface TierNode {
+  name: string;
+  description?: string;
+}
+
+export interface TierLayer {
+  tierNumber: string;
+  tierName: string;
+  nodes: TierNode[];
+}
+
+export function generateProceduralDiagram(prompt: string, reasoningContext?: string): { xml: string; description: string } {
   const cleanPrompt = prompt.trim();
+  const fullText = reasoningContext ? `${cleanPrompt}\n\n${reasoningContext}` : cleanPrompt;
 
   // Extract overall diagram title
   let diagramTitle = 'System Architecture';
@@ -15,7 +27,7 @@ export function generateProceduralDiagram(prompt: string): { xml: string; descri
   if (titleMatch && titleMatch[1].trim().length > 2) {
     diagramTitle = titleMatch[1].trim();
     if (!/diagram|process|flow|pipeline|architecture/i.test(diagramTitle)) {
-      diagramTitle += ' Process Flow';
+      diagramTitle += ' Architecture';
     }
   } else {
     const firstColon = cleanPrompt.indexOf(':');
@@ -24,7 +36,13 @@ export function generateProceduralDiagram(prompt: string): { xml: string; descri
     }
   }
 
-  // 1. Check for Step-by-Step / Pipeline / Sequential Process (e.g. "start with ... followed by ... branching into ...")
+  // 1. Check for Markdown Tiered Architecture in reasoning context or prompt (e.g. "Tier 1 – Clients", "Tier 2 – Microservices")
+  const parsedTiers = parseMarkdownTiers(fullText);
+  if (parsedTiers && parsedTiers.length >= 2) {
+    return generateTieredArchitectureDiagram(diagramTitle, parsedTiers);
+  }
+
+  // 2. Check for Step-by-Step / Pipeline / Sequential Process (e.g. "start with ... followed by ... branching into ...")
   const isSequentialProcess =
     /step-by-step|horizontal|left to right|pipeline|process flow|start with|connecting with|followed by|leading into|proceeding into|flowing through|passing into|branching into/i.test(
       cleanPrompt
@@ -37,7 +55,7 @@ export function generateProceduralDiagram(prompt: string): { xml: string; descri
     }
   }
 
-  // 2. Check if prompt describes a multi-layer / tiered architecture (e.g. "Tier 1: ... Tier 2: ...")
+  // 3. Check if prompt describes a multi-layer / tiered architecture inline (e.g. "Tier 1: ... Tier 2: ...")
   const layerMatches = [
     ...cleanPrompt.matchAll(
       /(?:Layer|Tier|Level)\s*(\d+|[A-ZIVX]+)[:\s\-]+([^,;\(\)]+)(?:\(([^)]+)\)|([^,;]+(?:->[^,;]+)?))/gi
@@ -48,8 +66,147 @@ export function generateProceduralDiagram(prompt: string): { xml: string; descri
     return generateLayeredArchitectureDiagram(diagramTitle, layerMatches);
   }
 
-  // 3. General Component Diagram
+  // 4. General Component Diagram
   return generateComponentArchitectureDiagram(diagramTitle, cleanPrompt);
+}
+
+function parseMarkdownTiers(text: string): TierLayer[] | null {
+  const tierRegex = /(?:###\s*)?(?:\d+\.\s*)?\*\*(?:Tier|Layer|Level)\s*(\d+|[A-ZIVX]+)\s*[:–\-—]\s*([^*]+)\*\*([\s\S]*?)(?=(?:(?:\d+\.\s*)?\*\*(?:Tier|Layer|Level)|###|\n\s*---\s*\n|$))/gi;
+  const layers: TierLayer[] = [];
+  let tm: RegExpExecArray | null;
+
+  while ((tm = tierRegex.exec(text)) !== null) {
+    const tierNum = tm[1].trim();
+    const tierName = tm[2].trim();
+    const body = tm[3].trim();
+
+    const nodes: TierNode[] = [];
+    const bulletLines = body.split('\n').filter((l) => /^\s*[-*•\d.]\s+/.test(l));
+
+    for (const line of bulletLines) {
+      const cleanLine = line.replace(/^\s*[-*•\d.]+\s+/, '').trim();
+      // Match *Node Name* – Description or **Node Name**: Description or Node Name (Description)
+      const nodeMatch = cleanLine.match(/^(?:\*|_|\*\*)?([^*_–:—(]{3,50})(?:\*|_|\*\*)?\s*(?:[–:—\-]+|\()\s*(.+?)(?:\))?$/);
+      if (nodeMatch) {
+        nodes.push({
+          name: nodeMatch[1].trim(),
+          description: nodeMatch[2].trim().replace(/\.$/, '')
+        });
+      } else if (cleanLine.length > 2 && !cleanLine.startsWith('**') && !cleanLine.startsWith('###')) {
+        nodes.push({
+          name: cleanLine.replace(/[*_]/g, '').trim()
+        });
+      }
+    }
+
+    if (nodes.length > 0) {
+      layers.push({
+        tierNumber: tierNum,
+        tierName,
+        nodes
+      });
+    }
+  }
+
+  return layers.length >= 2 ? layers : null;
+}
+
+function generateTieredArchitectureDiagram(
+  mainTitle: string,
+  layers: TierLayer[]
+): { xml: string; description: string } {
+  const nodeWidth = 200;
+  const nodeHeight = 75;
+  const nodePitchX = 250;
+  const maxNodesInLayer = Math.max(...layers.map((l) => l.nodes.length), 2);
+  const totalWidth = Math.max(1200, maxNodesInLayer * nodePitchX + 160);
+  const layerPitchY = 170;
+  const totalHeight = 90 + layers.length * layerPitchY + 80;
+
+  let nodesXml = '';
+  let edgesXml = '';
+  let cellIdCounter = 10;
+  const layerNodeIds: Record<number, string[]> = {};
+
+  layers.forEach((layer, layerIdx) => {
+    const layerY = 80 + layerIdx * layerPitchY;
+    layerNodeIds[layerIdx] = [];
+
+    // Add Layer Group / Header label
+    const headerId = `tier_header_${layerIdx}`;
+    nodesXml += `
+        <mxCell id="${headerId}" value="&lt;font color=&quot;#64748b&quot;&gt;&lt;b&gt;TIER ${escapeXml(layer.tierNumber)}: ${escapeXml(layer.tierName.toUpperCase())}&lt;/b&gt;&lt;/font&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="${layerY - 20}" width="400" height="20" as="geometry" />
+        </mxCell>`;
+
+    const count = layer.nodes.length;
+    const startX = Math.max(60, Math.round((totalWidth - count * nodePitchX) / 2));
+
+    layer.nodes.forEach((node, nodeIdx) => {
+      const nodeId = `node_${cellIdCounter++}`;
+      layerNodeIds[layerIdx].push(nodeId);
+
+      const nodeX = startX + nodeIdx * nodePitchX;
+      const nodeY = layerY + 10;
+      const style = getNodeStyle(node.name, layerIdx);
+
+      let nodeLabel = `&lt;b&gt;${escapeXml(node.name)}&lt;/b&gt;`;
+      if (node.description) {
+        nodeLabel += `&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #64748b;&quot;&gt;${escapeXml(node.description)}&lt;/font&gt;`;
+      }
+
+      nodesXml += `
+        <mxCell id="${nodeId}" value="${nodeLabel}" style="${style}" vertex="1" parent="1">
+          <mxGeometry x="${nodeX}" y="${nodeY}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+    });
+  });
+
+  // Inter-layer smart connections (connect each layer to the next layer)
+  for (let l = 0; l < layers.length - 1; l++) {
+    const currentNodes = layerNodeIds[l];
+    const nextNodes = layerNodeIds[l + 1];
+
+    if (currentNodes.length > 0 && nextNodes.length > 0) {
+      if (currentNodes.length === 1 && nextNodes.length > 1) {
+        // 1 to Many: e.g. API Gateway to All Microservices
+        const src = currentNodes[0];
+        nextNodes.forEach((tgt, tIdx) => {
+          edgesXml += `
+        <mxCell id="e_layer_${l}_${tIdx}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#64748b;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+        });
+      } else if (currentNodes.length > 1 && nextNodes.length === 1) {
+        // Many to 1: e.g. Portals to Single Web App / Gateway
+        const tgt = nextNodes[0];
+        currentNodes.forEach((src, sIdx) => {
+          edgesXml += `
+        <mxCell id="e_layer_${l}_${sIdx}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#64748b;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+        });
+      } else {
+        // Parallel or M-to-N: connect corresponding or nearest
+        const connectionsCount = Math.max(currentNodes.length, nextNodes.length);
+        for (let i = 0; i < connectionsCount; i++) {
+          const src = currentNodes[Math.min(i, currentNodes.length - 1)];
+          const tgt = nextNodes[Math.min(i, nextNodes.length - 1)];
+          edgesXml += `
+        <mxCell id="e_layer_${l}_${i}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#64748b;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+        }
+      }
+    }
+  }
+
+  const xml = wrapInMxfile(mainTitle, totalWidth, totalHeight, nodesXml, edgesXml);
+  const totalNodesCount = layers.reduce((sum, l) => sum + l.nodes.length, 0);
+  return {
+    xml,
+    description: `Generated **${mainTitle}** diagram with ${layers.length} tiers and ${totalNodesCount} connected components.`
+  };
 }
 
 interface ParsedStep {
