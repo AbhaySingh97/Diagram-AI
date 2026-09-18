@@ -5,7 +5,6 @@ import {
   ExternalLink,
   Code2,
   FileDown,
-  Layers,
   History,
   Search,
   Upload,
@@ -22,6 +21,7 @@ import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../servi
 import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
 import { encodeDiagramToUrl, copyToClipboard } from '../services/shareService';
 import { UserProfileDropdown } from './UserProfileDropdown';
+import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
   currentXml: string;
@@ -174,19 +174,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Brand & Diagram Title */}
       <div className="flex items-center space-x-3">
-        <div className="flex items-center space-x-2">
-          <div className="w-6 h-6 rounded bg-[#f08705] flex items-center justify-center text-white shadow-xs">
-            <Layers className="w-3.5 h-3.5" />
-          </div>
-          <div className="flex items-center space-x-1.5">
-            <span className="font-semibold text-sm tracking-tight text-slate-800 dark:text-[#f5f5f7]">
-              Draw.io AI
-            </span>
-            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#18181b] text-slate-600 dark:text-[#a1a1aa] border border-slate-200 dark:border-[#27272a]">
-              v{CURRENT_APP_VERSION}
-            </span>
-          </div>
-        </div>
+        <BrandLogo size="sm" showText={true} animated={false} />
 
         <div className="h-4 w-px bg-slate-200 dark:bg-[#27272a] mx-1 hidden sm:block" />
 
