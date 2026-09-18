@@ -59,11 +59,11 @@ const PROVIDER_PRESETS: Record<
     description: 'Instant zero-configuration demo. No AI server or keys required.'
   },
   gemini: {
-    name: 'Google Gemini',
+    name: 'Google Gemini (Recommended)',
     defaultUrl: 'https://generativelanguage.googleapis.com',
-    defaultModel: 'gemini-1.5-flash',
+    defaultModel: 'gemini-2.0-flash',
     requiresKey: true,
-    description: 'Fast Google Gemini cloud model with generous free tier.'
+    description: 'Fast Google Gemini cloud model with generous free tier and highest reliability.'
   },
   openai: {
     name: 'OpenAI (GPT-4o / Mini)',
@@ -87,6 +87,12 @@ const PROVIDER_PRESETS: Record<
     description: 'Anthropic Claude 3.5 Sonnet / Haiku.'
   }
 };
+
+const GEMINI_SUGGESTIONS = [
+  { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash (Recommended • Fast & Free Tier)' },
+  { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash (Free Tier)' },
+  { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro (Complex Reasoning)' }
+];
 
 const OPENROUTER_SUGGESTIONS = [
   { id: 'qwen/qwen-2.5-coder-32b-instruct:free', name: 'Qwen 2.5 Coder 32B (Free • Recommended for XML)' },
@@ -217,7 +223,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
             <Settings className="w-4 h-4 text-slate-700 dark:text-slate-300" />
             <div className="flex items-center space-x-1.5">
               <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">Settings &amp; Preferences</h2>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v1.0.4</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v1.0.5</span>
             </div>
           </div>
 
@@ -370,9 +376,31 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                         className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#29b5e8]"
                       />
 
+                      {form.provider === 'gemini' && (
+                        <div className="space-y-1 pt-1">
+                          <span className="text-[10px] text-slate-400 font-medium uppercase">Gemini Models:</span>
+                          <div className="flex flex-wrap gap-1">
+                            {GEMINI_SUGGESTIONS.map((item) => (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => setForm({ ...form, model: item.id })}
+                                className={`text-[10px] px-2 py-0.5 rounded border transition ${
+                                  form.model === item.id
+                                    ? 'bg-slate-200 dark:bg-slate-800 border-[#29b5e8] text-slate-900 dark:text-slate-100 font-medium'
+                                    : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                }`}
+                              >
+                                {item.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       {form.provider === 'openrouter' && (
                         <div className="space-y-1 pt-1">
-                          <span className="text-[10px] text-slate-400 font-medium uppercase">Popular Models:</span>
+                          <span className="text-[10px] text-slate-400 font-medium uppercase">Popular Free Models:</span>
                           <div className="flex flex-wrap gap-1">
                             {OPENROUTER_SUGGESTIONS.map((item) => (
                               <button
