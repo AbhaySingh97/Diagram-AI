@@ -39,6 +39,8 @@ export type DiagramCategory = 'architecture' | 'flowchart' | 'sequence' | 'erd' 
 export type AppTheme = 'light' | 'dark' | 'system';
 export type FontSizeSetting = 'small' | 'medium' | 'large';
 
+export type ColorPalette = 'default' | 'ocean' | 'emerald' | 'amber' | 'purple' | 'cyberpunk' | 'monochrome';
+
 export interface UserPreferences {
   theme: AppTheme;
   fontSize: FontSizeSetting;
@@ -62,5 +64,10 @@ export interface AppUpdateInfo {
   downloadUrl?: string;
   assetName?: string;
   publishedAt?: string;
+}
+
+export interface GenerationStep {
+  step: number;
+  label: string;
 }
 

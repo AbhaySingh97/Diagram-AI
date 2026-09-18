@@ -419,3 +419,99 @@ export function downloadXmlFile(xml: string, filename = 'diagram.xml') {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+export type ColorPalette = 'default' | 'ocean' | 'emerald' | 'amber' | 'purple' | 'cyberpunk' | 'monochrome';
+
+export interface PaletteColors {
+  name: string;
+  fillColor: string;
+  strokeColor: string;
+  fontColor: string;
+  edgeColor: string;
+  bgHex: string;
+}
+
+export const COLOR_PALETTES: Record<ColorPalette, PaletteColors> = {
+  default: {
+    name: 'Sky Blue',
+    fillColor: '#eff6ff',
+    strokeColor: '#3b82f6',
+    fontColor: '#1e3a8a',
+    edgeColor: '#475569',
+    bgHex: '#3b82f6'
+  },
+  ocean: {
+    name: 'Ocean Deep',
+    fillColor: '#e0f2fe',
+    strokeColor: '#0284c7',
+    fontColor: '#0369a1',
+    edgeColor: '#0284c7',
+    bgHex: '#0284c7'
+  },
+  emerald: {
+    name: 'Emerald SaaS',
+    fillColor: '#ecfdf5',
+    strokeColor: '#10b981',
+    fontColor: '#064e3b',
+    edgeColor: '#059669',
+    bgHex: '#10b981'
+  },
+  amber: {
+    name: 'Sunset Amber',
+    fillColor: '#fffbeb',
+    strokeColor: '#f59e0b',
+    fontColor: '#78350f',
+    edgeColor: '#d97706',
+    bgHex: '#f59e0b'
+  },
+  purple: {
+    name: 'Royal Purple',
+    fillColor: '#faf5ff',
+    strokeColor: '#8b5cf6',
+    fontColor: '#581c87',
+    edgeColor: '#7c3aed',
+    bgHex: '#8b5cf6'
+  },
+  cyberpunk: {
+    name: 'Dark Cyberpunk',
+    fillColor: '#181825',
+    strokeColor: '#00f0ff',
+    fontColor: '#f5f5f7',
+    edgeColor: '#ff007f',
+    bgHex: '#00f0ff'
+  },
+  monochrome: {
+    name: 'Clean Blueprint',
+    fillColor: '#ffffff',
+    strokeColor: '#334155',
+    fontColor: '#0f172a',
+    edgeColor: '#64748b',
+    bgHex: '#334155'
+  }
+};
+
+/**
+ * Transforms an existing Draw.io diagram's colors to a chosen color theme
+ */
+export function applyColorPalette(xml: string, paletteKey: ColorPalette): string {
+  if (!xml || paletteKey === 'default') return xml;
+  const palette = COLOR_PALETTES[paletteKey];
+  if (!palette) return xml;
+
+  let modified = xml;
+
+  if (paletteKey === 'cyberpunk') {
+    modified = modified.replace(/fillColor=#[0-9a-fA-F]{3,8}/gi, `fillColor=${palette.fillColor}`);
+    modified = modified.replace(/fontColor=#[0-9a-fA-F]{3,8}/gi, `fontColor=${palette.fontColor}`);
+    modified = modified.replace(/strokeColor=#[0-9a-fA-F]{3,8}/gi, `strokeColor=${palette.strokeColor}`);
+  } else {
+    // Normal recoloring
+    modified = modified.replace(/fillColor=#[0-9a-fA-F]{3,8}/gi, `fillColor=${palette.fillColor}`);
+    modified = modified.replace(/strokeColor=#[0-9a-fA-F]{3,8}/gi, `strokeColor=${palette.strokeColor}`);
+  }
+
+  // Update edges
+  modified = modified.replace(/(edge="1"[^>]*?strokeColor=)#[0-9a-fA-F]{3,8}/gi, `$1${palette.edgeColor}`);
+
+  return repairAndValidateXml(modified);
+}

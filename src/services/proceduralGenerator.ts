@@ -36,6 +36,12 @@ export function generateProceduralDiagram(prompt: string, reasoningContext?: str
     }
   }
 
+  // 0. Check for SQL DDL Schema (e.g. "CREATE TABLE users (...)")
+  const sqlErd = parseSqlSchemaToDiagram(fullText);
+  if (sqlErd) {
+    return sqlErd;
+  }
+
   // 1. Check for Markdown Tiered Architecture in reasoning context or prompt (e.g. "Tier 1 – Clients", "Tier 2 – Microservices")
   const parsedTiers = parseMarkdownTiers(fullText);
   if (parsedTiers && parsedTiers.length >= 2) {
@@ -856,4 +862,163 @@ function getDomainComponents(prompt: string, title: string): string[] {
     'Cache & In-Memory Store (Redis)',
     'Event Bus & Notification Service'
   ];
+}
+
+interface SqlTableColumn {
+  name: string;
+  type: string;
+  isPk?: boolean;
+  isFk?: boolean;
+  refTable?: string;
+  refCol?: string;
+}
+
+interface SqlTable {
+  name: string;
+  columns: SqlTableColumn[];
+}
+
+export function parseSqlSchemaToDiagram(text: string): { xml: string; description: string } | null {
+  const tableRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:`|"|\[)?([a-zA-Z0-9_]+)(?:`|"|\])?\s*\(([\s\S]*?)\)(?:;|\s*$)/gi;
+  const tables: SqlTable[] = [];
+  let match: RegExpExecArray | null;
+
+  while ((match = tableRegex.exec(text)) !== null) {
+    const tableName = match[1].trim();
+    const body = match[2];
+
+    const lines = body.split('\n').map((l) => l.trim().replace(/,$/, '')).filter(Boolean);
+    const columns: SqlTableColumn[] = [];
+
+    for (const line of lines) {
+      if (/^\s*(?:PRIMARY\s+KEY|FOREIGN\s+KEY|KEY|INDEX|CONSTRAINT|UNIQUE)\b/i.test(line)) {
+        // Table level constraint
+        const fkMatch = line.match(/FOREIGN\s+KEY\s*\((?:`|"|\[)?([a-zA-Z0-9_]+)(?:`|"|\])?\)\s*REFERENCES\s*(?:`|"|\[)?([a-zA-Z0-9_]+)(?:`|"|\])?\s*\((?:`|"|\[)?([a-zA-Z0-9_]+)(?:`|"|\])?\)/i);
+        if (fkMatch) {
+          const colName = fkMatch[1];
+          const targetTable = fkMatch[2];
+          const targetCol = fkMatch[3];
+          const col = columns.find((c) => c.name.toLowerCase() === colName.toLowerCase());
+          if (col) {
+            col.isFk = true;
+            col.refTable = targetTable;
+            col.refCol = targetCol;
+          }
+        }
+        const pkMatch = line.match(/PRIMARY\s+KEY\s*\((?:`|"|\[)?([a-zA-Z0-9_]+)(?:`|"|\])?\)/i);
+        if (pkMatch) {
+          const pkColName = pkMatch[1];
+          const col = columns.find((c) => c.name.toLowerCase() === pkColName.toLowerCase());
+          if (col) col.isPk = true;
+        }
+        continue;
+      }
+
+      const colMatch = line.match(/^(?:`|"|\[)?([a-zA-Z0-9_]+)(?:`|"|\])?\s+([a-zA-Z0-9_()]+)([\s\S]*)$/i);
+      if (colMatch) {
+        const cName = colMatch[1];
+        const cType = colMatch[2];
+        const cRest = colMatch[3] || '';
+
+        const isPk = /PRIMARY\s+KEY/i.test(cRest) || cName.toLowerCase() === 'id' || cName.toLowerCase() === `${tableName.toLowerCase()}_id`;
+        const fkInline = cRest.match(/REFERENCES\s+(?:`|"|\[)?([a-zA-Z0-9_]+)(?:`|"|\])?\s*\((?:`|"|\[)?([a-zA-Z0-9_]+)(?:`|"|\])?\)/i);
+
+        let refTable: string | undefined;
+        let refCol: string | undefined;
+        let isFk = false;
+
+        if (fkInline) {
+          isFk = true;
+          refTable = fkInline[1];
+          refCol = fkInline[2];
+        } else if (cName.endsWith('_id') && cName.toLowerCase() !== 'id') {
+          refTable = cName.slice(0, -3);
+          isFk = true;
+        }
+
+        columns.push({
+          name: cName,
+          type: cType,
+          isPk,
+          isFk,
+          refTable,
+          refCol
+        });
+      }
+    }
+
+    if (columns.length > 0) {
+      tables.push({
+        name: tableName,
+        columns
+      });
+    }
+  }
+
+  if (tables.length === 0) return null;
+
+  const colsCount = Math.min(tables.length, 3);
+  const tableWidth = 260;
+  const colPitchX = 320;
+  const rowPitchY = 280;
+  const totalWidth = Math.max(1000, colsCount * colPitchX + 160);
+  const totalRows = Math.ceil(tables.length / colsCount);
+  const totalHeight = Math.max(600, totalRows * rowPitchY + 140);
+
+  let nodesXml = '';
+  let edgesXml = '';
+  const tableIdMap: Record<string, string> = {};
+
+  tables.forEach((table, idx) => {
+    const tableId = `tbl_${idx + 1}`;
+    tableIdMap[table.name.toLowerCase()] = tableId;
+    tableIdMap[`${table.name.toLowerCase()}s`] = tableId;
+
+    const colIdx = idx % colsCount;
+    const rowIdx = Math.floor(idx / colsCount);
+
+    const x = 60 + colIdx * colPitchX;
+    const y = 80 + rowIdx * rowPitchY;
+    const tableHeight = Math.max(140, 45 + table.columns.length * 24);
+
+    let rowsHtml = '';
+    table.columns.forEach((col) => {
+      const keyBadge = col.isPk
+        ? '&lt;font color=&quot;#d97706&quot;&gt;&lt;b&gt;[PK]&lt;/b&gt;&lt;/font&gt; '
+        : col.isFk
+        ? '&lt;font color=&quot;#2563eb&quot;&gt;&lt;b&gt;[FK]&lt;/b&gt;&lt;/font&gt; '
+        : '&amp;nbsp;&amp;nbsp;&amp;nbsp;&amp;nbsp;';
+      rowsHtml += `&lt;tr&gt;&lt;td style=&quot;padding: 3px 6px; text-align: left; font-size: 11px;&quot;&gt;${keyBadge}&lt;b&gt;${escapeXml(col.name)}&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;padding: 3px 6px; text-align: right; font-size: 10px; color: #64748b;&quot;&gt;${escapeXml(col.type)}&lt;/td&gt;&lt;/tr&gt;`;
+    });
+
+    const tableLabel = `&lt;table style=&quot;width: 100%; border-collapse: collapse;&quot;&gt;&lt;tr&gt;&lt;th colspan=&quot;2&quot; style=&quot;background: #0284c7; color: #ffffff; padding: 6px; font-size: 12px; font-weight: bold; text-align: center; border-radius: 4px 4px 0 0;&quot;&gt;${escapeXml(table.name.toUpperCase())}&lt;/th&gt;&lt;/tr&gt;${rowsHtml}&lt;/table&gt;`;
+
+    nodesXml += `
+        <mxCell id="${tableId}" value="${tableLabel}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0284c7;strokeWidth=2;overflow=hidden;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="${y}" width="${tableWidth}" height="${tableHeight}" as="geometry" />
+        </mxCell>`;
+  });
+
+  // Connect Foreign Keys to Referenced Tables
+  let edgeCounter = 1;
+  tables.forEach((table, tIdx) => {
+    const srcId = `tbl_${tIdx + 1}`;
+    table.columns.forEach((col) => {
+      if (col.isFk && col.refTable) {
+        const targetId = tableIdMap[col.refTable.toLowerCase()] || tableIdMap[`${col.refTable.toLowerCase()}s`];
+        if (targetId && targetId !== srcId) {
+          edgesXml += `
+        <mxCell id="fk_${edgeCounter++}" value="${escapeXml(col.name)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#2563eb;strokeWidth=2;fontSize=10;fontColor=#1e40af;labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="${srcId}" target="${targetId}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+        }
+      }
+    });
+  });
+
+  const xml = wrapInMxfile('Database ERD Schema', totalWidth, totalHeight, nodesXml, edgesXml);
+  return {
+    xml,
+    description: `Parsed SQL DDL and compiled relational **Database ERD Schema** with ${tables.length} tables and relational foreign key connections.`
+  };
 }

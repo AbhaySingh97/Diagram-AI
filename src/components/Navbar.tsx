@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Settings,
   Download,
@@ -6,30 +6,48 @@ import {
   Code2,
   LayoutGrid,
   FileDown,
-  Layers
+  Layers,
+  Palette,
+  History,
+  Search,
+  Upload,
+  ChevronDown
 } from 'lucide-react';
-import type { LLMConfig, AppUpdateInfo } from '../types';
-import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../services/xmlParser';
+import type { LLMConfig, AppUpdateInfo, ColorPalette } from '../types';
+import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl, COLOR_PALETTES } from '../services/xmlParser';
 import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
 
 interface NavbarProps {
   currentXml: string;
   diagramTitle: string;
   config: LLMConfig;
+  historyCount?: number;
   onOpenSettings: () => void;
   onOpenXmlEditor: () => void;
   onOpenTemplates: () => void;
+  onOpenHistory?: () => void;
+  onOpenCommandPalette?: () => void;
+  onApplyPalette?: (palette: ColorPalette) => void;
+  onImportFile?: (file: File) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentXml,
   diagramTitle,
   config,
+  historyCount = 0,
   onOpenSettings,
   onOpenXmlEditor,
   onOpenTemplates,
+  onOpenHistory,
+  onOpenCommandPalette,
+  onApplyPalette,
+  onImportFile,
 }) => {
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const paletteRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     checkForAppUpdate(CURRENT_APP_VERSION).then((info) => {
@@ -38,6 +56,18 @@ export const Navbar: React.FC<NavbarProps> = ({
       }
     });
   }, []);
+
+  // Close palette dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (paletteRef.current && !paletteRef.current.contains(e.target as Node)) {
+        setIsPaletteOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const handleDownloadDrawio = () => {
     downloadDrawioFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.drawio`);
   };
@@ -49,6 +79,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   const handleOpenExternal = () => {
     const url = generateDrawioUrl(currentXml);
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && onImportFile) {
+      onImportFile(file);
+    }
+    e.target.value = '';
   };
 
   const getProviderName = () => {
@@ -73,12 +111,20 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="h-12 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 flex items-center justify-between z-30 select-none transition-colors">
+    <header className="h-12 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 md:px-4 flex items-center justify-between z-30 select-none transition-colors">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".drawio,.xml,.sql"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+
       {/* Brand & Diagram Title */}
       <div className="flex items-center space-x-3">
         <div className="flex items-center space-x-2">
-          {/* Native Draw.io orange/blue flat shape logo */}
-          <div className="w-6 h-6 rounded bg-[#f08705] flex items-center justify-center text-white">
+          {/* Draw.io AI Brand Logo */}
+          <div className="w-6 h-6 rounded bg-[#f08705] flex items-center justify-center text-white shadow-xs">
             <Layers className="w-3.5 h-3.5" />
           </div>
           <div className="flex items-center space-x-1.5">
@@ -86,12 +132,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               Draw.io AI
             </span>
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-              v1.0.9
+              v{CURRENT_APP_VERSION}
             </span>
           </div>
         </div>
 
-        <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1" />
+        <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-1 hidden sm:block" />
 
         {/* Current Diagram Title */}
         <div className="hidden md:flex items-center text-xs text-slate-500 dark:text-slate-400 font-normal truncate max-w-xs">
@@ -99,8 +145,22 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Center / Status */}
+      {/* Center: Command Search Bar + Provider Status */}
       <div className="flex items-center space-x-2">
+        {onOpenCommandPalette && (
+          <button
+            onClick={onOpenCommandPalette}
+            className="hidden md:flex items-center space-x-2 px-3 py-1 rounded-lg text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 transition"
+            title="Open Command Palette (Ctrl+K)"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span className="text-xs">Quick search commands & templates...</span>
+            <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+              Ctrl+K
+            </kbd>
+          </button>
+        )}
+
         <button
           onClick={onOpenSettings}
           className="flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-normal bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition"
@@ -108,7 +168,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
           <span className="font-medium text-slate-800 dark:text-slate-200">{getProviderName()}</span>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono max-w-[160px] truncate" title={config.model}>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono max-w-[120px] truncate hidden sm:inline" title={config.model}>
             ({config.model})
           </span>
         </button>
@@ -116,6 +176,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Action Buttons */}
       <div className="flex items-center space-x-1.5">
+        {/* Templates */}
         <button
           onClick={onOpenTemplates}
           className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition"
@@ -125,6 +186,63 @@ export const Navbar: React.FC<NavbarProps> = ({
           <span className="hidden sm:inline">Templates</span>
         </button>
 
+        {/* Color Palette Switcher Dropdown */}
+        {onApplyPalette && (
+          <div className="relative" ref={paletteRef}>
+            <button
+              onClick={() => setIsPaletteOpen(!isPaletteOpen)}
+              className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition"
+              title="Apply color theme palette to diagram"
+            >
+              <Palette className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+              <span className="hidden lg:inline">Theme</span>
+              <ChevronDown className="w-3 h-3 text-slate-400" />
+            </button>
+
+            {isPaletteOpen && (
+              <div className="absolute right-0 mt-1 w-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xl py-1 z-50 text-xs animate-in fade-in zoom-in-95">
+                <div className="px-3 py-1.5 text-[10px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800">
+                  Diagram Themes
+                </div>
+                {(Object.entries(COLOR_PALETTES) as [ColorPalette, typeof COLOR_PALETTES[ColorPalette]][]).map(([key, pal]) => (
+                  <button
+                    key={key}
+                    onClick={() => {
+                      onApplyPalette(key);
+                      setIsPaletteOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition"
+                  >
+                    <span className="text-slate-700 dark:text-slate-200">{pal.name}</span>
+                    <span
+                      className="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-slate-600 shrink-0"
+                      style={{ backgroundColor: pal.bgHex }}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Version History Button */}
+        {onOpenHistory && (
+          <button
+            onClick={onOpenHistory}
+            className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition"
+            title="View Diagram Snapshots & History"
+          >
+            <History className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+            <span className="hidden lg:inline">History</span>
+            {historyCount > 0 && (
+              <span className="text-[10px] px-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-mono">
+                {historyCount}
+              </span>
+            )}
+          </button>
+        )}
+
+        {/* XML Editor */}
         <button
           onClick={onOpenXmlEditor}
           className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition"
@@ -134,6 +252,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           <span className="hidden sm:inline">XML</span>
         </button>
 
+        {/* Import File */}
+        {onImportFile && (
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="p-1.5 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition"
+            title="Import .drawio or .xml file"
+          >
+            <Upload className="w-3.5 h-3.5" />
+          </button>
+        )}
+
         <div className="h-4 w-px bg-slate-200 dark:bg-slate-800 mx-0.5" />
 
         {/* Download Group */}
@@ -141,7 +270,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={handleDownloadDrawio}
             className="flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-normal text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
-            title="Download .drawio file"
+            title="Download .drawio file (Ctrl+S)"
           >
             <Download className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
             <span className="hidden md:inline">.drawio</span>
@@ -162,7 +291,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           title="Open directly in official diagrams.net web app"
         >
           <ExternalLink className="w-3.5 h-3.5" />
-          <span className="hidden lg:inline">Open in Draw.io</span>
+          <span className="hidden xl:inline">Open in Draw.io</span>
         </button>
 
         {updateInfo?.hasUpdate && (
@@ -181,7 +310,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <button
           onClick={onOpenSettings}
           className="p-1.5 rounded text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-          title="AI &amp; Server Settings"
+          title="AI & Server Settings (Ctrl+,)"
         >
           <Settings className="w-4 h-4" />
         </button>

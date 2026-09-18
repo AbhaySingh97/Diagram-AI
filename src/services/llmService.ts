@@ -364,6 +364,14 @@ export async function fetchAvailableModels(baseUrl: string): Promise<string[]> {
   return [];
 }
 
+const GROQ_FALLBACK_MODELS = [
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+  'deepseek-r1-distill-llama-70b',
+  'gemma2-9b-it',
+  'mixtral-8x7b-32768'
+];
+
 const OPENROUTER_FALLBACK_MODELS = [
   'meta-llama/llama-3.3-70b-instruct:free',
   'qwen/qwen-2.5-coder-32b-instruct:free',
@@ -530,6 +538,14 @@ async function callOpenAICompatibleApi(
         const nextModel = OPENROUTER_FALLBACK_MODELS.find((m) => !triedModels.has(m));
         if (nextModel) {
           console.warn(`Model ${targetModel} returned HTTP ${response.status} on OpenRouter. Cascading to fallback model: ${nextModel}...`);
+          return await callOpenAICompatibleApi(prompt, history, { ...config, model: nextModel }, systemPrompt, triedModels);
+        }
+      }
+
+      if ((response.status === 429 || response.status === 400 || response.status === 404) && config.provider === 'groq') {
+        const nextModel = GROQ_FALLBACK_MODELS.find((m) => !triedModels.has(m));
+        if (nextModel) {
+          console.warn(`Model ${targetModel} returned HTTP ${response.status} on Groq. Cascading to fallback model: ${nextModel}...`);
           return await callOpenAICompatibleApi(prompt, history, { ...config, model: nextModel }, systemPrompt, triedModels);
         }
       }

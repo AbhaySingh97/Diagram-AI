@@ -1,13 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Navbar } from './components/Navbar';
 import { ChatSidebar } from './components/ChatSidebar';
 import { DrawioViewer } from './components/DrawioViewer';
 import { XmlEditorModal } from './components/XmlEditorModal';
 import { ProviderSettingsModal } from './components/ProviderSettingsModal';
 import { TemplateGallery } from './components/TemplateGallery';
-import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences } from './types';
+import { CommandPaletteModal } from './components/CommandPaletteModal';
+import { HistoryDrawerModal } from './components/HistoryDrawerModal';
+import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
-import { repairAndValidateXml } from './services/xmlParser';
+import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from './services/xmlParser';
+import { PanelLeftOpen, Undo2, Redo2 } from 'lucide-react';
 
 const DEFAULT_CONFIG: LLMConfig = {
   provider: 'openrouter',
@@ -81,10 +84,13 @@ export function App() {
     }
   }, [preferences]);
 
-  // Start with a clean blank canvas on launch
+  // Diagram & History States
   const [currentXml, setCurrentXml] = useState<string>('');
   const [loadKey, setLoadKey] = useState<number>(1);
   const [diagramTitle, setDiagramTitle] = useState<string>('Untitled Diagram');
+  const [historyStack, setHistoryStack] = useState<DiagramHistoryItem[]>([]);
+  const [historyIndex, setHistoryIndex] = useState<number>(-1);
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome-1',
@@ -99,14 +105,15 @@ export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('diagramai_config');
-      if (!saved) return true; // first visit — open settings immediately
+      if (!saved) return true;
       const parsed = JSON.parse(saved);
-      return !parsed.apiKey; // no key saved yet
+      return !parsed.apiKey;
     } catch {
       return true;
     }
   });
-  // Draggable Chatbot Sidebar Width
+
+  // Sidebar Layout States
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
     try {
       const saved = localStorage.getItem('diagramai_sidebar_width');
@@ -119,7 +126,84 @@ export function App() {
       return 380;
     }
   });
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+
+  // Modals States
+  const [isXmlEditorOpen, setIsXmlEditorOpen] = useState(false);
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+
+  // Push a new version to history stack
+  const pushHistorySnapshot = useCallback((xml: string, promptText: string, title?: string) => {
+    if (!xml) return;
+    const newItem: DiagramHistoryItem = {
+      id: `hist-${Date.now()}`,
+      timestamp: Date.now(),
+      title: title || promptText.slice(0, 32) || 'Diagram Snapshot',
+      prompt: promptText,
+      xml
+    };
+
+    setHistoryStack((prev) => {
+      const sliced = prev.slice(0, historyIndex + 1);
+      return [...sliced, newItem];
+    });
+    setHistoryIndex((prev) => prev + 1);
+  }, [historyIndex]);
+
+  // Undo / Redo
+  const handleUndo = useCallback(() => {
+    if (historyIndex > 0) {
+      const newIndex = historyIndex - 1;
+      const target = historyStack[newIndex];
+      if (target) {
+        setHistoryIndex(newIndex);
+        setCurrentXml(target.xml);
+        setLoadKey((k) => k + 1);
+        setDiagramTitle(target.title);
+      }
+    }
+  }, [historyIndex, historyStack]);
+
+  const handleRedo = useCallback(() => {
+    if (historyIndex < historyStack.length - 1) {
+      const newIndex = historyIndex + 1;
+      const target = historyStack[newIndex];
+      if (target) {
+        setHistoryIndex(newIndex);
+        setCurrentXml(target.xml);
+        setLoadKey((k) => k + 1);
+        setDiagramTitle(target.title);
+      }
+    }
+  }, [historyIndex, historyStack]);
+
+  const handleRestoreHistoryIndex = (index: number) => {
+    const target = historyStack[index];
+    if (target) {
+      setHistoryIndex(index);
+      setCurrentXml(target.xml);
+      setLoadKey((k) => k + 1);
+      setDiagramTitle(target.title);
+      setIsHistoryOpen(false);
+    }
+  };
+
+  const handleClearHistory = () => {
+    setHistoryStack([]);
+    setHistoryIndex(-1);
+  };
+
+  // Color Theme Palette Application
+  const handleApplyPalette = (palette: ColorPalette) => {
+    if (!currentXml) return;
+    const recolored = applyColorPalette(currentXml, palette);
+    setCurrentXml(recolored);
+    setLoadKey((k) => k + 1);
+    pushHistorySnapshot(recolored, `Applied ${palette} theme palette`, diagramTitle);
+  };
 
   // Resize mouse events
   useEffect(() => {
@@ -153,15 +237,53 @@ export function App() {
     };
   }, [isDragging, sidebarWidth]);
 
+  // Global Keyboard Shortcuts
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+      const cmdOrCtrl = isMac ? e.metaKey : e.ctrlKey;
+
+      if (cmdOrCtrl && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      } else if (cmdOrCtrl && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setIsSidebarCollapsed((prev) => !prev);
+      } else if (cmdOrCtrl && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (currentXml) {
+          downloadDrawioFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.drawio`);
+        }
+      } else if (cmdOrCtrl && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setIsHistoryOpen((prev) => !prev);
+      } else if (cmdOrCtrl && e.key === ',') {
+        e.preventDefault();
+        setIsSettingsOpen((prev) => !prev);
+      } else if (cmdOrCtrl && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        // Undo if focus is not in an input/textarea
+        if (document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+          e.preventDefault();
+          handleUndo();
+        }
+      } else if ((cmdOrCtrl && e.key.toLowerCase() === 'y') || (cmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'z')) {
+        if (document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+          e.preventDefault();
+          handleRedo();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [currentXml, diagramTitle, handleUndo, handleRedo]);
+
   const handleResetWidth = () => {
     setSidebarWidth(380);
     try {
       localStorage.setItem('diagramai_sidebar_width', '380');
     } catch {}
   };
-
-  const [isXmlEditorOpen, setIsXmlEditorOpen] = useState(false);
-  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
 
   const saveConfig = (newConfig: LLMConfig) => {
     setConfig(newConfig);
@@ -210,9 +332,12 @@ export function App() {
         const repaired = repairAndValidateXml(response.xml);
         setCurrentXml(repaired);
         setLoadKey((k) => k + 1);
-        if (!isExplicitModification || messages.length <= 1) {
-          setDiagramTitle(prompt.slice(0, 32) + (prompt.length > 32 ? '...' : ''));
-        }
+        const newTitle = (!isExplicitModification || messages.length <= 1)
+          ? prompt.slice(0, 32) + (prompt.length > 32 ? '...' : '')
+          : diagramTitle;
+        setDiagramTitle(newTitle);
+
+        pushHistorySnapshot(repaired, prompt, newTitle);
 
         const assistantMessage: ChatMessage = {
           id: `assistant-${Date.now()}`,
@@ -253,6 +378,7 @@ export function App() {
     const repaired = repairAndValidateXml(restoredXml);
     setCurrentXml(repaired);
     setLoadKey((k) => k + 1);
+    pushHistorySnapshot(repaired, 'Restored XML Diagram', diagramTitle);
   };
 
   const handleSelectTemplate = (template: SampleTemplate) => {
@@ -260,6 +386,7 @@ export function App() {
     setCurrentXml(repaired);
     setLoadKey((k) => k + 1);
     setDiagramTitle(template.title);
+    pushHistorySnapshot(repaired, `Loaded template: ${template.title}`, template.title);
     setMessages([
       {
         id: `template-${Date.now()}`,
@@ -295,6 +422,28 @@ export function App() {
     ]);
   };
 
+  const handleImportFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target?.result as string;
+      if (!text) return;
+
+      if (file.name.endsWith('.drawio') || file.name.endsWith('.xml')) {
+        const repaired = repairAndValidateXml(text);
+        if (repaired) {
+          setCurrentXml(repaired);
+          setLoadKey((k) => k + 1);
+          const tName = file.name.replace(/\.[^/.]+$/, '');
+          setDiagramTitle(tName);
+          pushHistorySnapshot(repaired, `Imported ${file.name}`, tName);
+        }
+      } else if (file.name.endsWith('.sql') || /CREATE\s+TABLE/i.test(text)) {
+        handleSendMessage(`Convert this SQL schema into a database ERD diagram:\n\n${text}`);
+      }
+    };
+    reader.readAsText(file);
+  };
+
   return (
     <div className="flex flex-col h-screen w-screen bg-slate-50 text-slate-800 overflow-hidden select-none">
       {/* Navbar */}
@@ -302,45 +451,96 @@ export function App() {
         currentXml={currentXml}
         diagramTitle={diagramTitle}
         config={config}
+        historyCount={historyStack.length}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenXmlEditor={() => setIsXmlEditorOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
+        onOpenHistory={() => setIsHistoryOpen(true)}
+        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+        onApplyPalette={handleApplyPalette}
+        onImportFile={handleImportFile}
       />
 
       {/* Main Workspace (Split View) */}
       <div className="flex flex-1 h-[calc(100vh-3rem)] overflow-hidden relative">
         {/* Left: AI Prompt & Chat Sidebar */}
-        <ChatSidebar
-          width={sidebarWidth}
-          messages={messages}
-          isGenerating={isGenerating}
-          hasExistingXml={Boolean(currentXml)}
-          onSendMessage={handleSendMessage}
-          onNewChat={handleNewDiagram}
-          onSelectQuickPrompt={handleSendMessage}
-          onRestoreXml={handleRestoreXml}
-          onOpenSettings={() => setIsSettingsOpen(true)}
-          onSwitchToDemo={handleSwitchToDemo}
-        />
+        {!isSidebarCollapsed && (
+          <>
+            <ChatSidebar
+              width={sidebarWidth}
+              messages={messages}
+              isGenerating={isGenerating}
+              hasExistingXml={Boolean(currentXml)}
+              onSendMessage={handleSendMessage}
+              onNewChat={handleNewDiagram}
+              onSelectQuickPrompt={handleSendMessage}
+              onRestoreXml={handleRestoreXml}
+              onOpenSettings={() => setIsSettingsOpen(true)}
+              onSwitchToDemo={handleSwitchToDemo}
+              onToggleCollapse={() => setIsSidebarCollapsed(true)}
+              onImportFile={handleImportFile}
+            />
 
-        {/* Draggable Divider / Resizer */}
-        <div
-          onMouseDown={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDoubleClick={handleResetWidth}
-          className={`w-2 hover:w-2.5 bg-slate-200/80 dark:bg-slate-800 hover:bg-[#29b5e8] dark:hover:bg-[#29b5e8] transition-colors cursor-col-resize select-none flex items-center justify-center relative z-20 shrink-0 group ${
-            isDragging ? 'bg-[#29b5e8] dark:bg-[#29b5e8]' : ''
-          }`}
-          title="Drag to resize chatbot window • Double-click to reset width"
-        >
-          {/* Subtle drag handle bar dots */}
-          <div className="flex flex-col gap-1 items-center justify-center pointer-events-none">
-            <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
-            <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
-            <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
-          </div>
+            {/* Draggable Divider / Resizer */}
+            <div
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDoubleClick={handleResetWidth}
+              className={`w-2 hover:w-2.5 bg-slate-200/80 dark:bg-slate-800 hover:bg-[#29b5e8] dark:hover:bg-[#29b5e8] transition-colors cursor-col-resize select-none flex items-center justify-center relative z-20 shrink-0 group ${
+                isDragging ? 'bg-[#29b5e8] dark:bg-[#29b5e8]' : ''
+              }`}
+              title="Drag to resize chatbot window • Double-click to reset width"
+            >
+              <div className="flex flex-col gap-1 items-center justify-center pointer-events-none">
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Floating Expand Sidebar Button (when collapsed) */}
+        {isSidebarCollapsed && (
+          <button
+            onClick={() => setIsSidebarCollapsed(false)}
+            className="absolute left-3 top-3 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 shadow-md text-xs font-medium transition animate-in fade-in zoom-in-95"
+            title="Open Chat Assistant (Ctrl+B)"
+          >
+            <PanelLeftOpen className="w-4 h-4 text-[#29b5e8]" />
+            <span>Open Chat</span>
+          </button>
+        )}
+
+        {/* Floating Quick Undo/Redo Canvas Toolbar */}
+        <div className="absolute right-4 bottom-4 z-30 flex items-center space-x-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs p-1 rounded-lg border border-slate-200 dark:border-slate-800 shadow-lg">
+          <button
+            onClick={handleUndo}
+            disabled={historyIndex <= 0}
+            className={`p-1.5 rounded text-xs transition ${
+              historyIndex > 0
+                ? 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                : 'text-slate-300 dark:text-slate-700 cursor-not-allowed'
+            }`}
+            title="Undo diagram change (Ctrl+Z)"
+          >
+            <Undo2 className="w-4 h-4" />
+          </button>
+
+          <button
+            onClick={handleRedo}
+            disabled={historyIndex >= historyStack.length - 1}
+            className={`p-1.5 rounded text-xs transition ${
+              historyIndex < historyStack.length - 1
+                ? 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                : 'text-slate-300 dark:text-slate-700 cursor-not-allowed'
+            }`}
+            title="Redo diagram change (Ctrl+Y)"
+          >
+            <Redo2 className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Dragging Overlay to prevent iframe mouse interception */}
@@ -353,12 +553,14 @@ export function App() {
           <DrawioViewer
             xml={currentXml}
             loadKey={loadKey}
-            onXmlUpdated={(updatedXml) => setCurrentXml(updatedXml)}
+            onXmlUpdated={(updatedXml) => {
+              setCurrentXml(updatedXml);
+            }}
           />
         </div>
       </div>
 
-      {/* Modals */}
+      {/* Modals & Drawers */}
       <ProviderSettingsModal
         isOpen={isSettingsOpen}
         config={config}
@@ -372,13 +574,50 @@ export function App() {
         isOpen={isXmlEditorOpen}
         xml={currentXml}
         onClose={() => setIsXmlEditorOpen(false)}
-        onApplyXml={(newXml) => setCurrentXml(newXml)}
+        onApplyXml={(newXml) => {
+          setCurrentXml(newXml);
+          pushHistorySnapshot(newXml, 'Manual XML Edit', diagramTitle);
+        }}
       />
 
       <TemplateGallery
         isOpen={isTemplatesOpen}
         onClose={() => setIsTemplatesOpen(false)}
         onSelectTemplate={handleSelectTemplate}
+      />
+
+      <CommandPaletteModal
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        onNewDiagram={handleNewDiagram}
+        onOpenTemplates={() => setIsTemplatesOpen(true)}
+        onOpenXmlEditor={() => setIsXmlEditorOpen(true)}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenHistory={() => setIsHistoryOpen(true)}
+        onDownloadDrawio={() => {
+          if (currentXml) downloadDrawioFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.drawio`);
+        }}
+        onDownloadXml={() => {
+          if (currentXml) downloadXmlFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.xml`);
+        }}
+        onOpenExternal={() => {
+          if (currentXml) {
+            const url = generateDrawioUrl(currentXml);
+            window.open(url, '_blank', 'noopener,noreferrer');
+          }
+        }}
+        onApplyPalette={handleApplyPalette}
+        onSelectTemplate={handleSelectTemplate}
+        onToggleSidebar={() => setIsSidebarCollapsed((prev) => !prev)}
+      />
+
+      <HistoryDrawerModal
+        isOpen={isHistoryOpen}
+        history={historyStack}
+        currentIndex={historyIndex}
+        onClose={() => setIsHistoryOpen(false)}
+        onRestoreIndex={handleRestoreHistoryIndex}
+        onClearHistory={handleClearHistory}
       />
     </div>
   );
