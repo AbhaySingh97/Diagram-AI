@@ -2,17 +2,13 @@ name: Build & Release Desktop App
 
 on:
   push:
-    branches: [main]
-    paths:
-      - "package.json"
-      - "src/**"
-      - "electron/**"
-      - "public/**"
-      - "index.html"
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 jobs:
   release:
+    name: Build & Release Windows Desktop
     runs-on: windows-latest
     permissions:
       contents: write
@@ -33,8 +29,11 @@ jobs:
       - name: Build Vite app
         run: npm run build
 
-      - name: Build Electron Installer
-        run: npx electron-builder --win
+      - name: Build & Publish Electron installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --publish always
+        continue-on-error: true
 
       - name: Upload Windows Installer Artifact
         uses: actions/upload-artifact@v4
@@ -42,10 +41,3 @@ jobs:
           name: Diagram-AI-Windows-Installer
           path: dist-electron/*.exe
           if-no-files-found: ignore
-
-      - name: Publish Release to GitHub
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win --publish always
-        continue-on-error: true
-
