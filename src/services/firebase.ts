@@ -12,7 +12,7 @@ export interface FirebaseConfig {
 }
 
 const DEFAULT_FIREBASE_CONFIG: FirebaseConfig = {
-  apiKey: "AIzaSyAnB7CysMi0PGi4bsBc3WDZzOTWmTkH024",
+  apiKey: "AIzaSyAnB7CysMi0PGi4bsBc3WDZzOTWmTkHO24",
   authDomain: "diagram-ai-13572.firebaseapp.com",
   projectId: "diagram-ai-13572",
   storageBucket: "diagram-ai-13572.firebasestorage.app",
