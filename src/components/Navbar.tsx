@@ -11,19 +11,26 @@ import {
   Upload
 } from 'lucide-react';
 import type { LLMConfig, AppUpdateInfo } from '../types';
+import type { User } from 'firebase/auth';
 import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../services/xmlParser';
 import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
+import { UserProfileDropdown } from './UserProfileDropdown';
 
 interface NavbarProps {
   currentXml: string;
   diagramTitle: string;
   config: LLMConfig;
   historyCount?: number;
+  user?: User | null;
+  isFirebaseConfigured?: boolean;
+  isSyncing?: boolean;
+  cloudDiagramCount?: number;
   onOpenSettings: () => void;
   onOpenXmlEditor: () => void;
   onOpenTemplates?: () => void;
   onOpenHistory?: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenCloudDiagrams?: () => void;
   onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
 }
@@ -33,10 +40,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   diagramTitle,
   config,
   historyCount = 0,
+  user = null,
+  isFirebaseConfigured = false,
+  isSyncing = false,
+  cloudDiagramCount = 0,
   onOpenSettings,
   onOpenXmlEditor,
   onOpenHistory,
   onOpenCommandPalette,
+  onOpenCloudDiagrams,
   onImportFile,
 }) => {
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
@@ -243,10 +255,22 @@ export const Navbar: React.FC<NavbarProps> = ({
         <button
           onClick={onOpenSettings}
           className="p-1.5 rounded text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition"
-          title="AI & Server Settings (Ctrl+,)"
+          title="AI, Cloud & Server Settings (Ctrl+,)"
         >
           <Settings className="w-4 h-4" />
         </button>
+
+        <div className="h-4 w-px bg-slate-200 dark:bg-[#27272a] mx-0.5" />
+
+        {/* Google User Profile Dropdown */}
+        <UserProfileDropdown
+          user={user}
+          isConfigured={isFirebaseConfigured}
+          isSyncing={isSyncing}
+          cloudDiagramCount={cloudDiagramCount}
+          onOpenCloudDiagrams={onOpenCloudDiagrams || (() => {})}
+          onOpenSettings={onOpenSettings}
+        />
       </div>
     </header>
   );

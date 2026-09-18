@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import type { User } from 'firebase/auth';
 import { Navbar } from './components/Navbar';
 import { ChatSidebar } from './components/ChatSidebar';
 import { DrawioViewer } from './components/DrawioViewer';
@@ -7,9 +8,12 @@ import { ProviderSettingsModal } from './components/ProviderSettingsModal';
 import { TemplateGallery } from './components/TemplateGallery';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { HistoryDrawerModal } from './components/HistoryDrawerModal';
+import { CloudDiagramsModal } from './components/CloudDiagramsModal';
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
+import { subscribeToAuth } from './services/authService';
+import { saveDiagramToCloud, fetchUserDiagrams } from './services/cloudSyncService';
 import { PanelRightOpen, Undo2, Redo2 } from 'lucide-react';
 
 const DEFAULT_CONFIG: LLMConfig = {
@@ -158,14 +162,57 @@ export function App() {
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
 
-  // Push a new version to history stack
+  // Firebase Authentication & Cloud Sync States
+  const [user, setUser] = useState<User | null>(null);
+  const [isFirebaseConfigured, setIsFirebaseConfigured] = useState<boolean>(false);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [cloudDiagramCount, setCloudDiagramCount] = useState<number>(0);
+
+  // Subscribe to Firebase Auth State
+  useEffect(() => {
+    const unsubscribe = subscribeToAuth((currentUser, configured) => {
+      setUser(currentUser);
+      setIsFirebaseConfigured(configured);
+      if (currentUser) {
+        fetchUserDiagrams(currentUser.uid).then((list) => {
+          setCloudDiagramCount(list.length);
+        }).catch((err) => console.error('Failed to count cloud diagrams', err));
+      } else {
+        setCloudDiagramCount(0);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Sync to Cloud Storage helper
+  const syncToCloud = useCallback(async (xml: string, title?: string, promptText?: string) => {
+    if (!user || !xml) return;
+    try {
+      setIsSyncing(true);
+      await saveDiagramToCloud(user.uid, {
+        title: title || 'Untitled Diagram',
+        xml,
+        prompt: promptText || ''
+      });
+      const list = await fetchUserDiagrams(user.uid);
+      setCloudDiagramCount(list.length);
+    } catch (err) {
+      console.error('Cloud auto-sync error:', err);
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [user]);
+
+  // Push a new version to history stack & auto-sync to cloud
   const pushHistorySnapshot = useCallback((xml: string, promptText: string, title?: string) => {
     if (!xml) return;
+    const resolvedTitle = title || promptText.slice(0, 32) || 'Diagram Snapshot';
     const newItem: DiagramHistoryItem = {
       id: `hist-${Date.now()}`,
       timestamp: Date.now(),
-      title: title || promptText.slice(0, 32) || 'Diagram Snapshot',
+      title: resolvedTitle,
       prompt: promptText,
       xml
     };
@@ -175,7 +222,10 @@ export function App() {
       return [...sliced, newItem];
     });
     setHistoryIndex((prev) => prev + 1);
-  }, [historyIndex]);
+
+    // Auto sync to cloud if authenticated
+    syncToCloud(xml, resolvedTitle, promptText);
+  }, [historyIndex, syncToCloud]);
 
   // Undo / Redo
   const handleUndo = useCallback(() => {
@@ -472,11 +522,16 @@ export function App() {
         diagramTitle={diagramTitle}
         config={config}
         historyCount={historyStack.length}
+        user={user}
+        isFirebaseConfigured={isFirebaseConfigured}
+        isSyncing={isSyncing}
+        cloudDiagramCount={cloudDiagramCount}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenXmlEditor={() => setIsXmlEditorOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+        onOpenCloudDiagrams={() => setIsCloudModalOpen(true)}
         onApplyPalette={handleApplyPalette}
         onImportFile={handleImportFile}
       />
@@ -639,6 +694,29 @@ export function App() {
         onClose={() => setIsHistoryOpen(false)}
         onRestoreIndex={handleRestoreHistoryIndex}
         onClearHistory={handleClearHistory}
+      />
+
+      <CloudDiagramsModal
+        isOpen={isCloudModalOpen}
+        userId={user ? user.uid : null}
+        onClose={() => setIsCloudModalOpen(false)}
+        onLoadDiagram={(xml, title) => {
+          const repaired = repairAndValidateXml(xml);
+          setCurrentXml(repaired);
+          setLoadKey((k) => k + 1);
+          setDiagramTitle(title);
+          pushHistorySnapshot(repaired, `Loaded cloud diagram: ${title}`, title);
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `cloud-${Date.now()}`,
+              role: 'assistant',
+              content: `Opened cloud diagram **${title}** from Firestore.`,
+              timestamp: Date.now(),
+              xmlSnippet: repaired
+            }
+          ]);
+        }}
       />
     </div>
   );
