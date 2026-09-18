@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { ChatSidebar } from './components/ChatSidebar';
 import { DrawioViewer } from './components/DrawioViewer';
@@ -7,7 +7,7 @@ import { ProviderSettingsModal } from './components/ProviderSettingsModal';
 import { TemplateGallery } from './components/TemplateGallery';
 import type { ChatMessage, LLMConfig, SampleTemplate } from './types';
 import { SAMPLE_TEMPLATES } from './services/sampleDiagrams';
-import { generateDiagramXml, detectActiveLocalModel } from './services/llmService';
+import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml } from './services/xmlParser';
 
 const DEFAULT_CONFIG: LLMConfig = {
