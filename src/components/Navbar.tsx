@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+﻿import React, { useState, useEffect, useRef } from 'react';
 import {
   Settings,
   Download,
@@ -8,12 +8,19 @@ import {
   Layers,
   History,
   Search,
-  Upload
+  Upload,
+  Share2,
+  Image,
+  Pencil,
+  Check,
+  X,
+  Cloud
 } from 'lucide-react';
 import type { LLMConfig, AppUpdateInfo } from '../types';
 import type { User } from 'firebase/auth';
 import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../services/xmlParser';
 import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
+import { encodeDiagramToUrl, copyToClipboard } from '../services/shareService';
 import { UserProfileDropdown } from './UserProfileDropdown';
 
 interface NavbarProps {
@@ -24,6 +31,7 @@ interface NavbarProps {
   user?: User | null;
   isSyncing?: boolean;
   cloudDiagramCount?: number;
+  currentDiagramId?: string | null;
   onOpenSettings: () => void;
   onOpenXmlEditor: () => void;
   onOpenTemplates?: () => void;
@@ -32,6 +40,7 @@ interface NavbarProps {
   onOpenCloudDiagrams?: () => void;
   onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
+  onRenameTitle?: (newTitle: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -48,17 +57,33 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCommandPalette,
   onOpenCloudDiagrams,
   onImportFile,
+  onRenameTitle,
 }) => {
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(diagramTitle);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [pngExporting, setPngExporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     checkForAppUpdate(CURRENT_APP_VERSION).then((info) => {
-      if (info.hasUpdate) {
-        setUpdateInfo(info);
-      }
+      if (info.hasUpdate) setUpdateInfo(info);
     });
   }, []);
+
+  // Sync titleDraft when diagramTitle prop changes from outside
+  useEffect(() => {
+    if (!isEditingTitle) setTitleDraft(diagramTitle);
+  }, [diagramTitle, isEditingTitle]);
+
+  // Focus input when editing starts
+  useEffect(() => {
+    if (isEditingTitle) {
+      setTimeout(() => titleInputRef.current?.select(), 50);
+    }
+  }, [isEditingTitle]);
 
   const handleDownloadDrawio = () => {
     downloadDrawioFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.drawio`);
@@ -75,30 +100,61 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file && onImportFile) {
-      onImportFile(file);
-    }
+    if (file && onImportFile) onImportFile(file);
     e.target.value = '';
+  };
+
+  const handleShare = async () => {
+    if (!currentXml) return;
+    const url = encodeDiagramToUrl(currentXml);
+    const ok = await copyToClipboard(url);
+    if (ok) {
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2500);
+    }
+  };
+
+  const handleExportPng = () => {
+    if (!currentXml || pngExporting) return;
+    setPngExporting(true);
+    // Send export message to the embedded Draw.io iframe
+    const iframe = document.querySelector('iframe[title="Draw.io Diagram Editor"]') as HTMLIFrameElement;
+    if (iframe?.contentWindow) {
+      iframe.contentWindow.postMessage(
+        JSON.stringify({ action: 'export', format: 'png', scale: 2, transparent: false }),
+        '*'
+      );
+    }
+    // Reset after 3 seconds (the iframe handles the download)
+    setTimeout(() => setPngExporting(false), 3000);
+  };
+
+  const handleTitleCommit = () => {
+    const trimmed = titleDraft.trim();
+    if (trimmed && trimmed !== diagramTitle) {
+      onRenameTitle?.(trimmed);
+    }
+    setIsEditingTitle(false);
+  };
+
+  const handleTitleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') handleTitleCommit();
+    if (e.key === 'Escape') {
+      setTitleDraft(diagramTitle);
+      setIsEditingTitle(false);
+    }
   };
 
   const getProviderName = () => {
     switch (config.provider) {
-      case 'openrouter':
-        return 'OpenRouter';
-      case 'lmstudio':
-        return 'LM Studio';
-      case 'ollama':
-        return 'Ollama';
-      case 'gemini':
-        return 'Gemini';
-      case 'openai':
-        return 'OpenAI';
-      case 'groq':
-        return 'Groq';
-      case 'anthropic':
-        return 'Claude';
-      default:
-        return 'Demo Mode';
+      case 'openrouter': return 'OpenRouter';
+      case 'lmstudio': return 'LM Studio';
+      case 'ollama': return 'Ollama';
+      case 'gemini': return 'Gemini';
+      case 'openai': return 'OpenAI';
+      case 'groq': return 'Groq';
+      case 'anthropic': return 'Claude';
+      default: return 'Demo Mode';
     }
   };
 
@@ -107,7 +163,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".drawio,.xml,.sql"
+        accept=".drawio,.xml,.sql,.pdf,.docx,.txt,.md"
         className="hidden"
         onChange={handleFileChange}
       />
@@ -115,7 +171,6 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Brand & Diagram Title */}
       <div className="flex items-center space-x-3">
         <div className="flex items-center space-x-2">
-          {/* Draw.io AI Brand Logo */}
           <div className="w-6 h-6 rounded bg-[#f08705] flex items-center justify-center text-white shadow-xs">
             <Layers className="w-3.5 h-3.5" />
           </div>
@@ -131,13 +186,43 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <div className="h-4 w-px bg-slate-200 dark:bg-[#27272a] mx-1 hidden sm:block" />
 
-        {/* Current Diagram Title */}
-        <div className="hidden md:flex items-center text-xs text-slate-500 dark:text-[#a1a1aa] font-normal truncate max-w-xs">
-          <span className="truncate text-slate-700 dark:text-[#f5f5f7]">{diagramTitle}</span>
+        {/* Editable Diagram Title */}
+        <div className="hidden md:flex items-center gap-1 group">
+          {isEditingTitle ? (
+            <div className="flex items-center gap-1">
+              <input
+                ref={titleInputRef}
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={handleTitleCommit}
+                onKeyDown={handleTitleKeyDown}
+                className="text-xs font-medium text-slate-800 dark:text-[#f5f5f7] bg-white dark:bg-[#18181b] border border-[#0071e3] rounded px-2 py-0.5 outline-none w-48 max-w-[200px]"
+                maxLength={60}
+              />
+              <button onClick={handleTitleCommit} className="p-0.5 rounded text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 transition">
+                <Check className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => { setTitleDraft(diagramTitle); setIsEditingTitle(false); }}
+                className="p-0.5 rounded text-slate-400 hover:bg-slate-100 dark:hover:bg-[#27272a] transition"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => { setTitleDraft(diagramTitle); setIsEditingTitle(true); }}
+              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-[#f5f5f7] font-normal truncate max-w-xs hover:text-[#0071e3] transition group"
+              title="Click to rename diagram"
+            >
+              <span className="truncate">{diagramTitle}</span>
+              <Pencil className="w-3 h-3 text-slate-400 opacity-0 group-hover:opacity-100 transition shrink-0" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Center: Command Search Bar + Provider Status */}
+      {/* Center: Command Search */}
       <div className="flex items-center space-x-2">
         {onOpenCommandPalette && (
           <button
@@ -168,7 +253,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Action Buttons */}
       <div className="flex items-center space-x-1.5">
-        {/* Version History Button */}
+        {/* Version History */}
         {onOpenHistory && (
           <button
             onClick={onOpenHistory}
@@ -182,6 +267,35 @@ export const Navbar: React.FC<NavbarProps> = ({
                 {historyCount}
               </span>
             )}
+          </button>
+        )}
+
+        {/* Share Button */}
+        {currentXml && (
+          <button
+            onClick={handleShare}
+            className={`flex items-center space-x-1 px-2 py-1 rounded text-xs font-normal border transition ${
+              shareCopied
+                ? 'bg-green-50 dark:bg-green-900/20 border-green-300 dark:border-green-700 text-green-700 dark:text-green-400'
+                : 'bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border-slate-200 dark:border-[#27272a]'
+            }`}
+            title="Copy shareable link to clipboard"
+          >
+            {shareCopied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+            <span className="hidden lg:inline">{shareCopied ? 'Copied!' : 'Share'}</span>
+          </button>
+        )}
+
+        {/* Export PNG */}
+        {currentXml && (
+          <button
+            onClick={handleExportPng}
+            disabled={pngExporting}
+            className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-normal bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition disabled:opacity-50"
+            title="Export as PNG image"
+          >
+            <Image className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
+            <span className="hidden lg:inline">{pngExporting ? 'Exporting…' : 'PNG'}</span>
           </button>
         )}
 
@@ -200,7 +314,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => fileInputRef.current?.click()}
             className="p-1.5 rounded text-slate-600 dark:text-[#a1a1aa] hover:bg-slate-100 dark:hover:bg-[#27272a] border border-slate-200 dark:border-[#27272a] transition"
-            title="Import .drawio or .xml file"
+            title="Import file (.drawio, .xml, .pdf, .docx, .txt)"
           >
             <Upload className="w-3.5 h-3.5" />
           </button>
@@ -227,7 +341,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         </div>
 
-        {/* Open in Diagrams.net external */}
+        {/* Open in diagrams.net */}
         <button
           onClick={handleOpenExternal}
           className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-medium bg-[#0071e3] hover:bg-[#0077ed] text-white transition"
@@ -241,7 +355,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={onOpenSettings}
             className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-xs animate-pulse"
-            title={`Update v${updateInfo.latestVersion} available! Click to open settings and download.`}
+            title={`Update v${updateInfo.latestVersion} available!`}
           >
             <Download className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Update:</span>
@@ -249,7 +363,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         )}
 
-        {/* Settings Button */}
+        {/* Settings */}
         <button
           onClick={onOpenSettings}
           className="p-1.5 rounded text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition"
@@ -259,6 +373,18 @@ export const Navbar: React.FC<NavbarProps> = ({
         </button>
 
         <div className="h-4 w-px bg-slate-200 dark:bg-[#27272a] mx-0.5" />
+
+        {/* Cloud diagram count badge */}
+        {user && cloudDiagramCount > 0 && onOpenCloudDiagrams && (
+          <button
+            onClick={onOpenCloudDiagrams}
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] transition"
+            title="My Cloud Diagrams"
+          >
+            <Cloud className="w-3.5 h-3.5" />
+            <span className="text-[10px] font-mono font-bold text-[#0071e3]">{cloudDiagramCount}</span>
+          </button>
+        )}
 
         {/* Google User Profile Dropdown */}
         <UserProfileDropdown

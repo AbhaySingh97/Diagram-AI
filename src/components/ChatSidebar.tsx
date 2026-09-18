@@ -15,11 +15,14 @@ import {
   MicOff,
   Paperclip,
   PanelRightClose,
-  Sparkles
+  Sparkles,
+  Copy,
+  Check
 } from 'lucide-react';
 import type { ChatMessage } from '../types';
 import { QUICK_PROMPTS } from '../services/promptTemplates';
 import { cleanAssistantChatResponse } from '../services/xmlParser';
+import { copyToClipboard } from '../services/shareService';
 
 interface ChatSidebarProps {
   width?: number;
@@ -34,6 +37,7 @@ interface ChatSidebarProps {
   onSwitchToDemo: () => void;
   onToggleCollapse?: () => void;
   onImportFile?: (file: File) => void;
+  onDocumentUpload?: (file: File) => void;
 }
 
 const REFINEMENT_CHIPS = [
@@ -57,17 +61,28 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onOpenSettings,
   onSwitchToDemo,
   onToggleCollapse,
+  onDocumentUpload,
 }) => {
   const [input, setInput] = useState('');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [restoredMsgId, setRestoredMsgId] = useState<string | null>(null);
   const [isListening, setIsListening] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const basePromptRef = useRef<string>('');
   const recognitionRef = useRef<any>(null);
+
+  const handleCopyMessage = async (msgId: string, content: string) => {
+    const ok = await copyToClipboard(content);
+    if (ok) {
+      setCopiedMsgId(msgId);
+      setTimeout(() => setCopiedMsgId(null), 2000);
+    }
+  };
+
 
   // Toggle Speech Recognition with live streaming & continuous listening
   const toggleListening = async () => {
@@ -207,6 +222,15 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   };
 
   const processAttachedFile = (file: File) => {
+    const name = file.name.toLowerCase();
+    // Route PDF, DOCX, MD to the document-to-diagram flow
+    if (name.endsWith('.pdf') || name.endsWith('.docx') || name.endsWith('.md') || name.endsWith('.markdown')) {
+      if (onDocumentUpload) {
+        onDocumentUpload(file);
+      }
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (event) => {
       const content = event.target?.result as string;
@@ -221,6 +245,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
       if (file.name.endsWith('.sql') || /CREATE\s+TABLE/i.test(content)) {
         setInput(`Convert this SQL schema into a database ERD diagram:\n\n${content}`);
+      } else if (name.endsWith('.txt')) {
+        // TXT goes to document flow too if onDocumentUpload is available
+        if (onDocumentUpload) {
+          onDocumentUpload(file);
+          return;
+        }
+        setInput(`Generate diagram from this content:\n\n${content.slice(0, 3000)}`);
       } else {
         setInput(`Generate diagram from this spec/schema:\n\n${content.slice(0, 3000)}`);
       }
@@ -270,7 +301,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".drawio,.xml,.sql,.json,.txt"
+        accept=".drawio,.xml,.sql,.json,.txt,.pdf,.docx,.md,.markdown"
         className="hidden"
         onChange={handleFileChange}
       />
@@ -350,7 +381,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex flex-col space-y-1 ${
+              className={`flex flex-col space-y-1 group ${
                 msg.role === 'user' ? 'items-end' : 'items-start'
               }`}
             >
@@ -431,6 +462,20 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                   </div>
                 )}
               </div>
+              {/* Copy button — shown for assistant messages only */}
+              {msg.role === 'assistant' && msg.status !== 'error' && (
+                <button
+                  onClick={() => handleCopyMessage(msg.id, cleanAssistantChatResponse(msg.content))}
+                  className="self-start opacity-0 group-hover:opacity-100 focus:opacity-100 transition p-1 rounded hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-400 hover:text-slate-600 dark:hover:text-[#a1a1aa]"
+                  title="Copy message"
+                >
+                  {copiedMsgId === msg.id ? (
+                    <Check className="w-3 h-3 text-green-500" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                </button>
+              )}
             </div>
           ))
         )}

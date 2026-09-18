@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useCallback } from 'react';
+import { Sparkles, FileText, Network, GitBranch } from 'lucide-react';
 import { repairAndValidateXml } from '../services/xmlParser';
 
 interface DrawioViewerProps {
@@ -116,11 +117,46 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
   // Draw.io embed URL: libraries=0 and format=0 keep Shapes & Format floating panels closed by default
   const embedUrl = `https://embed.diagrams.net/?embed=1&ui=min&spin=1&proto=json&configure=1&noSaveBtn=1&noExitBtn=1&libraries=0&format=0&sidebar=0&dark=${isDark ? '1' : '0'}`;
 
+  const isEmpty = !xml || !xml.trim();
+
   return (
     <div
       ref={containerRef}
       className="relative w-full h-full bg-white dark:bg-black flex flex-col overflow-hidden transition-colors"
     >
+      {/* Empty state overlay — shown when no diagram is loaded */}
+      {isEmpty && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-50/95 dark:bg-[#0a0a0a]/95 pointer-events-none">
+          <div className="flex flex-col items-center text-center max-w-sm px-6">
+            {/* Animated icon */}
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-xl mb-5 animate-pulse">
+              <Sparkles className="w-8 h-8 text-white" strokeWidth={1.5} />
+            </div>
+            <h3 className="text-base font-semibold text-slate-700 dark:text-[#f5f5f7] mb-2">
+              Your canvas is ready
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-[#a1a1aa] mb-6 leading-relaxed">
+              Describe a diagram in the chat panel, upload a document, or start from a template.
+            </p>
+            {/* Example prompts */}
+            <div className="flex flex-col gap-2 w-full">
+              {[
+                { icon: Network, text: 'Microservices architecture for a food delivery app' },
+                { icon: GitBranch, text: 'CI/CD pipeline from Git push to Kubernetes deploy' },
+                { icon: FileText, text: 'Upload a PDF to convert it into a diagram' },
+              ].map(({ icon: Icon, text }) => (
+                <div
+                  key={text}
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white dark:bg-[#1c1c1e] border border-slate-200 dark:border-[#2c2c2e] text-left"
+                >
+                  <Icon className="w-4 h-4 text-indigo-500 dark:text-indigo-400 shrink-0" />
+                  <span className="text-xs text-slate-600 dark:text-[#a1a1aa] italic">"{text}"</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {/* Embedded diagrams.net iframe */}
       <iframe
         key={isDark ? 'drawio-dark' : 'drawio-light'}

@@ -10,11 +10,15 @@ import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { HistoryDrawerModal } from './components/HistoryDrawerModal';
 import { CloudDiagramsModal } from './components/CloudDiagramsModal';
 import { WelcomePage } from './components/WelcomePage';
+import { DocumentUploadModal } from './components/DocumentUploadModal';
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
 import { subscribeToAuth } from './services/authService';
-import { saveDiagramToCloud, fetchUserDiagrams } from './services/cloudSyncService';
+import { saveDiagramToCloud, fetchUserDiagrams, updateDiagramTitle } from './services/cloudSyncService';
+import { decodeDiagramFromUrl, clearDiagramFromUrl } from './services/shareService';
+import { buildDocumentToDiagramPrompt } from './services/promptTemplates';
+import type { ParsedDocument, DiagramIntent } from './services/documentParser';
 import { PanelRightOpen, Undo2, Redo2 } from 'lucide-react';
 
 const DEFAULT_CONFIG: LLMConfig = {
@@ -120,15 +124,44 @@ export function App() {
   const [historyStack, setHistoryStack] = useState<DiagramHistoryItem[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome-1',
-      role: 'assistant',
-      content: `Welcome to **Draw.io AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), or pick a starter template from the top bar.`,
-      timestamp: Date.now()
-    }
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const saved = localStorage.getItem('diagramai_messages');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return [
+      {
+        id: 'welcome-1',
+        role: 'assistant',
+        content: `Welcome to **Draw.io AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
+        timestamp: Date.now()
+      }
+    ];
+  });
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [documentToUpload, setDocumentToUpload] = useState<File | null>(null);
+
+  // Save chat messages to localStorage (cap at 50 to avoid storage limits)
+  useEffect(() => {
+    try {
+      const trimmed = messages.slice(-50);
+      localStorage.setItem('diagramai_messages', JSON.stringify(trimmed));
+    } catch {}
+  }, [messages]);
+
+  // Decode shareable diagram from URL hash on mount
+  useEffect(() => {
+    const sharedXml = decodeDiagramFromUrl();
+    if (sharedXml) {
+      const repaired = repairAndValidateXml(sharedXml);
+      setCurrentXml(repaired);
+      setDiagramTitle('Shared Diagram');
+      clearDiagramFromUrl();
+    }
+  }, []);
 
   // Auto-open Settings on first launch if no API key is saved
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(() => {
@@ -503,7 +536,90 @@ export function App() {
     ]);
   };
 
+  const handleRenameTitle = (newTitle: string) => {
+    setDiagramTitle(newTitle);
+    if (user && currentXml) {
+      // Sync title change to Firestore if current snapshot is saved
+      const lastSnapshot = historyStack[historyIndex];
+      if (lastSnapshot) {
+        updateDiagramTitle(user.uid, lastSnapshot.id, newTitle);
+      }
+    }
+  };
+
+  const handleDocumentGenerate = async (parsedDoc: ParsedDocument, intent: DiagramIntent) => {
+    if (!parsedDoc.text || isGenerating) return;
+
+    const docPrompt = buildDocumentToDiagramPrompt(intent, parsedDoc.text, parsedDoc.fileName);
+    const userDisplayMsg = `📄 Converted **${parsedDoc.fileName}** (${parsedDoc.wordCount.toLocaleString()} words) into a **${intent}** diagram.`;
+
+    const userMessage: ChatMessage = {
+      id: `doc-user-${Date.now()}`,
+      role: 'user',
+      content: userDisplayMsg,
+      timestamp: Date.now()
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+    setIsGenerating(true);
+
+    try {
+      const response = await generateDiagramXml(
+        docPrompt,
+        messages,
+        config,
+        currentXml || undefined
+      );
+
+      if (response.xml) {
+        const repaired = repairAndValidateXml(response.xml);
+        setCurrentXml(repaired);
+        setLoadKey((k) => k + 1);
+        const newTitle = `${parsedDoc.fileName.replace(/\.[^/.]+$/, '')} (${intent})`;
+        setDiagramTitle(newTitle);
+
+        pushHistorySnapshot(repaired, `Generated from ${parsedDoc.fileName}`, newTitle);
+
+        const assistantMessage: ChatMessage = {
+          id: `doc-assistant-${Date.now()}`,
+          role: 'assistant',
+          content: cleanAssistantChatResponse(response.textResponse) || 'Document diagram generated and loaded on canvas.',
+          timestamp: Date.now(),
+          xmlSnippet: repaired,
+          status: 'success'
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+      } else {
+        const assistantMessage: ChatMessage = {
+          id: `doc-assistant-${Date.now()}`,
+          role: 'assistant',
+          content: cleanAssistantChatResponse(response.textResponse) || 'Could not parse diagram from document text. Try a different diagram type.',
+          timestamp: Date.now(),
+          status: 'error'
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+      }
+    } catch (err: any) {
+      const errorMessage: ChatMessage = {
+        id: `error-${Date.now()}`,
+        role: 'assistant',
+        content: `Document diagram generation error: ${err.message}`,
+        timestamp: Date.now(),
+        status: 'error'
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const handleImportFile = (file: File) => {
+    const name = file.name.toLowerCase();
+    if (name.endsWith('.pdf') || name.endsWith('.docx') || name.endsWith('.md') || name.endsWith('.markdown')) {
+      setDocumentToUpload(file);
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (e) => {
       const text = e.target?.result as string;
@@ -520,6 +636,8 @@ export function App() {
         }
       } else if (file.name.endsWith('.sql') || /CREATE\s+TABLE/i.test(text)) {
         handleSendMessage(`Convert this SQL schema into a database ERD diagram:\n\n${text}`);
+      } else {
+        setDocumentToUpload(file);
       }
     };
     reader.readAsText(file);
@@ -581,6 +699,7 @@ export function App() {
         onOpenCloudDiagrams={() => setIsCloudModalOpen(true)}
         onApplyPalette={handleApplyPalette}
         onImportFile={handleImportFile}
+        onRenameTitle={handleRenameTitle}
       />
 
       {/* Main Workspace (Split View: Canvas on Left, Chat on Right) */}
@@ -661,7 +780,7 @@ export function App() {
               <div className="flex flex-col gap-1 items-center justify-center pointer-events-none">
                 <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
                 <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-[#ffffff]" />
               </div>
             </div>
 
@@ -678,6 +797,7 @@ export function App() {
               onSwitchToDemo={handleSwitchToDemo}
               onToggleCollapse={() => setIsSidebarCollapsed(true)}
               onImportFile={handleImportFile}
+              onDocumentUpload={(file) => setDocumentToUpload(file)}
             />
           </>
         )}
@@ -765,6 +885,14 @@ export function App() {
           ]);
         }}
       />
+
+      {documentToUpload && (
+        <DocumentUploadModal
+          file={documentToUpload}
+          onClose={() => setDocumentToUpload(null)}
+          onGenerate={handleDocumentGenerate}
+        />
+      )}
     </div>
   );
 }

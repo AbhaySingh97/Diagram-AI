@@ -8,10 +8,11 @@ import {
   Download,
   Loader2,
   Calendar,
-  Layers
+  Layers,
+  Copy
 } from 'lucide-react';
 import type { CloudDiagram } from '../services/cloudSyncService';
-import { fetchUserDiagrams, deleteDiagramFromCloud } from '../services/cloudSyncService';
+import { fetchUserDiagrams, deleteDiagramFromCloud, duplicateDiagramInCloud } from '../services/cloudSyncService';
 import { downloadDrawioFile } from '../services/xmlParser';
 
 interface CloudDiagramsModalProps {
@@ -31,6 +32,7 @@ export const CloudDiagramsModal: React.FC<CloudDiagramsModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen && userId) {
@@ -57,6 +59,17 @@ export const CloudDiagramsModal: React.FC<CloudDiagramsModalProps> = ({
 
     if (ok) {
       setDiagrams((prev) => prev.filter((d) => d.id !== id));
+    }
+  };
+
+  const handleDuplicate = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (!userId) return;
+    setDuplicatingId(id);
+    const result = await duplicateDiagramInCloud(userId, id);
+    setDuplicatingId(null);
+    if (result.success) {
+      await loadDiagrams(); // refresh list
     }
   };
 
@@ -191,6 +204,19 @@ export const CloudDiagramsModal: React.FC<CloudDiagramsModalProps> = ({
                     title="Download .drawio file"
                   >
                     <Download className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
+                    onClick={(e) => handleDuplicate(e, item.id)}
+                    disabled={duplicatingId === item.id}
+                    className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-[#27272a] text-slate-500 dark:text-[#a1a1aa] transition"
+                    title="Duplicate diagram"
+                  >
+                    {duplicatingId === item.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
                   </button>
 
                   <button

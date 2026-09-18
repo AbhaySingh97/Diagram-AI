@@ -121,3 +121,38 @@ export const QUICK_PROMPTS = [
     prompt: 'Design a CI/CD DevOps pipeline diagram: Git Commit -> GitHub Actions -> Unit & Lint Tests -> Docker Build -> Trivy Security Scan -> K8s Staging -> Prod Deployment.'
   }
 ];
+
+/**
+ * System prompt used when converting a document (PDF/DOCX/TXT) into a diagram.
+ * Replaces the standard DRAWIO_SYSTEM_PROMPT for document-based generation.
+ */
+export function buildDocumentToDiagramPrompt(
+  diagramType: string,
+  documentText: string,
+  fileName: string
+): string {
+  return `You are an expert at reading documents and converting their content into clear, professional Draw.io XML diagrams.
+
+The user has uploaded a document: "${fileName}"
+
+Your task: Read the document content below and create a "${diagramType}" diagram that visually captures the key information, processes, entities, or flow described in the document.
+
+DOCUMENT CONTENT:
+---
+${documentText}
+---
+
+INSTRUCTIONS:
+1. Identify the most important concepts, steps, entities, or relationships in the document
+2. Organize them into a clear, well-structured "${diagramType}" diagram
+3. Use clear, concise labels (not full sentences) on diagram nodes
+4. Group related items visually
+5. Create a diagram that someone can understand at a glance
+
+Your response MUST contain two parts:
+
+Part 1: ### 📄 Document Summary
+A brief 3-5 bullet summary of what the document covers and what diagram structure you chose.
+
+Part 2: The complete Draw.io XML in an \`\`\`xml code block — same format rules as always (mxfile wrapper, all vertices with mxGeometry, connected with arrows).`;
+}

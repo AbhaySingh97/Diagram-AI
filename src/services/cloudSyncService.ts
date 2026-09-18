@@ -1,4 +1,4 @@
-import {
+﻿import {
   collection,
   doc,
   setDoc,
@@ -6,7 +6,9 @@ import {
   deleteDoc,
   query,
   orderBy,
-  serverTimestamp
+  serverTimestamp,
+  getDoc,
+  updateDoc
 } from 'firebase/firestore';
 import { getFirebaseDb } from './firebase';
 
@@ -37,8 +39,11 @@ export async function saveDiagramToCloud(
   try {
     const diagramId = diagram.id || `diag_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
     const docRef = doc(db, `users/${userId}/diagrams/${diagramId}`);
-
     const now = Date.now();
+
+    // Check if document already exists to set createdAt only on first save
+    const existing = await getDoc(docRef);
+
     await setDoc(
       docRef,
       {
@@ -48,7 +53,9 @@ export async function saveDiagramToCloud(
         prompt: diagram.prompt || '',
         userId,
         updatedAt: now,
-        serverUpdatedAt: serverTimestamp()
+        serverUpdatedAt: serverTimestamp(),
+        // Only set createdAt if this is a new document
+        ...(existing.exists() ? {} : { createdAt: now, serverCreatedAt: serverTimestamp() }),
       },
       { merge: true }
     );
@@ -100,6 +107,67 @@ export async function deleteDiagramFromCloud(userId: string, diagramId: string):
     return true;
   } catch (err) {
     console.error('Error deleting diagram from Firestore:', err);
+    return false;
+  }
+}
+
+export async function duplicateDiagramInCloud(
+  userId: string,
+  diagramId: string
+): Promise<{ success: boolean; id?: string; error?: string }> {
+  const db = getFirebaseDb();
+  if (!db || !userId || !diagramId) {
+    return { success: false, error: 'Missing parameters.' };
+  }
+
+  try {
+    const sourceRef = doc(db, `users/${userId}/diagrams/${diagramId}`);
+    const sourceSnap = await getDoc(sourceRef);
+
+    if (!sourceSnap.exists()) {
+      return { success: false, error: 'Source diagram not found.' };
+    }
+
+    const sourceData = sourceSnap.data();
+    const newId = `diag_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+    const now = Date.now();
+    const newRef = doc(db, `users/${userId}/diagrams/${newId}`);
+
+    await setDoc(newRef, {
+      ...sourceData,
+      id: newId,
+      title: `Copy of ${sourceData.title || 'Untitled Diagram'}`,
+      createdAt: now,
+      updatedAt: now,
+      serverCreatedAt: serverTimestamp(),
+      serverUpdatedAt: serverTimestamp(),
+    });
+
+    return { success: true, id: newId };
+  } catch (err: any) {
+    console.error('Error duplicating diagram:', err);
+    return { success: false, error: err.message || 'Failed to duplicate diagram.' };
+  }
+}
+
+export async function updateDiagramTitle(
+  userId: string,
+  diagramId: string,
+  newTitle: string
+): Promise<boolean> {
+  const db = getFirebaseDb();
+  if (!db || !userId || !diagramId) return false;
+
+  try {
+    const docRef = doc(db, `users/${userId}/diagrams/${diagramId}`);
+    await updateDoc(docRef, {
+      title: newTitle,
+      updatedAt: Date.now(),
+      serverUpdatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (err) {
+    console.error('Error updating diagram title:', err);
     return false;
   }
 }
