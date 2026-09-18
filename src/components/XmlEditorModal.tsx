@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { X, Copy, Check, Save, Download, FileCode } from 'lucide-react';
 import { downloadXmlFile } from '../services/xmlParser';
+import type { PlanType } from '../types';
 
 interface XmlEditorModalProps {
   isOpen: boolean;
   xml: string;
+  activePlan?: PlanType;
+  onLockTrigger?: (feature: string, requiredPlan: 'BASIC' | 'ENGINEER' | 'PREMIUM') => void;
   onClose: () => void;
   onApplyXml: (newXml: string) => void;
 }
@@ -12,6 +15,8 @@ interface XmlEditorModalProps {
 export const XmlEditorModal: React.FC<XmlEditorModalProps> = ({
   isOpen,
   xml,
+  activePlan = 'TRIAL',
+  onLockTrigger,
   onClose,
   onApplyXml,
 }) => {
@@ -57,7 +62,13 @@ export const XmlEditorModal: React.FC<XmlEditorModalProps> = ({
             </button>
 
             <button
-              onClick={() => downloadXmlFile(editedXml)}
+              onClick={() => {
+                if (activePlan === 'TRIAL') {
+                  onLockTrigger?.('Export XML Diagrams', 'BASIC');
+                  return;
+                }
+                downloadXmlFile(editedXml);
+              }}
               className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#38383a] transition"
             >
               <Download className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />

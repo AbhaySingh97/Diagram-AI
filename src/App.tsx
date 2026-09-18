@@ -405,6 +405,15 @@ export function App() {
         setIsSidebarCollapsed((prev) => !prev);
       } else if (cmdOrCtrl && e.key.toLowerCase() === 's') {
         e.preventDefault();
+        const activePlan: PlanType = (backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL';
+        if (activePlan === 'TRIAL') {
+          setLockedFeatureModal({
+            isOpen: true,
+            featureName: 'Save & Export .drawio Diagrams',
+            requiredPlan: 'BASIC'
+          });
+          return;
+        }
         if (currentXml) {
           downloadDrawioFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.drawio`);
         }
@@ -925,6 +934,7 @@ export function App() {
               messages={messages}
               isGenerating={isGenerating}
               hasExistingXml={Boolean(currentXml)}
+              currentPlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
               onSendMessage={handleSendMessage}
               onNewChat={handleNewDiagram}
               onSelectQuickPrompt={handleSendMessage}
@@ -934,6 +944,13 @@ export function App() {
               onToggleCollapse={() => setIsSidebarCollapsed(true)}
               onImportFile={handleImportFile}
               onDocumentUpload={(file) => setDocumentToUpload(file)}
+              onLockTrigger={(featureName, requiredPlan) => {
+                setLockedFeatureModal({
+                  isOpen: true,
+                  featureName,
+                  requiredPlan
+                });
+              }}
             />
           </>
         )}
@@ -961,6 +978,14 @@ export function App() {
       <XmlEditorModal
         isOpen={isXmlEditorOpen}
         xml={currentXml}
+        activePlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
+        onLockTrigger={(featureName, requiredPlan) => {
+          setLockedFeatureModal({
+            isOpen: true,
+            featureName,
+            requiredPlan
+          });
+        }}
         onClose={() => setIsXmlEditorOpen(false)}
         onApplyXml={(newXml) => {
           setCurrentXml(newXml);
@@ -983,12 +1008,39 @@ export function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onDownloadDrawio={() => {
+          const activePlan = backendEntitlement?.plan || getActivePlan() || 'TRIAL';
+          if (activePlan === 'TRIAL') {
+            setLockedFeatureModal({
+              isOpen: true,
+              featureName: 'Export .drawio Diagrams',
+              requiredPlan: 'BASIC'
+            });
+            return;
+          }
           if (currentXml) downloadDrawioFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.drawio`);
         }}
         onDownloadXml={() => {
+          const activePlan = backendEntitlement?.plan || getActivePlan() || 'TRIAL';
+          if (activePlan === 'TRIAL') {
+            setLockedFeatureModal({
+              isOpen: true,
+              featureName: 'Export XML Diagrams',
+              requiredPlan: 'BASIC'
+            });
+            return;
+          }
           if (currentXml) downloadXmlFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.xml`);
         }}
         onOpenExternal={() => {
+          const activePlan = backendEntitlement?.plan || getActivePlan() || 'TRIAL';
+          if (activePlan === 'TRIAL') {
+            setLockedFeatureModal({
+              isOpen: true,
+              featureName: 'Open in Draw.io Online',
+              requiredPlan: 'BASIC'
+            });
+            return;
+          }
           if (currentXml) {
             const url = generateDrawioUrl(currentXml);
             window.open(url, '_blank', 'noopener,noreferrer');
@@ -1011,6 +1063,14 @@ export function App() {
       <CloudDiagramsModal
         isOpen={isCloudModalOpen}
         userId={user ? user.uid : null}
+        activePlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
+        onLockTrigger={(featureName, requiredPlan) => {
+          setLockedFeatureModal({
+            isOpen: true,
+            featureName,
+            requiredPlan
+          });
+        }}
         onClose={() => setIsCloudModalOpen(false)}
         onLoadDiagram={(xml, title) => {
           const repaired = repairAndValidateXml(xml);

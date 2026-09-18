@@ -11,15 +11,13 @@ import {
   Settings,
   Zap,
   Loader2,
-  Mic,
-  MicOff,
   Paperclip,
   PanelRightClose,
   Sparkles,
   Copy,
   Check
 } from 'lucide-react';
-import type { ChatMessage } from '../types';
+import type { ChatMessage, PlanType } from '../types';
 import { QUICK_PROMPTS } from '../services/promptTemplates';
 import { cleanAssistantChatResponse } from '../services/xmlParser';
 import { copyToClipboard } from '../services/shareService';
@@ -29,6 +27,7 @@ interface ChatSidebarProps {
   messages: ChatMessage[];
   isGenerating: boolean;
   hasExistingXml: boolean;
+  currentPlan?: PlanType;
   onSendMessage: (prompt: string) => void;
   onNewChat: () => void;
   onSelectQuickPrompt: (prompt: string) => void;
@@ -38,6 +37,7 @@ interface ChatSidebarProps {
   onToggleCollapse?: () => void;
   onImportFile?: (file: File) => void;
   onDocumentUpload?: (file: File) => void;
+  onLockTrigger?: (featureName: string, requiredPlan: 'BASIC' | 'ENGINEER' | 'PREMIUM') => void;
 }
 
 const REFINEMENT_CHIPS = [
@@ -54,6 +54,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   messages,
   isGenerating,
   hasExistingXml,
+  currentPlan = 'TRIAL',
   onSendMessage,
   onNewChat,
   onSelectQuickPrompt,
@@ -62,100 +63,22 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onSwitchToDemo,
   onToggleCollapse,
   onDocumentUpload,
+  onLockTrigger,
 }) => {
   const [input, setInput] = useState('');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [restoredMsgId, setRestoredMsgId] = useState<string | null>(null);
-  const [isListening, setIsListening] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const basePromptRef = useRef<string>('');
-  const recognitionRef = useRef<any>(null);
 
   const handleCopyMessage = async (msgId: string, content: string) => {
     const ok = await copyToClipboard(content);
     if (ok) {
       setCopiedMsgId(msgId);
       setTimeout(() => setCopiedMsgId(null), 2000);
-    }
-  };
-
-
-  // Toggle Speech Recognition with live streaming & continuous listening
-  const toggleListening = async () => {
-    if (isListening) {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {}
-      }
-      setIsListening(false);
-      return;
-    }
-
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      alert('Speech recognition is not supported in this browser. Please use Google Chrome or Microsoft Edge.');
-      return;
-    }
-
-    // Request microphone permission explicitly if needed
-    try {
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        await navigator.mediaDevices.getUserMedia({ audio: true });
-      }
-    } catch (err) {
-      console.warn('Microphone permission error:', err);
-      alert('Microphone access was denied. Please allow microphone permissions in your browser address bar.');
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = navigator.language || 'en-US';
-
-      basePromptRef.current = input.trim();
-
-      recognition.onstart = () => {
-        setIsListening(true);
-      };
-
-      recognition.onresult = (event: any) => {
-        let transcript = '';
-        for (let i = 0; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript + ' ';
-        }
-        transcript = transcript.trim();
-
-        if (basePromptRef.current) {
-          setInput(`${basePromptRef.current} ${transcript}`.trim());
-        } else {
-          setInput(transcript);
-        }
-      };
-
-      recognition.onerror = (event: any) => {
-        console.warn('Speech recognition error:', event.error);
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          alert('Microphone access is blocked. Please enable microphone permissions in your browser.');
-        }
-        setIsListening(false);
-      };
-
-      recognition.onend = () => {
-        setIsListening(false);
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (err: any) {
-      console.error('Failed to start speech recognition:', err);
-      setIsListening(false);
     }
   };
 
@@ -223,11 +146,21 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
   const processAttachedFile = (file: File) => {
     const name = file.name.toLowerCase();
-    // Route PDF, DOCX, MD to the document-to-diagram flow
-    if (name.endsWith('.pdf') || name.endsWith('.docx') || name.endsWith('.md') || name.endsWith('.markdown')) {
+    const isDoc = name.endsWith('.pdf') || name.endsWith('.docx') || name.endsWith('.md') || name.endsWith('.markdown') || name.endsWith('.txt');
+
+    if (isDoc) {
+      if (currentPlan !== 'PREMIUM') {
+        onLockTrigger?.('Document AI Upload (PDF, Word, Docs)', 'PREMIUM');
+        return;
+      }
       if (onDocumentUpload) {
         onDocumentUpload(file);
       }
+      return;
+    }
+
+    if (currentPlan === 'TRIAL') {
+      onLockTrigger?.('Import Diagrams & Schemas', 'BASIC');
       return;
     }
 
@@ -245,13 +178,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
       if (file.name.endsWith('.sql') || /CREATE\s+TABLE/i.test(content)) {
         setInput(`Convert this SQL schema into a database ERD diagram:\n\n${content}`);
-      } else if (name.endsWith('.txt')) {
-        // TXT goes to document flow too if onDocumentUpload is available
-        if (onDocumentUpload) {
-          onDocumentUpload(file);
-          return;
-        }
-        setInput(`Generate diagram from this content:\n\n${content.slice(0, 3000)}`);
       } else {
         setInput(`Generate diagram from this spec/schema:\n\n${content.slice(0, 3000)}`);
       }
@@ -295,7 +221,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   return (
     <div
       style={{ width: `${width}px`, minWidth: `${width}px` }}
-      className="flex flex-col h-full bg-[#f8f9fa] dark:bg-black border-l border-slate-200 dark:border-[#27272a] select-none text-slate-800 dark:text-[#f5f5f7] transition-[background-color,border-color] shrink-0 overflow-hidden"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className={`flex flex-col h-full bg-[#f8f9fa] dark:bg-black border-l border-slate-200 dark:border-[#27272a] select-none text-slate-800 dark:text-[#f5f5f7] transition-[background-color,border-color] shrink-0 overflow-hidden ${
+        isDraggingFile ? 'ring-2 ring-[#0071e3] ring-inset bg-blue-50/20 dark:bg-blue-950/20' : ''
+      }`}
     >
       {/* Hidden File Input */}
       <input
@@ -470,7 +401,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                   title="Copy message"
                 >
                   {copiedMsgId === msg.id ? (
-                    <Check className="w-3 h-3 text-green-500" />
+                    <Check className="w-3 h-3 text-emerald-500" />
                   ) : (
                     <Copy className="w-3 h-3" />
                   )}
@@ -480,37 +411,36 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           ))
         )}
 
-        {/* Multi-Step Animated Generation Progress Indicator */}
+        {/* Live Generation Progress Card */}
         {isGenerating && (
-          <div className="bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-lg p-3 space-y-2.5 shadow-xs">
-            <div className="flex items-center justify-between text-xs">
+          <div className="p-3.5 rounded-xl bg-white dark:bg-[#18181b] border border-blue-200 dark:border-blue-900/60 shadow-md space-y-2.5 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between">
               <div className="flex items-center space-x-2">
-                <Loader2 className="w-4 h-4 text-[#0071e3] animate-spin shrink-0" />
-                <span className="font-medium text-slate-800 dark:text-[#f5f5f7]">
-                  {getGenerationStepInfo().label}
+                <Loader2 className="w-4 h-4 text-[#0071e3] animate-spin" />
+                <span className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7]">
+                  Building Architecture...
                 </span>
               </div>
-              <span className="text-[11px] text-slate-400 dark:text-[#a1a1aa] font-mono">
+              <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-[#0071e3] dark:text-[#29b5e8]">
                 {(elapsedMs / 1000).toFixed(1)}s
               </span>
             </div>
 
-            {/* Stepper Progress Bar */}
-            <div className="grid grid-cols-4 gap-1.5 pt-1">
-              {[1, 2, 3, 4].map((s) => {
-                const currentStep = getGenerationStepInfo().step;
-                const isPastOrActive = s <= currentStep;
-                return (
-                  <div
-                    key={s}
-                    className={`h-1.5 rounded-full transition-colors ${
-                      isPastOrActive
-                        ? 'bg-[#0071e3]'
-                        : 'bg-slate-200 dark:bg-[#27272a]'
-                    }`}
-                  />
-                );
-              })}
+            {/* Visual Step Progress Bar */}
+            <div className="w-full bg-slate-100 dark:bg-[#27272a] h-1.5 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 transition-all duration-300 ease-out"
+                style={{
+                  width: `${Math.min(95, Math.max(15, (getGenerationStepInfo().step / 4) * 100))}%`
+                }}
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-[#a1a1aa]">
+              <span className="font-medium text-[#0071e3] dark:text-[#29b5e8]">
+                {getGenerationStepInfo().label}
+              </span>
+              <span className="text-[10px] font-mono">Step {getGenerationStepInfo().step} of 4</span>
             </div>
           </div>
         )}
@@ -518,25 +448,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Area & Enhancement Chips */}
-      <div
-        className={`p-3 border-t border-slate-200 dark:border-[#27272a] bg-white dark:bg-[#121212] transition-colors ${
-          isDraggingFile ? 'bg-blue-50/70 dark:bg-blue-950/40 border-[#0071e3]' : ''
-        }`}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-      >
-        {/* Contextual Refinement Pills */}
-        <div className="mb-2 flex items-center space-x-1.5 overflow-x-auto pb-1 no-scrollbar text-[10px]">
-          <span className="text-slate-400 dark:text-[#71717a] shrink-0 font-medium mr-0.5">Quick:</span>
-          {REFINEMENT_CHIPS.map((chip, i) => (
+      {/* Input & Quick Chips Area */}
+      <div className="p-3 border-t border-slate-200 dark:border-[#27272a] bg-white dark:bg-[#121212] shrink-0">
+        {/* Quick Refinement Chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none">
+          {REFINEMENT_CHIPS.map((chip, idx) => (
             <button
-              key={i}
+              key={idx}
               type="button"
               onClick={() => handleChipClick(chip.text)}
-              className="px-2 py-0.5 rounded-full whitespace-nowrap bg-slate-100 dark:bg-[#18181b] hover:bg-slate-200 dark:hover:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] border border-slate-200 dark:border-[#27272a] transition shrink-0"
-              title={`Click to add "${chip.label}"`}
+              className="text-[10px] px-2 py-1 rounded-full whitespace-nowrap bg-slate-100 dark:bg-[#1c1c1e] hover:bg-slate-200 dark:hover:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] transition shrink-0"
             >
               {chip.label}
             </button>
@@ -554,23 +475,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           </div>
         )}
 
-        {/* Active Voice Listening Banner */}
-        {isListening && (
-          <div className="mb-2 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs animate-pulse">
-            <div className="flex items-center space-x-2">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-              <span className="font-medium">Listening to your voice... speak now!</span>
-            </div>
-            <button
-              type="button"
-              onClick={toggleListening}
-              className="text-[10px] underline font-semibold cursor-pointer text-red-700 dark:text-red-300"
-            >
-              Done / Stop
-            </button>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit} className="relative">
           <textarea
             ref={textareaRef}
@@ -583,34 +487,34 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 ? "Describe changes (e.g. 'Add Redis cache', 'Color db orange')..."
                 : "Describe diagram or drop a .sql / .drawio file..."
             }
-            className="w-full bg-slate-50 dark:bg-[#18181b] hover:bg-white dark:hover:bg-[#1c1c1e] focus:bg-white dark:focus:bg-[#1c1c1e] border border-slate-300 dark:border-[#27272a] rounded-lg pl-2.5 pr-20 py-2 text-xs text-slate-900 dark:text-[#f5f5f7] placeholder-slate-400 dark:placeholder-[#71717a] focus:outline-none focus:border-[#0071e3] dark:focus:border-[#0071e3] resize-none transition"
+            className="w-full bg-slate-50 dark:bg-[#18181b] hover:bg-white dark:hover:bg-[#1c1c1e] focus:bg-white dark:focus:bg-[#1c1c1e] border border-slate-300 dark:border-[#27272a] rounded-lg pl-2.5 pr-14 py-2 text-xs text-slate-900 dark:text-[#f5f5f7] placeholder-slate-400 dark:placeholder-[#71717a] focus:outline-none focus:border-[#0071e3] dark:focus:border-[#0071e3] resize-none transition"
             disabled={isGenerating}
           />
 
-          {/* Action Tools (Attach file, Mic dictation, Send) */}
+          {/* Action Tools (Attach file, Send) */}
           <div className="absolute right-1.5 bottom-2.5 flex items-center space-x-1">
             {/* File Attach Button */}
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-[#f5f5f7] hover:bg-slate-200/50 dark:hover:bg-[#27272a] transition"
-              title="Attach .drawio, .xml, or .sql schema"
-            >
-              <Paperclip className="w-3.5 h-3.5" />
-            </button>
-
-            {/* Voice-to-Prompt Button */}
-            <button
-              type="button"
-              onClick={toggleListening}
+              onClick={() => {
+                if (currentPlan === 'TRIAL') {
+                  onLockTrigger?.('Document & File Attachment (PDF, Word, Schema)', 'PREMIUM');
+                  return;
+                }
+                fileInputRef.current?.click();
+              }}
               className={`p-1 rounded transition ${
-                isListening
-                  ? 'bg-red-500 text-white animate-pulse'
+                currentPlan === 'TRIAL'
+                  ? 'text-amber-500 hover:bg-amber-100/50 dark:hover:bg-amber-950/40'
                   : 'text-slate-400 hover:text-slate-600 dark:hover:text-[#f5f5f7] hover:bg-slate-200/50 dark:hover:bg-[#27272a]'
               }`}
-              title={isListening ? 'Listening... click to stop' : 'Voice Dictation'}
+              title={
+                currentPlan === 'TRIAL'
+                  ? 'Attach Document / File requires Premium (Locked)'
+                  : 'Attach .drawio, .xml, .sql, or document'
+              }
             >
-              {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+              <Paperclip className="w-3.5 h-3.5" />
             </button>
 
             {/* Send Button */}

@@ -14,10 +14,13 @@ import {
 import type { CloudDiagram } from '../services/cloudSyncService';
 import { fetchUserDiagrams, deleteDiagramFromCloud, duplicateDiagramInCloud } from '../services/cloudSyncService';
 import { downloadDrawioFile } from '../services/xmlParser';
+import type { PlanType } from '../types';
 
 interface CloudDiagramsModalProps {
   isOpen: boolean;
   userId: string | null;
+  activePlan?: PlanType;
+  onLockTrigger?: (feature: string, requiredPlan: 'BASIC' | 'ENGINEER' | 'PREMIUM') => void;
   onClose: () => void;
   onLoadDiagram: (xml: string, title: string) => void;
 }
@@ -25,6 +28,8 @@ interface CloudDiagramsModalProps {
 export const CloudDiagramsModal: React.FC<CloudDiagramsModalProps> = ({
   isOpen,
   userId,
+  activePlan = 'TRIAL',
+  onLockTrigger,
   onClose,
   onLoadDiagram
 }) => {
@@ -198,10 +203,18 @@ export const CloudDiagramsModal: React.FC<CloudDiagramsModalProps> = ({
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (activePlan === 'TRIAL') {
+                        onLockTrigger?.('Export .drawio Diagrams', 'BASIC');
+                        return;
+                      }
                       downloadDrawioFile(item.xml, `${item.title.toLowerCase().replace(/\s+/g, '-')}.drawio`);
                     }}
-                    className="p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-[#27272a] text-slate-500 dark:text-[#a1a1aa] transition"
-                    title="Download .drawio file"
+                    className={`p-1.5 rounded-lg transition ${
+                      activePlan === 'TRIAL'
+                        ? 'hover:bg-amber-100 dark:hover:bg-amber-950/40 text-amber-500'
+                        : 'hover:bg-slate-200 dark:hover:bg-[#27272a] text-slate-500 dark:text-[#a1a1aa]'
+                    }`}
+                    title={activePlan === 'TRIAL' ? 'Export requires Basic Plan (Locked)' : 'Download .drawio file'}
                   >
                     <Download className="w-3.5 h-3.5" />
                   </button>
