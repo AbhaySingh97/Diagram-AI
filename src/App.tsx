@@ -13,7 +13,7 @@ const DEFAULT_CONFIG: LLMConfig = {
   provider: 'openrouter',
   baseUrl: 'https://openrouter.ai/api/v1',
   apiKey: '',        // Users enter their own key via Settings
-  model: 'meta-llama/llama-3.3-70b-instruct:free',
+  model: 'qwen/qwen-2.5-coder-32b-instruct:free',
   temperature: 0.1
 };
 

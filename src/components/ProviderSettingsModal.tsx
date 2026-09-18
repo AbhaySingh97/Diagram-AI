@@ -31,11 +31,11 @@ const PROVIDER_PRESETS: Record<
   { name: string; defaultUrl: string; defaultModel: string; requiresKey: boolean; description: string }
 > = {
   openrouter: {
-    name: 'OpenRouter (Free / Cloud)',
+    name: 'OpenRouter (100% Free Models)',
     defaultUrl: 'https://openrouter.ai/api/v1',
-    defaultModel: 'openrouter/free',
+    defaultModel: 'qwen/qwen-2.5-coder-32b-instruct:free',
     requiresKey: true,
-    description: 'Access hundreds of cloud models including fast free models (OpenRouter Free Router, DeepSeek, Qwen 3.8, Nemotron).'
+    description: 'Access top free cloud models with zero cost (Qwen 2.5 Coder, Llama 3.3, DeepSeek, Gemini 2.0).'
   },
   lmstudio: {
     name: 'LM Studio (Local)',
@@ -89,15 +89,14 @@ const PROVIDER_PRESETS: Record<
 };
 
 const OPENROUTER_SUGGESTIONS = [
-  { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B (Free - Fast)' },
-  { id: 'qwen/qwen-2.5-coder-32b-instruct:free', name: 'Qwen 2.5 Coder 32B (Free - Best for XML)' },
+  { id: 'qwen/qwen-2.5-coder-32b-instruct:free', name: 'Qwen 2.5 Coder 32B (Free • Recommended for XML)' },
+  { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B (Free • Fast)' },
+  { id: 'google/gemini-2.0-flash-exp:free', name: 'Gemini 2.0 Flash (Free)' },
+  { id: 'google/gemini-2.0-flash-thinking-exp:free', name: 'Gemini 2.0 Flash Thinking (Free)' },
   { id: 'deepseek/deepseek-chat:free', name: 'DeepSeek Chat (Free)' },
   { id: 'deepseek/deepseek-r1:free', name: 'DeepSeek R1 Reasoner (Free)' },
-  { id: 'google/gemini-2.0-flash-exp:free', name: 'Google Gemini 2.0 Flash (Free)' },
   { id: 'mistralai/mistral-small-3.1-24b-instruct:free', name: 'Mistral Small 24B (Free)' },
-  { id: 'openrouter/free', name: 'OpenRouter Free Auto-Router' },
-  { id: 'openai/gpt-4o-mini', name: 'OpenAI GPT-4o Mini' },
-  { id: 'google/gemini-2.0-flash-001', name: 'Gemini 2.0 Flash (Paid/Fast)' }
+  { id: 'meta-llama/llama-3.1-8b-instruct:free', name: 'Llama 3.1 8B (Free • Ultra-Fast)' }
 ];
 
 export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
@@ -218,7 +217,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
             <Settings className="w-4 h-4 text-slate-700 dark:text-slate-300" />
             <div className="flex items-center space-x-1.5">
               <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">Settings &amp; Preferences</h2>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v1.0.3</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v1.0.4</span>
             </div>
           </div>
 
