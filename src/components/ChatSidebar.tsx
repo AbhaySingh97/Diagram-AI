@@ -60,29 +60,74 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   const [input, setInput] = useState('');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [restoredMsgId, setRestoredMsgId] = useState<string | null>(null);
-  const [isListening, setIsListening] = useState(false);
-  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [isListening, setIsListening] = useState<boolean>(false);
+  const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const basePromptRef = useRef<string>('');
   const recognitionRef = useRef<any>(null);
 
-  // Initialize Speech Recognition if supported
-  useEffect(() => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.lang = 'en-US';
+  // Toggle Speech Recognition with live streaming & continuous listening
+  const toggleListening = async () => {
+    if (isListening) {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+      }
+      setIsListening(false);
+      return;
+    }
 
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        setIsListening(false);
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert('Speech recognition is not supported in this browser. Please use Google Chrome or Microsoft Edge.');
+      return;
+    }
+
+    // Request microphone permission explicitly if needed
+    try {
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+    } catch (err) {
+      console.warn('Microphone permission error:', err);
+      alert('Microphone access was denied. Please allow microphone permissions in your browser address bar.');
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = navigator.language || 'en-US';
+
+      basePromptRef.current = input.trim();
+
+      recognition.onstart = () => {
+        setIsListening(true);
       };
 
-      recognition.onerror = () => {
+      recognition.onresult = (event: any) => {
+        let transcript = '';
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript + ' ';
+        }
+        transcript = transcript.trim();
+
+        if (basePromptRef.current) {
+          setInput(`${basePromptRef.current} ${transcript}`.trim());
+        } else {
+          setInput(transcript);
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        console.warn('Speech recognition error:', event.error);
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          alert('Microphone access is blocked. Please enable microphone permissions in your browser.');
+        }
         setIsListening(false);
       };
 
@@ -91,20 +136,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       };
 
       recognitionRef.current = recognition;
-    }
-  }, []);
-
-  const toggleListening = () => {
-    if (!recognitionRef.current) {
-      alert('Speech-to-text recognition is not supported in this browser. Try Chrome or Edge.');
-      return;
-    }
-    if (isListening) {
-      recognitionRef.current.stop();
+      recognition.start();
+    } catch (err: any) {
+      console.error('Failed to start speech recognition:', err);
       setIsListening(false);
-    } else {
-      setIsListening(true);
-      recognitionRef.current.start();
     }
   };
 
@@ -476,6 +511,23 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             <span className="text-slate-400">
               Modifies current diagram
             </span>
+          </div>
+        )}
+
+        {/* Active Voice Listening Banner */}
+        {isListening && (
+          <div className="mb-2 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs animate-pulse">
+            <div className="flex items-center space-x-2">
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+              <span className="font-medium">Listening to your voice... speak now!</span>
+            </div>
+            <button
+              type="button"
+              onClick={toggleListening}
+              className="text-[10px] underline font-semibold cursor-pointer text-red-700 dark:text-red-300"
+            >
+              Done / Stop
+            </button>
           </div>
         )}
 
