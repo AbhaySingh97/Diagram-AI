@@ -9,7 +9,8 @@ import {
   AlertCircle,
   FileText,
   Lock,
-  Cpu
+  Cpu,
+  Mail
 } from 'lucide-react';
 import {
   type UserEntitlementResponse,
@@ -533,6 +534,32 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                     👉 <strong>To test payment completion:</strong> In the Razorpay modal, select <strong>Netbanking</strong> (pick any bank like HDFC/SBI) or <strong>Card</strong> (Card: <code className="text-amber-300 bg-black/40 px-1 py-0.5 rounded font-mono">4111 1111 1111 1111</code>) and click the green <strong>&quot;Success&quot;</strong> button! Or use the <strong>Quick Test</strong> buttons at the top.
                   </p>
                 </div>
+              </div>
+
+              {/* Customer Support Banner */}
+              <div className="p-4 rounded-xl bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] text-xs text-slate-700 dark:text-slate-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-slate-900 dark:text-white">
+                      Dedicated Customer Support Included
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">
+                      All paid users receive direct priority email support: <code className="font-mono text-indigo-500 dark:text-indigo-400">abhaysinghchauhanasc01234@gmail.com</code>
+                    </div>
+                  </div>
+                </div>
+
+                <a
+                  href="https://mail.google.com/mail/?view=cm&fs=1&to=abhaysinghchauhanasc01234@gmail.com&su=Diagram%20AI%20Customer%20Support%20Inquiry"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition shrink-0"
+                >
+                  Email Support
+                </a>
               </div>
 
               {/* Security Banner */}

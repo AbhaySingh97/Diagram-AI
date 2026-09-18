@@ -13,9 +13,10 @@ import {
   Pencil,
   Check,
   X,
-  Cloud
+  Cloud,
+  Headphones
 } from 'lucide-react';
-import type { LLMConfig, AppUpdateInfo } from '../types';
+import type { LLMConfig, AppUpdateInfo, PlanType } from '../types';
 import type { User } from 'firebase/auth';
 import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../services/xmlParser';
 import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
@@ -40,6 +41,7 @@ interface NavbarProps {
   onOpenCommandPalette?: () => void;
   onOpenCloudDiagrams?: () => void;
   onOpenPricing?: () => void;
+  onOpenSupport?: () => void;
   onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
   onRenameTitle?: (newTitle: string) => void;
@@ -61,6 +63,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCommandPalette,
   onOpenCloudDiagrams,
   onOpenPricing,
+  onOpenSupport,
   onImportFile,
   onRenameTitle,
   onLockTrigger,
@@ -409,6 +412,32 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         )}
 
+        {/* Customer Support */}
+        {onOpenSupport && (
+          <button
+            onClick={() => {
+              if (currentPlan === 'TRIAL') {
+                onLockTrigger?.('Dedicated Customer Support & Helpdesk', 'BASIC');
+                return;
+              }
+              onOpenSupport();
+            }}
+            className="p-1.5 rounded text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition relative"
+            title={
+              currentPlan === 'TRIAL'
+                ? 'Customer Support via Gmail (Paid Users Only - Locked)'
+                : 'Customer Support via Gmail'
+            }
+          >
+            <Headphones className="w-4 h-4" />
+            {currentPlan === 'TRIAL' && (
+              <span className="absolute -top-0.5 -right-0.5 text-[7px] bg-amber-500 text-white rounded-full px-0.5 font-bold leading-none">
+                🔒
+              </span>
+            )}
+          </button>
+        )}
+
         {/* Settings */}
         <button
           onClick={onOpenSettings}
@@ -435,9 +464,17 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Google User Profile Dropdown */}
         <UserProfileDropdown
           user={user}
+          currentPlan={currentPlan as PlanType}
           isSyncing={isSyncing}
           cloudDiagramCount={cloudDiagramCount}
           onOpenCloudDiagrams={onOpenCloudDiagrams || (() => {})}
+          onOpenSupport={() => {
+            if (currentPlan === 'TRIAL') {
+              onLockTrigger?.('Dedicated Customer Support & Helpdesk', 'BASIC');
+              return;
+            }
+            onOpenSupport?.();
+          }}
         />
       </div>
     </header>

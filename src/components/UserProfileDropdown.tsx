@@ -4,23 +4,29 @@ import {
   LogOut,
   FolderKanban,
   ChevronDown,
-  Loader2
+  Loader2,
+  Headphones
 } from 'lucide-react';
+import type { PlanType } from '../types';
 import { loginWithGoogle, logoutUser } from '../services/authService';
 
 interface UserProfileDropdownProps {
   user: User | null;
+  currentPlan?: PlanType;
   isSyncing?: boolean;
   cloudDiagramCount?: number;
   onOpenCloudDiagrams: () => void;
+  onOpenSupport?: () => void;
   onAuthError?: (error: string) => void;
 }
 
 export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
   user,
+  currentPlan = 'TRIAL',
   isSyncing = false,
   cloudDiagramCount = 0,
   onOpenCloudDiagrams,
+  onOpenSupport,
   onAuthError
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -158,6 +164,29 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
               {cloudDiagramCount > 0 && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-[#27272a] text-slate-600 dark:text-[#f5f5f7] font-mono">
                   {cloudDiagramCount}
+                </span>
+              )}
+            </button>
+
+            {/* Customer Support */}
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                onOpenSupport?.();
+              }}
+              className="w-full flex items-center justify-between px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition"
+            >
+              <div className="flex items-center space-x-2">
+                <Headphones className="w-4 h-4 text-indigo-500" />
+                <span>Customer Support</span>
+              </div>
+              {currentPlan === 'TRIAL' ? (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 font-medium">
+                  🔒 Paid
+                </span>
+              ) : (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-medium">
+                  Priority
                 </span>
               )}
             </button>

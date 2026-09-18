@@ -13,6 +13,7 @@ import { WelcomePage } from './components/WelcomePage';
 import { DocumentUploadModal } from './components/DocumentUploadModal';
 import { PricingModal } from './components/PricingModal';
 import { UpgradePromptModal } from './components/UpgradePromptModal';
+import { SupportModal } from './components/SupportModal';
 import { fetchUserEntitlement, type UserEntitlementResponse } from './services/apiClient';
 import { getActivePlan, type PlanType } from './services/entitlementService';
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
@@ -202,6 +203,7 @@ export function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
   const [isPricingOpen, setIsPricingOpen] = useState(false);
+  const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [backendEntitlement, setBackendEntitlement] = useState<UserEntitlementResponse | null>(null);
   const [lockedFeatureModal, setLockedFeatureModal] = useState<{
     isOpen: boolean;
@@ -829,6 +831,7 @@ export function App() {
         cloudDiagramCount={cloudDiagramCount}
         currentPlan={backendEntitlement?.plan || 'TRIAL'}
         onOpenPricing={() => setIsPricingOpen(true)}
+        onOpenSupport={() => setIsSupportOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenXmlEditor={() => setIsXmlEditorOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
@@ -1113,6 +1116,17 @@ export function App() {
         currentPlan={backendEntitlement?.plan || 'TRIAL'}
         onClose={() => setLockedFeatureModal((prev) => ({ ...prev, isOpen: false }))}
         onOpenPricing={() => setIsPricingOpen(true)}
+      />
+
+      <SupportModal
+        isOpen={isSupportOpen}
+        currentPlan={(backendEntitlement?.plan as PlanType) || getActivePlan() || 'TRIAL'}
+        userEmail={user?.email}
+        onClose={() => setIsSupportOpen(false)}
+        onOpenPricing={() => {
+          setIsSupportOpen(false);
+          setIsPricingOpen(true);
+        }}
       />
     </div>
   );
