@@ -16,6 +16,7 @@ import type { ChatMessage } from '../types';
 import { QUICK_PROMPTS } from '../services/promptTemplates';
 
 interface ChatSidebarProps {
+  width?: number;
   messages: ChatMessage[];
   isGenerating: boolean;
   hasExistingXml: boolean;
@@ -28,6 +29,7 @@ interface ChatSidebarProps {
 }
 
 export const ChatSidebar: React.FC<ChatSidebarProps> = ({
+  width = 360,
   messages,
   isGenerating,
   hasExistingXml,
@@ -90,7 +92,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   };
 
   return (
-    <div className="w-80 flex flex-col h-full bg-[#f8f9fa] dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 select-none text-slate-800 dark:text-slate-100 transition-colors">
+    <div
+      style={{ width: `${width}px`, minWidth: `${width}px` }}
+      className="flex flex-col h-full bg-[#f8f9fa] dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 select-none text-slate-800 dark:text-slate-100 transition-[background-color,border-color] shrink-0 overflow-hidden"
+    >
       {/* Header */}
       <div className="h-12 px-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900">
         <div className="flex items-center space-x-2">

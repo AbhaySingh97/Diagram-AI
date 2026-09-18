@@ -106,6 +106,60 @@ export function App() {
       return true;
     }
   });
+  // Draggable Chatbot Sidebar Width
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('diagramai_sidebar_width');
+      if (saved) {
+        const val = parseInt(saved, 10);
+        if (!isNaN(val) && val >= 260 && val <= 1200) return val;
+      }
+      return 380;
+    } catch {
+      return 380;
+    }
+  });
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+
+  // Resize mouse events
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging) return;
+      const minWidth = 260;
+      const maxWidth = Math.min(1200, Math.floor(window.innerWidth * 0.75));
+      const newWidth = Math.max(minWidth, Math.min(maxWidth, e.clientX));
+      setSidebarWidth(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      if (isDragging) {
+        setIsDragging(false);
+        try {
+          localStorage.setItem('diagramai_sidebar_width', sidebarWidth.toString());
+        } catch (err) {
+          console.error('Failed to save sidebar width', err);
+        }
+      }
+    };
+
+    if (isDragging) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, sidebarWidth]);
+
+  const handleResetWidth = () => {
+    setSidebarWidth(380);
+    try {
+      localStorage.setItem('diagramai_sidebar_width', '380');
+    } catch {}
+  };
+
   const [isXmlEditorOpen, setIsXmlEditorOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
 
@@ -254,9 +308,10 @@ export function App() {
       />
 
       {/* Main Workspace (Split View) */}
-      <div className="flex flex-1 h-[calc(100vh-3rem)] overflow-hidden">
+      <div className="flex flex-1 h-[calc(100vh-3rem)] overflow-hidden relative">
         {/* Left: AI Prompt & Chat Sidebar */}
         <ChatSidebar
+          width={sidebarWidth}
           messages={messages}
           isGenerating={isGenerating}
           hasExistingXml={Boolean(currentXml)}
@@ -268,8 +323,33 @@ export function App() {
           onSwitchToDemo={handleSwitchToDemo}
         />
 
+        {/* Draggable Divider / Resizer */}
+        <div
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDoubleClick={handleResetWidth}
+          className={`w-2 hover:w-2.5 bg-slate-200/80 dark:bg-slate-800 hover:bg-[#29b5e8] dark:hover:bg-[#29b5e8] transition-colors cursor-col-resize select-none flex items-center justify-center relative z-20 shrink-0 group ${
+            isDragging ? 'bg-[#29b5e8] dark:bg-[#29b5e8]' : ''
+          }`}
+          title="Drag to resize chatbot window • Double-click to reset width"
+        >
+          {/* Subtle drag handle bar dots */}
+          <div className="flex flex-col gap-1 items-center justify-center pointer-events-none">
+            <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
+            <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
+            <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
+          </div>
+        </div>
+
+        {/* Dragging Overlay to prevent iframe mouse interception */}
+        {isDragging && (
+          <div className="fixed inset-0 z-50 cursor-col-resize select-none" />
+        )}
+
         {/* Right: Interactive Draw.io Canvas */}
-        <div className="flex-1 h-full bg-white relative">
+        <div className="flex-1 h-full bg-white relative overflow-hidden min-w-0">
           <DrawioViewer
             xml={currentXml}
             loadKey={loadKey}
