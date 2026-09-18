@@ -28,6 +28,14 @@ export interface DiagramHistoryItem {
 
 export type DiagramCategory = 'architecture' | 'flowchart' | 'sequence' | 'erd' | 'mindmap' | 'network' | 'cicd';
 
+export type AppTheme = 'light' | 'dark' | 'system';
+export type FontSizeSetting = 'small' | 'medium' | 'large';
+
+export interface UserPreferences {
+  theme: AppTheme;
+  fontSize: FontSizeSetting;
+}
+
 export interface SampleTemplate {
   id: string;
   title: string;
@@ -37,3 +45,4 @@ export interface SampleTemplate {
   xml: string;
   iconName: string;
 }
+

@@ -71,9 +71,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="w-6 h-6 rounded bg-[#f08705] flex items-center justify-center text-white">
             <Layers className="w-3.5 h-3.5" />
           </div>
-          <div>
+          <div className="flex items-center space-x-1.5">
             <span className="font-semibold text-sm tracking-tight text-slate-800">
               Draw.io AI
+            </span>
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+              v1.0.2
             </span>
           </div>
         </div>

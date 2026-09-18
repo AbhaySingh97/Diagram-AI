@@ -5,8 +5,7 @@ import { DrawioViewer } from './components/DrawioViewer';
 import { XmlEditorModal } from './components/XmlEditorModal';
 import { ProviderSettingsModal } from './components/ProviderSettingsModal';
 import { TemplateGallery } from './components/TemplateGallery';
-import type { ChatMessage, LLMConfig, SampleTemplate } from './types';
-import { SAMPLE_TEMPLATES } from './services/sampleDiagrams';
+import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml } from './services/xmlParser';
 
@@ -14,8 +13,13 @@ const DEFAULT_CONFIG: LLMConfig = {
   provider: 'openrouter',
   baseUrl: 'https://openrouter.ai/api/v1',
   apiKey: '',        // Users enter their own key via Settings
-  model: 'openrouter/free',
+  model: 'meta-llama/llama-3.3-70b-instruct:free',
   temperature: 0.1
+};
+
+const DEFAULT_PREFERENCES: UserPreferences = {
+  theme: 'light',
+  fontSize: 'medium'
 };
 
 export function App() {
@@ -24,8 +28,8 @@ export function App() {
       const saved = localStorage.getItem('diagramai_config');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.model === 'nvidia/nemotron-3.5-lightning:free') {
-          parsed.model = 'openrouter/free';
+        if (parsed.model === 'nvidia/nemotron-3.5-lightning:free' || parsed.model === 'openrouter/free') {
+          parsed.model = 'meta-llama/llama-3.3-70b-instruct:free';
         }
         return parsed;
       }
@@ -35,17 +39,26 @@ export function App() {
     }
   });
 
-  const initialTemplate = SAMPLE_TEMPLATES[0];
-  const [currentXml, setCurrentXml] = useState<string>(initialTemplate.xml);
+  const [preferences, setPreferences] = useState<UserPreferences>(() => {
+    try {
+      const saved = localStorage.getItem('diagramai_preferences');
+      if (saved) return JSON.parse(saved);
+      return DEFAULT_PREFERENCES;
+    } catch {
+      return DEFAULT_PREFERENCES;
+    }
+  });
+
+  // Start with a clean blank canvas on launch
+  const [currentXml, setCurrentXml] = useState<string>('');
   const [loadKey, setLoadKey] = useState<number>(1);
-  const [diagramTitle, setDiagramTitle] = useState<string>(initialTemplate.title);
+  const [diagramTitle, setDiagramTitle] = useState<string>('Untitled Diagram');
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome-1',
       role: 'assistant',
-      content: `Loaded **${initialTemplate.title}** as a starter template.\n\nEnter a prompt to modify this diagram (e.g. *"Add a Redis cache between Lambda and DynamoDB"*), or describe a whole new diagram.`,
-      timestamp: Date.now(),
-      xmlSnippet: initialTemplate.xml
+      content: `Welcome to **Draw.io AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), or pick a starter template from the top bar.`,
+      timestamp: Date.now()
     }
   ]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -70,6 +83,15 @@ export function App() {
       localStorage.setItem('diagramai_config', JSON.stringify(newConfig));
     } catch (e) {
       console.error('Failed to save config to localStorage', e);
+    }
+  };
+
+  const savePreferences = (newPrefs: UserPreferences) => {
+    setPreferences(newPrefs);
+    try {
+      localStorage.setItem('diagramai_preferences', JSON.stringify(newPrefs));
+    } catch (e) {
+      console.error('Failed to save preferences to localStorage', e);
     }
   };
 
@@ -228,8 +250,10 @@ export function App() {
       <ProviderSettingsModal
         isOpen={isSettingsOpen}
         config={config}
+        preferences={preferences}
         onClose={() => setIsSettingsOpen(false)}
         onSaveConfig={saveConfig}
+        onSavePreferences={savePreferences}
       />
 
       <XmlEditorModal
