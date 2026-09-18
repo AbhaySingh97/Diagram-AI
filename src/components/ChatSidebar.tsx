@@ -263,7 +263,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   return (
     <div
       style={{ width: `${width}px`, minWidth: `${width}px` }}
-      className="flex flex-col h-full bg-[#f8f9fa] dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 select-none text-slate-800 dark:text-slate-100 transition-[background-color,border-color] shrink-0 overflow-hidden"
+      className="flex flex-col h-full bg-[#f8f9fa] dark:bg-black border-r border-slate-200 dark:border-[#27272a] select-none text-slate-800 dark:text-[#f5f5f7] transition-[background-color,border-color] shrink-0 overflow-hidden"
     >
       {/* Hidden File Input */}
       <input
@@ -275,10 +275,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       />
 
       {/* Header */}
-      <div className="h-12 px-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-white dark:bg-slate-900 shrink-0">
+      <div className="h-12 px-3.5 border-b border-slate-200 dark:border-[#27272a] flex items-center justify-between bg-white dark:bg-[#121212] shrink-0">
         <div className="flex items-center space-x-2">
           <MessageSquare className="w-4 h-4 text-[#29b5e8]" />
-          <span className="font-semibold text-xs text-slate-800 dark:text-slate-100 tracking-tight">
+          <span className="font-semibold text-xs text-slate-800 dark:text-[#f5f5f7] tracking-tight">
             Prompt Assistant
           </span>
         </div>
@@ -286,17 +286,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         <div className="flex items-center space-x-1">
           <button
             onClick={onNewChat}
-            className="flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition"
+            className="flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-normal bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition"
             title="Clear chat and start new diagram"
           >
-            <Plus className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+            <Plus className="w-3.5 h-3.5 text-slate-500 dark:text-[#a1a1aa]" />
             <span>New</span>
           </button>
 
           {onToggleCollapse && (
             <button
               onClick={onToggleCollapse}
-              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+              className="p-1 rounded hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-400 hover:text-slate-600 dark:hover:text-[#f5f5f7] transition"
               title="Collapse sidebar (Ctrl+B)"
             >
               <PanelLeftClose className="w-4 h-4" />
@@ -306,22 +306,22 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       </div>
 
       {/* Messages Stream */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 select-text">
+      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 select-text bg-[#f8f9fa] dark:bg-black">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col justify-between py-1">
             <div className="space-y-1.5 my-auto">
-              <div className="flex items-center space-x-1.5 text-xs font-medium text-slate-800 dark:text-slate-100">
+              <div className="flex items-center space-x-1.5 text-xs font-medium text-slate-800 dark:text-[#f5f5f7]">
                 <Sparkles className="w-4 h-4 text-amber-500" />
                 <span>Describe a diagram to generate</span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa] leading-relaxed">
                 Enter any software architecture, flowchart, database ERD, sequence flow, or pipeline, and Draw.io XML will be created automatically.
               </p>
             </div>
 
             {/* Quick Prompts List */}
             <div className="space-y-1.5 mt-3">
-              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 px-0.5">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-[#a1a1aa] px-0.5">
                 Suggested Prompts
               </div>
               <div className="grid grid-cols-1 gap-1">
@@ -329,15 +329,15 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                   <button
                     key={i}
                     onClick={() => onSelectQuickPrompt(qp.prompt)}
-                    className="w-full text-left p-2 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition group"
+                    className="w-full text-left p-2 rounded bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] border border-slate-200 dark:border-[#27272a] transition group"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-slate-700 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white">
+                      <span className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7] group-hover:text-slate-900 dark:group-hover:text-white">
                         {qp.label}
                       </span>
-                      <ArrowRight className="w-3 h-3 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition" />
+                      <ArrowRight className="w-3 h-3 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-[#a1a1aa] transition" />
                     </div>
-                    <span className="text-[10px] text-slate-400 line-clamp-1 mt-0.5">
+                    <span className="text-[10px] text-slate-400 dark:text-[#71717a] line-clamp-1 mt-0.5">
                       {qp.prompt}
                     </span>
                   </button>
@@ -353,17 +353,17 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 msg.role === 'user' ? 'items-end' : 'items-start'
               }`}
             >
-              <div className="text-[10px] text-slate-400 px-0.5 font-medium">
+              <div className="text-[10px] text-slate-400 dark:text-[#71717a] px-0.5 font-medium">
                 {msg.role === 'user' ? 'You' : 'Draw.io AI'}
               </div>
 
               <div
                 className={`max-w-[95%] rounded-lg p-2.5 text-xs leading-relaxed ${
                   msg.role === 'user'
-                    ? 'bg-[#29b5e8] text-white rounded-br-none'
+                    ? 'bg-[#0071e3] text-white rounded-br-none'
                     : msg.status === 'error'
                     ? 'bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-900 dark:text-red-200 rounded-bl-none'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-none'
+                    : 'bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] text-slate-800 dark:text-[#f5f5f7] rounded-bl-none shadow-xs'
                 }`}
               >
                 {msg.status === 'error' ? (
@@ -379,7 +379,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     <div className="pt-1.5 border-t border-red-200 dark:border-red-800 flex flex-wrap gap-1">
                       <button
                         onClick={onOpenSettings}
-                        className="flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition"
+                        className="flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-normal bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition"
                       >
                         <Settings className="w-3 h-3" />
                         <span>Settings</span>
@@ -387,7 +387,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
                       <button
                         onClick={onSwitchToDemo}
-                        className="flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition"
+                        className="flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-normal bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition"
                       >
                         <Zap className="w-3 h-3 text-amber-500" />
                         <span>Switch to Demo Mode</span>
@@ -406,7 +406,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                       return text || 'Diagram generated and updated on canvas.';
                     })()}</p>
                     {msg.xmlSnippet && (
-                      <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                      <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-[#27272a] flex items-center justify-between gap-2">
                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
                           <CheckCircle className="w-3 h-3" /> Ready
                         </span>
@@ -415,7 +415,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                           className={`flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-normal transition ${
                             restoredMsgId === msg.id
                               ? 'bg-emerald-600 text-white font-medium'
-                              : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+                              : 'bg-slate-100 dark:bg-[#27272a] hover:bg-slate-200 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#3f3f46]'
                           }`}
                           title="Load this diagram directly onto the Draw.io canvas"
                         >
@@ -426,7 +426,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                             </>
                           ) : (
                             <>
-                              <History className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                              <History className="w-3 h-3 text-slate-500 dark:text-[#a1a1aa]" />
                               <span>Load to Canvas</span>
                             </>
                           )}
@@ -442,15 +442,15 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
         {/* Multi-Step Animated Generation Progress Indicator */}
         {isGenerating && (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5 shadow-xs">
+          <div className="bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-lg p-3 space-y-2.5 shadow-xs">
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-2">
-                <Loader2 className="w-4 h-4 text-[#29b5e8] animate-spin shrink-0" />
-                <span className="font-medium text-slate-800 dark:text-slate-100">
+                <Loader2 className="w-4 h-4 text-[#0071e3] animate-spin shrink-0" />
+                <span className="font-medium text-slate-800 dark:text-[#f5f5f7]">
                   {getGenerationStepInfo().label}
                 </span>
               </div>
-              <span className="text-[11px] text-slate-400 font-mono">
+              <span className="text-[11px] text-slate-400 dark:text-[#a1a1aa] font-mono">
                 {(elapsedMs / 1000).toFixed(1)}s
               </span>
             </div>
@@ -465,8 +465,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     key={s}
                     className={`h-1.5 rounded-full transition-colors ${
                       isPastOrActive
-                        ? 'bg-[#29b5e8]'
-                        : 'bg-slate-200 dark:bg-slate-800'
+                        ? 'bg-[#0071e3]'
+                        : 'bg-slate-200 dark:bg-[#27272a]'
                     }`}
                   />
                 );
@@ -480,8 +480,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
       {/* Input Area & Enhancement Chips */}
       <div
-        className={`p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 transition-colors ${
-          isDraggingFile ? 'bg-blue-50/70 dark:bg-blue-950/40 border-[#29b5e8]' : ''
+        className={`p-3 border-t border-slate-200 dark:border-[#27272a] bg-white dark:bg-[#121212] transition-colors ${
+          isDraggingFile ? 'bg-blue-50/70 dark:bg-blue-950/40 border-[#0071e3]' : ''
         }`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -489,13 +489,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       >
         {/* Contextual Refinement Pills */}
         <div className="mb-2 flex items-center space-x-1.5 overflow-x-auto pb-1 no-scrollbar text-[10px]">
-          <span className="text-slate-400 shrink-0 font-medium mr-0.5">Quick:</span>
+          <span className="text-slate-400 dark:text-[#71717a] shrink-0 font-medium mr-0.5">Quick:</span>
           {REFINEMENT_CHIPS.map((chip, i) => (
             <button
               key={i}
               type="button"
               onClick={() => handleChipClick(chip.text)}
-              className="px-2 py-0.5 rounded-full whitespace-nowrap bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition shrink-0"
+              className="px-2 py-0.5 rounded-full whitespace-nowrap bg-slate-100 dark:bg-[#18181b] hover:bg-slate-200 dark:hover:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] border border-slate-200 dark:border-[#27272a] transition shrink-0"
               title={`Click to add "${chip.label}"`}
             >
               {chip.label}
@@ -504,11 +504,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         </div>
 
         {hasExistingXml && (
-          <div className="mb-1.5 flex items-center justify-between text-[10px] px-0.5 text-slate-500 dark:text-slate-400">
-            <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300">
-              <Layers className="w-3 h-3 text-slate-500 dark:text-slate-400" /> Iterative Mode
+          <div className="mb-1.5 flex items-center justify-between text-[10px] px-0.5 text-slate-500 dark:text-[#a1a1aa]">
+            <span className="flex items-center gap-1 text-slate-600 dark:text-[#a1a1aa]">
+              <Layers className="w-3 h-3 text-slate-500 dark:text-[#a1a1aa]" /> Iterative Mode
             </span>
-            <span className="text-slate-400">
+            <span className="text-slate-400 dark:text-[#71717a]">
               Modifies current diagram
             </span>
           </div>
@@ -543,7 +543,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 ? "Describe changes (e.g. 'Add Redis cache', 'Color db orange')..."
                 : "Describe diagram or drop a .sql / .drawio file..."
             }
-            className="w-full bg-slate-50 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg pl-2.5 pr-20 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#29b5e8] resize-none transition"
+            className="w-full bg-slate-50 dark:bg-[#18181b] hover:bg-white dark:hover:bg-[#1c1c1e] focus:bg-white dark:focus:bg-[#1c1c1e] border border-slate-300 dark:border-[#27272a] rounded-lg pl-2.5 pr-20 py-2 text-xs text-slate-900 dark:text-[#f5f5f7] placeholder-slate-400 dark:placeholder-[#71717a] focus:outline-none focus:border-[#0071e3] dark:focus:border-[#0071e3] resize-none transition"
             disabled={isGenerating}
           />
 
@@ -553,7 +553,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700 transition"
+              className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-[#f5f5f7] hover:bg-slate-200/50 dark:hover:bg-[#27272a] transition"
               title="Attach .drawio, .xml, or .sql schema"
             >
               <Paperclip className="w-3.5 h-3.5" />
@@ -566,7 +566,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               className={`p-1 rounded transition ${
                 isListening
                   ? 'bg-red-500 text-white animate-pulse'
-                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700'
+                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-[#f5f5f7] hover:bg-slate-200/50 dark:hover:bg-[#27272a]'
               }`}
               title={isListening ? 'Listening... click to stop' : 'Voice Dictation'}
             >
@@ -579,8 +579,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
               disabled={!input.trim() || isGenerating}
               className={`p-1 rounded transition ${
                 input.trim() && !isGenerating
-                  ? 'bg-[#29b5e8] hover:bg-[#1ea1d4] text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-300 dark:text-slate-600 border border-slate-200 dark:border-slate-700 cursor-not-allowed'
+                  ? 'bg-[#0071e3] hover:bg-[#0077ed] text-white'
+                  : 'bg-slate-100 dark:bg-[#18181b] text-slate-300 dark:text-[#3f3f46] border border-slate-200 dark:border-[#27272a] cursor-not-allowed'
               }`}
               title="Generate diagram (Enter)"
             >
@@ -589,7 +589,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
           </div>
         </form>
 
-        <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400 px-0.5">
+        <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400 dark:text-[#71717a] px-0.5">
           <span>Enter to send • Shift+Enter for newline</span>
           <span className="hidden sm:inline">Ctrl+K for commands</span>
         </div>

@@ -52,6 +52,19 @@ export function App() {
     }
   });
 
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const saved = localStorage.getItem('diagramai_preferences');
+    if (saved) {
+      try {
+        const p = JSON.parse(saved);
+        if (p.theme === 'dark') return true;
+        if (p.theme === 'light') return false;
+      } catch {}
+    }
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+
   // Apply Theme & Font Size Scaling dynamically in real-time
   useEffect(() => {
     if (preferences.fontSize === 'small') {
@@ -65,11 +78,12 @@ export function App() {
     }
 
     const applyTheme = () => {
-      const isDark =
+      const darkActive =
         preferences.theme === 'dark' ||
         (preferences.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
-      if (isDark) {
+      setIsDark(darkActive);
+      if (darkActive) {
         document.documentElement.classList.add('dark');
       } else {
         document.documentElement.classList.remove('dark');
@@ -447,7 +461,7 @@ export function App() {
   };
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-slate-50 text-slate-800 overflow-hidden select-none">
+    <div className="flex flex-col h-screen w-screen bg-slate-50 text-slate-800 dark:bg-black dark:text-[#f5f5f7] overflow-hidden select-none transition-colors">
       {/* Navbar */}
       <Navbar
         currentXml={currentXml}
@@ -464,7 +478,7 @@ export function App() {
       />
 
       {/* Main Workspace (Split View) */}
-      <div className="flex flex-1 h-[calc(100vh-3rem)] overflow-hidden relative">
+      <div className="flex flex-1 h-[calc(100vh-3rem)] overflow-hidden relative bg-white dark:bg-black">
         {/* Left: AI Prompt & Chat Sidebar */}
         {!isSidebarCollapsed && (
           <>
@@ -490,15 +504,15 @@ export function App() {
                 setIsDragging(true);
               }}
               onDoubleClick={handleResetWidth}
-              className={`w-2 hover:w-2.5 bg-slate-200/80 dark:bg-slate-800 hover:bg-[#29b5e8] dark:hover:bg-[#29b5e8] transition-colors cursor-col-resize select-none flex items-center justify-center relative z-20 shrink-0 group ${
-                isDragging ? 'bg-[#29b5e8] dark:bg-[#29b5e8]' : ''
+              className={`w-2 hover:w-2.5 bg-slate-200/80 dark:bg-[#1c1c1e] hover:bg-[#0071e3] dark:hover:bg-[#0071e3] transition-colors cursor-col-resize select-none flex items-center justify-center relative z-20 shrink-0 group ${
+                isDragging ? 'bg-[#0071e3] dark:bg-[#0071e3]' : ''
               }`}
               title="Drag to resize chatbot window • Double-click to reset width"
             >
               <div className="flex flex-col gap-1 items-center justify-center pointer-events-none">
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
-                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
+                <div className="w-1 h-1 rounded-full bg-slate-400 dark:bg-neutral-600 group-hover:bg-white" />
               </div>
             </div>
           </>
@@ -508,7 +522,7 @@ export function App() {
         {isSidebarCollapsed && (
           <button
             onClick={() => setIsSidebarCollapsed(false)}
-            className="absolute left-3 top-3 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 shadow-md text-xs font-medium transition animate-in fade-in zoom-in-95"
+            className="absolute left-3 top-3 z-30 flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-[#1c1c1e] hover:bg-slate-100 dark:hover:bg-[#2c2c2e] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#38383a] shadow-md text-xs font-medium transition animate-in fade-in zoom-in-95"
             title="Open Chat Assistant (Ctrl+B)"
           >
             <PanelLeftOpen className="w-4 h-4 text-[#29b5e8]" />
@@ -517,14 +531,14 @@ export function App() {
         )}
 
         {/* Floating Quick Undo/Redo Canvas Toolbar */}
-        <div className="absolute right-4 bottom-4 z-30 flex items-center space-x-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs p-1 rounded-lg border border-slate-200 dark:border-slate-800 shadow-lg">
+        <div className="absolute right-4 bottom-4 z-30 flex items-center space-x-1 bg-white/90 dark:bg-[#1c1c1e]/90 backdrop-blur-xs p-1 rounded-lg border border-slate-200 dark:border-[#38383a] shadow-lg">
           <button
             onClick={handleUndo}
             disabled={historyIndex <= 0}
             className={`p-1.5 rounded text-xs transition ${
               historyIndex > 0
-                ? 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                : 'text-slate-300 dark:text-slate-700 cursor-not-allowed'
+                ? 'text-slate-700 dark:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#2c2c2e]'
+                : 'text-slate-300 dark:text-neutral-600 cursor-not-allowed'
             }`}
             title="Undo diagram change (Ctrl+Z)"
           >
@@ -536,8 +550,8 @@ export function App() {
             disabled={historyIndex >= historyStack.length - 1}
             className={`p-1.5 rounded text-xs transition ${
               historyIndex < historyStack.length - 1
-                ? 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                : 'text-slate-300 dark:text-slate-700 cursor-not-allowed'
+                ? 'text-slate-700 dark:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#2c2c2e]'
+                : 'text-slate-300 dark:text-neutral-600 cursor-not-allowed'
             }`}
             title="Redo diagram change (Ctrl+Y)"
           >
@@ -551,10 +565,11 @@ export function App() {
         )}
 
         {/* Right: Interactive Draw.io Canvas */}
-        <div className="flex-1 h-full bg-white relative overflow-hidden min-w-0">
+        <div className="flex-1 h-full bg-white dark:bg-black relative overflow-hidden min-w-0">
           <DrawioViewer
             xml={currentXml}
             loadKey={loadKey}
+            isDark={isDark}
             onXmlUpdated={(updatedXml) => {
               setCurrentXml(updatedXml);
             }}

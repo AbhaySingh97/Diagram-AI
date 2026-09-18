@@ -276,35 +276,35 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none">
-      <div className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-col shadow-xl overflow-hidden transition-colors max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 select-none">
+      <div className="w-full max-w-2xl bg-white dark:bg-[#121212] border border-slate-200 dark:border-[#27272a] rounded-xl flex flex-col shadow-2xl overflow-hidden transition-colors max-h-[92vh]">
         {/* Header */}
-        <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/80 shrink-0">
+        <div className="h-12 px-4 border-b border-slate-200 dark:border-[#27272a] flex items-center justify-between bg-slate-50 dark:bg-[#18181b] shrink-0">
           <div className="flex items-center space-x-2">
-            <Settings className="w-4 h-4 text-slate-700 dark:text-slate-300" />
+            <Settings className="w-4 h-4 text-slate-700 dark:text-[#a1a1aa]" />
             <div className="flex items-center space-x-1.5">
-              <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">Settings &amp; Model Selection</h2>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v{CURRENT_APP_VERSION}</span>
+              <h2 className="text-xs font-semibold text-slate-900 dark:text-[#f5f5f7]">Settings &amp; Model Selection</h2>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] rounded">v{CURRENT_APP_VERSION}</span>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1 rounded text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+            className="p-1 rounded text-slate-400 hover:text-slate-800 dark:hover:text-[#f5f5f7] hover:bg-slate-200 dark:hover:bg-[#27272a] transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-950 px-4 pt-1.5 gap-2 shrink-0">
+        <div className="flex border-b border-slate-200 dark:border-[#27272a] bg-slate-100/60 dark:bg-black px-4 pt-1.5 gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('ai')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition ${
               activeTab === 'ai'
-                ? 'border-[#29b5e8] text-[#0284c7] dark:text-[#38bdf8] bg-white dark:bg-slate-900 rounded-t'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'border-[#0071e3] text-[#0071e3] dark:text-[#0a84ff] bg-white dark:bg-[#18181b] rounded-t'
+                : 'border-transparent text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7]'
             }`}
           >
             <Server className="w-3.5 h-3.5" />
@@ -316,8 +316,8 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
             onClick={() => setActiveTab('appearance')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition ${
               activeTab === 'appearance'
-                ? 'border-[#29b5e8] text-[#0284c7] dark:text-[#38bdf8] bg-white dark:bg-slate-900 rounded-t'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'border-[#0071e3] text-[#0071e3] dark:text-[#0a84ff] bg-white dark:bg-[#18181b] rounded-t'
+                : 'border-transparent text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7]'
             }`}
           >
             <Palette className="w-3.5 h-3.5" />
@@ -326,23 +326,23 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4 overflow-y-auto flex-1">
+        <div className="p-5 space-y-4 overflow-y-auto flex-1 bg-white dark:bg-[#121212]">
           {activeTab === 'ai' && (
             <>
               {/* Local Auto-Detect Banner */}
-              <div className="p-3 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <div className="p-3 rounded bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] flex items-center justify-between">
                 <div className="flex items-center space-x-2.5">
-                  <Cpu className="w-4 h-4 text-[#29b5e8]" />
+                  <Cpu className="w-4 h-4 text-[#0071e3]" />
                   <div>
-                    <p className="text-xs font-medium text-slate-900 dark:text-slate-100">Local Model Auto-Detection</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Scans LM Studio &amp; Ollama for active models</p>
+                    <p className="text-xs font-medium text-slate-900 dark:text-[#f5f5f7]">Local Model Auto-Detection</p>
+                    <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">Scans LM Studio &amp; Ollama for active models</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={handleAutoDetect}
                   disabled={detecting}
-                  className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 transition shrink-0"
+                  className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition shrink-0"
                 >
                   {detecting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" /> : <RefreshCw className="w-3.5 h-3.5 text-slate-500" />}
                   <span>{detecting ? 'Scanning...' : 'Auto-Detect'}</span>
@@ -351,7 +351,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
 
               {/* Provider Selection */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7] flex items-center gap-1.5">
                   <span>1. Choose AI Provider</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -362,34 +362,34 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                         key={p}
                         type="button"
                         onClick={() => handleProviderChange(p)}
-                        className={`p-2 rounded text-left border transition flex flex-col justify-between ${
+                        className={`p-2 rounded-lg text-left border transition flex flex-col justify-between ${
                           isSelected
-                            ? 'bg-slate-100 dark:bg-slate-800 border-[#29b5e8] text-slate-900 dark:text-slate-100 font-medium ring-1 ring-[#29b5e8]'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-850'
+                            ? 'bg-slate-100 dark:bg-[#1c1c1e] border-[#0071e3] text-slate-900 dark:text-[#f5f5f7] font-medium ring-1 ring-[#0071e3]'
+                            : 'bg-white dark:bg-[#18181b] border-slate-200 dark:border-[#27272a] text-slate-700 dark:text-[#a1a1aa] hover:bg-slate-50 dark:hover:bg-[#1c1c1e]'
                         }`}
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-medium truncate">{PROVIDER_PRESETS[p].name.split(' ')[0]}</span>
-                          {isSelected && <Check className="w-3 h-3 text-[#29b5e8]" />}
+                          {isSelected && <Check className="w-3 h-3 text-[#0071e3] dark:text-[#0a84ff]" />}
                         </div>
-                        <span className="text-[10px] text-slate-400 mt-0.5">
+                        <span className="text-[10px] text-slate-400 dark:text-[#71717a] mt-0.5">
                           {p === 'mock' ? 'Offline' : p === 'lmstudio' || p === 'ollama' ? 'Local' : p === 'groq' || p === 'openrouter' || p === 'gemini' ? 'Free Cloud' : 'Cloud'}
                         </span>
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">
                   {currentPreset.description}
                 </p>
               </div>
 
               {/* API Key (Step 2 - Put Before Model Discovery) */}
               {currentPreset.requiresKey && (
-                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 space-y-2">
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
-                      <Key className="w-3.5 h-3.5 text-[#29b5e8]" />
+                    <label className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7] flex items-center space-x-1.5">
+                      <Key className="w-3.5 h-3.5 text-[#0071e3]" />
                       <span>2. Enter {currentPreset.name.split(' ')[0]} API Key</span>
                     </label>
                     {keyLink && (
@@ -397,7 +397,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                         href={keyLink.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[11px] text-[#0284c7] dark:text-[#38bdf8] hover:underline flex items-center space-x-1"
+                        className="text-[11px] text-[#0071e3] dark:text-[#0a84ff] hover:underline flex items-center space-x-1"
                       >
                         <span>{keyLink.label}</span>
                         <ExternalLink className="w-3 h-3" />
@@ -412,13 +412,13 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       onChange={(e) => handleApiKeyChange(e.target.value)}
                       onBlur={handleApiKeyBlur}
                       placeholder={`Paste your ${currentPreset.name.split(' ')[0]} API Key...`}
-                      className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#29b5e8]"
+                      className="flex-1 bg-white dark:bg-[#1c1c1e] border border-slate-300 dark:border-[#27272a] rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-[#f5f5f7] font-mono focus:outline-none focus:border-[#0071e3]"
                     />
                     <button
                       type="button"
                       onClick={() => loadModelsForProvider(form.provider, form.baseUrl, form.apiKey)}
                       disabled={loadingModels}
-                      className="px-2.5 py-1.5 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs transition flex items-center space-x-1 shrink-0"
+                      className="px-2.5 py-1.5 rounded bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] text-xs transition flex items-center space-x-1 shrink-0"
                       title="Fetch live available models from provider"
                     >
                       {loadingModels ? (
@@ -429,7 +429,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       <span>{loadingModels ? 'Loading...' : 'Scan Models'}</span>
                     </button>
                   </div>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[10px] text-slate-400 dark:text-[#71717a]">
                     Your key remains private on your device. Once entered, click <b>Scan Models</b> to list all available free and active models.
                   </p>
                 </div>
@@ -439,7 +439,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
               {form.provider !== 'mock' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center space-x-1.5">
+                    <label className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7] flex items-center space-x-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
                       <span>3. Select AI Model</span>
                     </label>
@@ -453,7 +453,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsCustomModel(!isCustomModel)}
-                        className="text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline"
+                        className="text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-[#f5f5f7] underline"
                       >
                         {isCustomModel ? 'Pick from List' : 'Custom Model ID'}
                       </button>
@@ -467,9 +467,9 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                         value={form.model}
                         onChange={(e) => setForm({ ...form, model: e.target.value })}
                         placeholder="e.g. meta-llama/llama-3.3-70b-instruct:free"
-                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#29b5e8]"
+                        className="w-full bg-white dark:bg-[#1c1c1e] border border-slate-300 dark:border-[#27272a] rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-[#f5f5f7] font-mono focus:outline-none focus:border-[#0071e3]"
                       />
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[10px] text-slate-400 dark:text-[#71717a]">
                         Enter any exact model identifier supported by your provider endpoint.
                       </p>
                     </div>
@@ -484,16 +484,16 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                             value={modelSearchQuery}
                             onChange={(e) => setModelSearchQuery(e.target.value)}
                             placeholder="Filter models (e.g. llama, deepseek, qwen, free)..."
-                            className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded pl-8 pr-3 py-1 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#29b5e8]"
+                            className="w-full bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded pl-8 pr-3 py-1 text-xs text-slate-900 dark:text-[#f5f5f7] focus:outline-none focus:border-[#0071e3]"
                           />
                         </div>
                       )}
 
                       {/* Model Cards List */}
-                      <div className="grid grid-cols-1 gap-1.5 max-h-48 overflow-y-auto p-0.5 border border-slate-200 dark:border-slate-800 rounded bg-slate-50/50 dark:bg-slate-950/40">
+                      <div className="grid grid-cols-1 gap-1.5 max-h-48 overflow-y-auto p-0.5 border border-slate-200 dark:border-[#27272a] rounded bg-slate-50/50 dark:bg-black/50">
                         {loadingModels ? (
                           <div className="p-4 flex items-center justify-center space-x-2 text-xs text-slate-400">
-                            <Loader2 className="w-4 h-4 animate-spin text-[#29b5e8]" />
+                            <Loader2 className="w-4 h-4 animate-spin text-[#0071e3]" />
                             <span>Discovering models from {currentPreset.name.split(' ')[0]}...</span>
                           </div>
                         ) : filteredModels.length === 0 ? (
@@ -510,8 +510,8 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                                 onClick={() => setForm({ ...form, model: opt.id })}
                                 className={`p-2 rounded text-left border transition flex items-start justify-between ${
                                   isSelected
-                                    ? 'bg-sky-50/80 dark:bg-sky-950/40 border-[#29b5e8] text-slate-900 dark:text-slate-100 font-medium ring-1 ring-[#29b5e8]'
-                                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-850'
+                                    ? 'bg-sky-50/80 dark:bg-[#1c1c1e] border-[#0071e3] text-slate-900 dark:text-[#f5f5f7] font-medium ring-1 ring-[#0071e3]'
+                                    : 'bg-white dark:bg-[#18181b] border-slate-200 dark:border-[#27272a] text-slate-700 dark:text-[#a1a1aa] hover:bg-slate-100/70 dark:hover:bg-[#1c1c1e]'
                                 }`}
                               >
                                 <div className="space-y-0.5 pr-2 flex-1 min-w-0">
@@ -523,21 +523,21 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                                       </span>
                                     )}
                                   </div>
-                                  <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                                  <p className="text-[10px] text-slate-500 dark:text-[#a1a1aa] line-clamp-1">
                                     {opt.description || opt.id}
                                   </p>
-                                  <p className="text-[9px] font-mono text-slate-400 dark:text-slate-500 truncate">
+                                  <p className="text-[9px] font-mono text-slate-400 dark:text-[#71717a] truncate">
                                     {opt.id}
                                   </p>
                                 </div>
 
                                 <div className="shrink-0 pt-0.5">
                                   {isSelected ? (
-                                    <div className="w-4 h-4 rounded-full bg-[#29b5e8] flex items-center justify-center text-white">
+                                    <div className="w-4 h-4 rounded-full bg-[#0071e3] flex items-center justify-center text-white">
                                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                                     </div>
                                   ) : (
-                                    <div className="w-4 h-4 rounded-full border border-slate-300 dark:border-slate-700" />
+                                    <div className="w-4 h-4 rounded-full border border-slate-300 dark:border-[#38383a]" />
                                   )}
                                 </div>
                               </button>
@@ -553,7 +553,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
               {/* Base URL (for custom endpoints or local servers) */}
               {form.provider !== 'mock' && form.provider !== 'gemini' && form.provider !== 'anthropic' && (
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                  <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7] flex items-center justify-between">
                     <span>API Base URL</span>
                     <span className="text-[10px] text-slate-400 font-mono">OpenAI-compatible</span>
                   </label>
@@ -565,7 +565,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                     }}
                     onBlur={() => loadModelsForProvider(form.provider, form.baseUrl, form.apiKey)}
                     placeholder="http://localhost:1234/v1"
-                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#29b5e8]"
+                    className="w-full bg-white dark:bg-[#1c1c1e] border border-slate-300 dark:border-[#27272a] rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-[#f5f5f7] font-mono focus:outline-none focus:border-[#0071e3]"
                   />
                 </div>
               )}
@@ -573,8 +573,8 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
               {/* Temperature */}
               <div className="space-y-1 pt-1">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-700 dark:text-slate-300">Temperature</span>
-                  <span className="font-mono text-slate-600 dark:text-slate-400">{form.temperature}</span>
+                  <span className="font-medium text-slate-700 dark:text-[#f5f5f7]">Temperature</span>
+                  <span className="font-mono text-slate-600 dark:text-[#a1a1aa]">{form.temperature}</span>
                 </div>
                 <input
                   type="range"
@@ -583,9 +583,9 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                   step="0.05"
                   value={form.temperature}
                   onChange={(e) => setForm({ ...form, temperature: parseFloat(e.target.value) })}
-                  className="w-full accent-[#29b5e8]"
+                  className="w-full accent-[#0071e3]"
                 />
-                <div className="flex justify-between text-[10px] text-slate-400">
+                <div className="flex justify-between text-[10px] text-slate-400 dark:text-[#71717a]">
                   <span>Precise (0.1)</span>
                   <span>Balanced (0.3)</span>
                   <span>Creative (0.7)</span>
@@ -616,14 +616,14 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
             <div className="space-y-5">
               {/* Color Theme Selector */}
               <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
+                <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7] flex items-center space-x-1.5">
                   <Sun className="w-3.5 h-3.5 text-slate-500" />
                   <span>Color Theme</span>
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
-                    { id: 'light', label: 'Light', icon: Sun, desc: 'Classic Draw.io UI' },
-                    { id: 'dark', label: 'Dark', icon: Moon, desc: 'Dark Slate UI' },
+                    { id: 'light', label: 'Light', icon: Sun, desc: 'Classic Light UI' },
+                    { id: 'dark', label: 'Dark', icon: Moon, desc: 'Pure Dark (macOS)' },
                     { id: 'system', label: 'System', icon: Monitor, desc: 'Sync with OS' }
                   ].map((t) => {
                     const isSelected = prefsForm.theme === t.id;
@@ -635,15 +635,15 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                         onClick={() => handleThemeChange(t.id as AppTheme)}
                         className={`p-3 rounded-lg border text-left transition flex flex-col justify-between ${
                           isSelected
-                            ? 'bg-slate-100 dark:bg-slate-800 border-[#29b5e8] text-slate-900 dark:text-slate-100 font-medium ring-1 ring-[#29b5e8]'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-850'
+                            ? 'bg-slate-100 dark:bg-[#1c1c1e] border-[#0071e3] text-slate-900 dark:text-[#f5f5f7] font-medium ring-1 ring-[#0071e3]'
+                            : 'bg-white dark:bg-[#18181b] border-slate-200 dark:border-[#27272a] text-slate-700 dark:text-[#a1a1aa] hover:bg-slate-50 dark:hover:bg-[#1c1c1e]'
                         }`}
                       >
                         <div className="flex items-center space-x-2 mb-1">
-                          <Icon className={`w-4 h-4 ${isSelected ? 'text-[#0284c7] dark:text-[#38bdf8]' : 'text-slate-500'}`} />
+                          <Icon className={`w-4 h-4 ${isSelected ? 'text-[#0071e3] dark:text-[#0a84ff]' : 'text-slate-500'}`} />
                           <span className="text-xs font-medium">{t.label}</span>
                         </div>
-                        <span className="text-[10px] text-slate-400">{t.desc}</span>
+                        <span className="text-[10px] text-slate-400 dark:text-[#71717a]">{t.desc}</span>
                       </button>
                     );
                   })}
@@ -652,7 +652,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
 
               {/* UI Font Size / Scaling */}
               <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
+                <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7] flex items-center space-x-1.5">
                   <Type className="w-3.5 h-3.5 text-slate-500" />
                   <span>UI Font Size &amp; Scaling</span>
                 </label>
@@ -671,17 +671,17 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                         onClick={() => handleFontSizeChange(f.id as FontSizeSetting)}
                         className={`p-3 rounded-lg border text-left transition flex flex-col justify-between ${
                           isSelected
-                            ? 'bg-slate-100 dark:bg-slate-800 border-[#29b5e8] text-slate-900 dark:text-slate-100 font-medium ring-1 ring-[#29b5e8]'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-850'
+                            ? 'bg-slate-100 dark:bg-[#1c1c1e] border-[#0071e3] text-slate-900 dark:text-[#f5f5f7] font-medium ring-1 ring-[#0071e3]'
+                            : 'bg-white dark:bg-[#18181b] border-slate-200 dark:border-[#27272a] text-slate-700 dark:text-[#a1a1aa] hover:bg-slate-50 dark:hover:bg-[#1c1c1e]'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-xs font-medium">{f.label}</span>
-                          <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-slate-200 dark:bg-slate-800 px-1 py-0.2 rounded">
+                          <span className="text-[10px] font-mono text-slate-500 dark:text-[#a1a1aa] bg-slate-200 dark:bg-[#27272a] px-1 py-0.2 rounded">
                             {f.sample}
                           </span>
                         </div>
-                        <span className="text-[10px] text-slate-400">{f.desc}</span>
+                        <span className="text-[10px] text-slate-400 dark:text-[#71717a]">{f.desc}</span>
                       </button>
                     );
                   })}
@@ -689,14 +689,14 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
               </div>
 
               {/* App Version & In-App Update Center */}
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="flex items-center space-x-2">
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Diagram AI Desktop</p>
-                      <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium">v{CURRENT_APP_VERSION}</span>
+                      <p className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7]">Diagram AI Desktop</p>
+                      <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-200 dark:bg-[#27272a] text-slate-700 dark:text-[#a1a1aa] font-medium">v{CURRENT_APP_VERSION}</span>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa] mt-0.5">
                       {updateInfo?.hasUpdate
                         ? `🎉 Update v${updateInfo.latestVersion} is ready to download!`
                         : updateStatusText || 'Automatic updates & 1-click in-app installer'}
@@ -708,7 +708,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       type="button"
                       onClick={handleCheckUpdates}
                       disabled={checkingUpdate}
-                      className="px-2.5 py-1 rounded bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-[11px] font-medium transition flex items-center space-x-1"
+                      className="px-2.5 py-1 rounded bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] text-[11px] font-medium transition flex items-center space-x-1"
                     >
                       {checkingUpdate ? (
                         <Loader2 className="w-3 h-3 animate-spin text-slate-500" />
@@ -757,31 +757,31 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="h-12 px-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex items-center justify-between shrink-0">
+        <div className="h-12 px-4 border-t border-slate-200 dark:border-[#27272a] bg-slate-50 dark:bg-[#18181b] flex items-center justify-between shrink-0">
           {activeTab === 'ai' ? (
             <button
               type="button"
               onClick={handleTest}
               disabled={testing}
-              className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition"
+              className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition"
             >
               {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" /> : <Server className="w-3.5 h-3.5 text-slate-500" />}
               <span>{testing ? 'Testing...' : 'Test Connection'}</span>
             </button>
           ) : (
-            <span className="text-[11px] text-slate-400">Appearance applies instantly</span>
+            <span className="text-[11px] text-slate-400 dark:text-[#71717a]">Appearance applies instantly</span>
           )}
 
           <div className="flex items-center space-x-2">
             <button
               onClick={onClose}
-              className="px-3 py-1 rounded text-xs font-normal text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
+              className="px-3 py-1 rounded text-xs font-normal text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-200 dark:hover:bg-[#27272a] transition"
             >
               Cancel
             </button>
             <button
               onClick={handleSave}
-              className="px-3 py-1 rounded text-xs font-medium bg-[#29b5e8] hover:bg-[#1ea1d4] text-white transition"
+              className="px-3 py-1 rounded text-xs font-medium bg-[#0071e3] hover:bg-[#0077ed] text-white transition"
             >
               Save Settings
             </button>

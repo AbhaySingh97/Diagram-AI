@@ -4,6 +4,7 @@ import { repairAndValidateXml } from '../services/xmlParser';
 interface DrawioViewerProps {
   xml: string;
   loadKey?: number;
+  isDark?: boolean;
   onXmlUpdated?: (newXml: string) => void;
 }
 
@@ -18,7 +19,7 @@ const BLANK_DIAGRAM_XML = `<mxfile host="app.diagrams.net">
   </diagram>
 </mxfile>`;
 
-export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, onXmlUpdated }) => {
+export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, isDark = false, onXmlUpdated }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -28,10 +29,12 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, on
   const loadingLockRef = useRef<boolean>(false);
   const isReadyRef = useRef<boolean>(false);
   const onXmlUpdatedRef = useRef(onXmlUpdated);
+  const isDarkRef = useRef<boolean>(isDark);
 
   // Keep refs in sync with props on every render
   xmlRef.current = xml;
   onXmlUpdatedRef.current = onXmlUpdated;
+  isDarkRef.current = isDark;
 
   const sendXmlToIframe = useCallback((rawXmlData: string) => {
     if (!iframeRef.current?.contentWindow) return;
@@ -68,7 +71,10 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, on
           iframeRef.current?.contentWindow?.postMessage(
             JSON.stringify({
               action: 'configure',
-              config: { defaultEdgeStyle: { edgeStyle: 'orthogonalEdgeStyle', rounded: 1 } }
+              config: {
+                defaultEdgeStyle: { edgeStyle: 'orthogonalEdgeStyle', rounded: 1 },
+                darkMode: isDarkRef.current
+              }
             }),
             '*'
           );
@@ -96,7 +102,7 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, on
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [sendXmlToIframe]); // sendXmlToIframe is stable (useCallback with empty deps)
+  }, [sendXmlToIframe]);
 
   // React to xml / loadKey changes after iframe init
   useEffect(() => {
@@ -104,16 +110,20 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, on
     sendXmlToIframe(xml || BLANK_DIAGRAM_XML);
   }, [xml, loadKey, sendXmlToIframe]);
 
+  // Draw.io embed URL: dark=1 forces complete dark canvas and UI panels
+  const embedUrl = `https://embed.diagrams.net/?embed=1&ui=min&spin=1&proto=json&configure=1&noSaveBtn=1&libraries=1&dark=${isDark ? '1' : '0'}`;
+
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full bg-white flex flex-col overflow-hidden"
+      className="relative w-full h-full bg-white dark:bg-black flex flex-col overflow-hidden transition-colors"
     >
       {/* Embedded diagrams.net iframe */}
       <iframe
+        key={isDark ? 'drawio-dark' : 'drawio-light'}
         ref={iframeRef}
-        src="https://embed.diagrams.net/?embed=1&ui=min&spin=1&proto=json&configure=1&noSaveBtn=1&libraries=1"
-        className="w-full h-full border-0"
+        src={embedUrl}
+        className="w-full h-full border-0 bg-white dark:bg-black"
         title="Draw.io Diagram Editor"
         allow="clipboard-read; clipboard-write; fullscreen"
       />
