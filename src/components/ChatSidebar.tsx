@@ -588,11 +588,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             </button>
           </div>
         </form>
-
-        <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400 dark:text-[#71717a] px-0.5">
-          <span>Enter to send • Shift+Enter for newline</span>
-          <span className="hidden sm:inline">Ctrl+K for commands</span>
-        </div>
       </div>
     </div>
   );
