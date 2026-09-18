@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Settings,
   Download,
@@ -8,8 +8,9 @@ import {
   FileDown,
   Layers
 } from 'lucide-react';
-import type { LLMConfig } from '../types';
+import type { LLMConfig, AppUpdateInfo } from '../types';
 import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../services/xmlParser';
+import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
 
 interface NavbarProps {
   currentXml: string;
@@ -28,6 +29,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenXmlEditor,
   onOpenTemplates,
 }) => {
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+
+  useEffect(() => {
+    checkForAppUpdate(CURRENT_APP_VERSION).then((info) => {
+      if (info.hasUpdate) {
+        setUpdateInfo(info);
+      }
+    });
+  }, []);
   const handleDownloadDrawio = () => {
     downloadDrawioFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.drawio`);
   };
@@ -76,7 +86,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               Draw.io AI
             </span>
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-              v1.0.8
+              v1.0.9
             </span>
           </div>
         </div>
@@ -154,6 +164,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           <ExternalLink className="w-3.5 h-3.5" />
           <span className="hidden lg:inline">Open in Draw.io</span>
         </button>
+
+        {updateInfo?.hasUpdate && (
+          <button
+            onClick={onOpenSettings}
+            className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-xs animate-pulse"
+            title={`Update v${updateInfo.latestVersion} available! Click to open settings and download.`}
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Update:</span>
+            <span>v{updateInfo.latestVersion}</span>
+          </button>
+        )}
 
         {/* Settings Button */}
         <button

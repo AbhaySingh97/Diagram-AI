@@ -401,7 +401,17 @@ async function callGeminiApi(
   config: LLMConfig,
   systemPrompt: string
 ): Promise<{ textResponse: string; xml: string | null }> {
-  const model = config.model || 'gemini-2.0-flash';
+  let model = (config.model || 'gemini-2.5-flash').trim().replace(/^models\//, '');
+  // Auto-migrate retired or outdated model identifiers
+  if (
+    model === 'gemini-1.5-flash' ||
+    model === 'gemini-2.0-flash' ||
+    model === 'gemini-1.5-pro' ||
+    model === 'gemini-1.0-pro'
+  ) {
+    model = 'gemini-2.5-flash';
+  }
+
   const apiKey = config.apiKey.trim();
   if (!apiKey) {
     throw new Error('Gemini API Key is missing. Please enter your API key in Settings.');

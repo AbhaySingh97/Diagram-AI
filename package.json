@@ -2,7 +2,7 @@
   "name": "diagram-ai",
   "productName": "Diagram AI",
   "appId": "com.abhaySingh97.diagram-ai",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "AI-powered Draw.io diagram generator",
   "main": "electron/main.cjs",
   "scripts": {

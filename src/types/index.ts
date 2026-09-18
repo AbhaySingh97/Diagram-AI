@@ -46,3 +46,13 @@ export interface SampleTemplate {
   iconName: string;
 }
 
+export interface AppUpdateInfo {
+  hasUpdate: boolean;
+  currentVersion: string;
+  latestVersion: string;
+  releaseNotes?: string;
+  downloadUrl?: string;
+  assetName?: string;
+  publishedAt?: string;
+}
+

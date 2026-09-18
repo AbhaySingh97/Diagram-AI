@@ -12,10 +12,11 @@ import {
   Moon,
   Monitor,
   Type,
-  ExternalLink
+  Download
 } from 'lucide-react';
-import type { LLMConfig, LLMProvider, UserPreferences, AppTheme, FontSizeSetting } from '../types';
+import type { LLMConfig, LLMProvider, UserPreferences, AppTheme, FontSizeSetting, AppUpdateInfo } from '../types';
 import { testLLMConnection, detectActiveLocalModel, fetchAvailableModels } from '../services/llmService';
+import { checkForAppUpdate, triggerDirectDownload, CURRENT_APP_VERSION } from '../services/updateService';
 
 interface ProviderSettingsModalProps {
   isOpen: boolean;
@@ -61,9 +62,9 @@ const PROVIDER_PRESETS: Record<
   gemini: {
     name: 'Google Gemini (Recommended)',
     defaultUrl: 'https://generativelanguage.googleapis.com',
-    defaultModel: 'gemini-2.0-flash',
+    defaultModel: 'gemini-2.5-flash',
     requiresKey: true,
-    description: 'Fast Google Gemini cloud model with generous free tier and highest reliability.'
+    description: 'Fast Google Gemini 2.5 cloud model with generous free tier and highest reliability.'
   },
   openai: {
     name: 'OpenAI (GPT-4o / Mini)',
@@ -89,9 +90,9 @@ const PROVIDER_PRESETS: Record<
 };
 
 const GEMINI_SUGGESTIONS = [
-  { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash (Recommended • Fast & Free Tier)' },
-  { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash (Free Tier)' },
-  { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro (Complex Reasoning)' }
+  { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash (Recommended • Latest & Ultra-Fast)' },
+  { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro (Deep Architectural Reasoning)' },
+  { id: 'gemini-2.0-flash-exp', name: 'Gemini 2.0 Flash Exp' }
 ];
 
 const OPENROUTER_SUGGESTIONS = [
@@ -120,6 +121,9 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   const [detecting, setDetecting] = useState(false);
   const [detectedModels, setDetectedModels] = useState<string[]>([]);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateStatusText, setUpdateStatusText] = useState<string | null>(null);
 
   useEffect(() => {
     setForm({ ...config });
@@ -128,7 +132,26 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
     if (isOpen && (config.provider === 'lmstudio' || config.provider === 'ollama')) {
       loadDiscoveredModels(config.baseUrl);
     }
+    if (isOpen) {
+      handleCheckUpdates();
+    }
   }, [isOpen, config, preferences]);
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdate(true);
+    setUpdateStatusText(null);
+    try {
+      const info = await checkForAppUpdate(CURRENT_APP_VERSION);
+      setUpdateInfo(info);
+      if (!info.hasUpdate) {
+        setUpdateStatusText(`You are on the latest version (v${CURRENT_APP_VERSION}).`);
+      }
+    } catch {
+      setUpdateStatusText('Could not check GitHub releases.');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   const loadDiscoveredModels = async (baseUrl: string) => {
     const list = await fetchAvailableModels(baseUrl);
@@ -223,7 +246,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
             <Settings className="w-4 h-4 text-slate-700 dark:text-slate-300" />
             <div className="flex items-center space-x-1.5">
               <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">Settings &amp; Preferences</h2>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v1.0.8</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v1.0.9</span>
             </div>
           </div>
 
@@ -560,26 +583,69 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                 </div>
               </div>
 
-              {/* App Version & Direct Update Card */}
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+              {/* App Version & In-App Update Center */}
+              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Diagram AI Desktop</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Current App Build: <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">v1.0.8</span></p>
+                    <div className="flex items-center space-x-2">
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Diagram AI Desktop</p>
+                      <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium">v{CURRENT_APP_VERSION}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      {updateInfo?.hasUpdate
+                        ? `🎉 Update v${updateInfo.latestVersion} is ready to download!`
+                        : updateStatusText || 'Automatic updates & 1-click in-app installer'}
+                    </p>
                   </div>
-                  <a
-                    href="https://github.com/AbhaySingh97/Diagram-AI/releases/latest"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-2.5 py-1 rounded bg-[#29b5e8] hover:bg-[#1ea1d4] text-white text-[11px] font-medium transition flex items-center space-x-1"
-                  >
-                    <span>Download Latest .exe</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+
+                  <div className="flex items-center space-x-1.5">
+                    <button
+                      type="button"
+                      onClick={handleCheckUpdates}
+                      disabled={checkingUpdate}
+                      className="px-2.5 py-1 rounded bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-[11px] font-medium transition flex items-center space-x-1"
+                    >
+                      {checkingUpdate ? (
+                        <Loader2 className="w-3 h-3 animate-spin text-slate-500" />
+                      ) : (
+                        <RefreshCw className="w-3 h-3 text-slate-500" />
+                      )}
+                      <span>{checkingUpdate ? 'Checking...' : 'Check Updates'}</span>
+                    </button>
+
+                    {updateInfo?.hasUpdate && updateInfo.downloadUrl && (
+                      <button
+                        type="button"
+                        onClick={() => triggerDirectDownload(updateInfo.downloadUrl!, updateInfo.assetName)}
+                        className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium transition flex items-center space-x-1 shadow-sm"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Download v{updateInfo.latestVersion} (.exe)</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <p className="text-[11px] text-slate-400">
-                  GitHub Actions builds the new Windows installer for each release. You can download the latest setup installer above or let the auto-updater update on startup.
-                </p>
+
+                {updateInfo?.hasUpdate && (
+                  <div className="p-2.5 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 text-xs space-y-1">
+                    <div className="flex items-center justify-between font-semibold text-[11px]">
+                      <span>What's new in v{updateInfo.latestVersion}:</span>
+                      <button
+                        type="button"
+                        onClick={() => triggerDirectDownload(updateInfo.downloadUrl!, updateInfo.assetName)}
+                        className="underline text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 flex items-center space-x-1"
+                      >
+                        <span>1-Click Download Installer</span>
+                        <Download className="w-3 h-3" />
+                      </button>
+                    </div>
+                    {updateInfo.releaseNotes && (
+                      <p className="text-[11px] text-emerald-800 dark:text-emerald-300 whitespace-pre-wrap line-clamp-3">
+                        {updateInfo.releaseNotes}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}
