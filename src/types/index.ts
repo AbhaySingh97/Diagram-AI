@@ -8,6 +8,14 @@ export interface LLMConfig {
   temperature: number;
 }
 
+export interface ModelOption {
+  id: string;
+  name: string;
+  description?: string;
+  isFree?: boolean;
+  contextLength?: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';

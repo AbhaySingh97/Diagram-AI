@@ -1,4 +1,4 @@
-import type { ChatMessage, LLMConfig, LLMProvider } from '../types';
+import type { ChatMessage, LLMConfig, LLMProvider, ModelOption } from '../types';
 import { DRAWIO_SYSTEM_PROMPT } from './promptTemplates';
 import { extractXmlFromResponse } from './xmlParser';
 import { generateProceduralDiagram } from './proceduralGenerator';
@@ -88,6 +88,254 @@ export async function detectActiveLocalModel(): Promise<{
   }
 
   return null;
+}
+
+export const GROQ_CURATED_MODELS: ModelOption[] = [
+  { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile', description: 'Flagship Meta model • 128k context • Free tier available', isFree: true },
+  { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant', description: 'Ultra-fast low latency • 128k context • Free tier', isFree: true },
+  { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill Llama 70B', description: 'Reasoning model • Step-by-step thinking • Free tier', isFree: true },
+  { id: 'qwen-qwq-32b', name: 'Qwen QwQ 32B Preview', description: 'Reasoning & architecture specialist • Free tier', isFree: true },
+  { id: 'gemma2-9b-it', name: 'Gemma 2 9B IT', description: 'Google high-speed lightweight model • Free tier', isFree: true },
+  { id: 'mixtral-8x7b-32768', name: 'Mixtral 8x7B 32k', description: 'MoE model • 32k context • Free tier', isFree: true }
+];
+
+export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
+  { id: 'qwen/qwen-2.5-coder-32b-instruct:free', name: 'Qwen 2.5 Coder 32B (Free)', description: 'Recommended for Draw.io XML generation', isFree: true },
+  { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B Instruct (Free)', description: 'Fast flagship Meta intelligence', isFree: true },
+  { id: 'deepseek/deepseek-r1:free', name: 'DeepSeek R1 (Free)', description: 'Deep reasoning architecture model', isFree: true },
+  { id: 'deepseek/deepseek-chat:free', name: 'DeepSeek V3 (Free)', description: 'General intelligence & fast response', isFree: true },
+  { id: 'google/gemini-2.0-flash-exp:free', name: 'Gemini 2.0 Flash Exp (Free)', description: 'Next-gen Google multimodal reasoning', isFree: true },
+  { id: 'google/gemini-2.0-flash-thinking-exp:free', name: 'Gemini 2.0 Flash Thinking (Free)', description: 'Google chain-of-thought model', isFree: true },
+  { id: 'mistralai/mistral-small-3.1-24b-instruct:free', name: 'Mistral Small 24B (Free)', description: 'European multilingual model', isFree: true },
+  { id: 'meta-llama/llama-3.1-8b-instruct:free', name: 'Llama 3.1 8B (Free)', description: 'Ultra-low latency free model', isFree: true }
+];
+
+export const GEMINI_CURATED_MODELS: ModelOption[] = [
+  { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash (Recommended)', description: 'Latest ultra-fast model • Generous Free Tier', isFree: true },
+  { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', description: 'Deep architectural reasoning & complexity • Free Tier', isFree: true },
+  { id: 'gemini-2.0-flash-exp', name: 'Gemini 2.0 Flash Exp', description: 'Experimental next-gen Flash • Free Tier', isFree: true },
+  { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash', description: 'Fast standard model • Free Tier', isFree: true },
+  { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro', description: 'Extended reasoning • Free Tier', isFree: true }
+];
+
+export const OPENAI_CURATED_MODELS: ModelOption[] = [
+  { id: 'gpt-4o-mini', name: 'GPT-4o Mini (Fast & Intelligent)', description: 'Fast, cost-effective OpenAI model', isFree: false },
+  { id: 'gpt-4o', name: 'GPT-4o (Flagship)', description: 'High-capability multimodal intelligence', isFree: false },
+  { id: 'o3-mini', name: 'o3-mini (Reasoning)', description: 'STEM & architectural reasoning', isFree: false },
+  { id: 'o1', name: 'o1 (Deep Reasoner)', description: 'Advanced reasoning model', isFree: false }
+];
+
+export const ANTHROPIC_CURATED_MODELS: ModelOption[] = [
+  { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', description: 'Industry benchmark for code & XML', isFree: false },
+  { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku', description: 'Ultra-fast low-latency Claude', isFree: false }
+];
+
+/**
+ * Dynamically queries the provider's /models API when an API key (or URL) is provided,
+ * filtering and prioritizing free and available models.
+ */
+export async function fetchProviderModels(
+  provider: LLMProvider,
+  baseUrl: string,
+  apiKey?: string
+): Promise<ModelOption[]> {
+  const key = apiKey?.trim() || '';
+
+  if (provider === 'mock') {
+    return [{ id: 'offline-simulator', name: 'Offline Simulator', description: 'Built-in Procedural Engine', isFree: true }];
+  }
+
+  // 1. Groq dynamic discovery
+  if (provider === 'groq') {
+    if (key) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 4000);
+        const res = await fetch('https://api.groq.com/openai/v1/models', {
+          headers: { Authorization: `Bearer ${key}` },
+          signal: controller.signal
+        });
+        clearTimeout(timeout);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data?.data) && data.data.length > 0) {
+            const isNonChat = /whisper|audio|guard|tts|embed|distil-whisper/i;
+            const liveModels: ModelOption[] = data.data
+              .filter((m: any) => m.id && !isNonChat.test(m.id))
+              .map((m: any) => {
+                const curated = GROQ_CURATED_MODELS.find((c) => c.id === m.id);
+                return {
+                  id: m.id,
+                  name: curated ? curated.name : m.id,
+                  description: curated?.description || `Context: ${m.context_window ? (m.context_window / 1024).toFixed(0) + 'k' : 'Standard'}`,
+                  isFree: true,
+                  contextLength: m.context_window
+                };
+              });
+            if (liveModels.length > 0) {
+              return liveModels;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Could not fetch live Groq models, returning curated list:', err);
+      }
+    }
+    return GROQ_CURATED_MODELS;
+  }
+
+  // 2. OpenRouter dynamic discovery
+  if (provider === 'openrouter') {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch('https://openrouter.ai/api/v1/models', { signal: controller.signal });
+      clearTimeout(timeout);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.data) && data.data.length > 0) {
+          const freeList: ModelOption[] = [];
+          const paidList: ModelOption[] = [];
+
+          for (const m of data.data) {
+            const isFree =
+              m.id.endsWith(':free') ||
+              (m.pricing?.prompt === '0' && m.pricing?.completion === '0');
+            const opt: ModelOption = {
+              id: m.id,
+              name: m.name || m.id,
+              description: isFree
+                ? `100% Free • ${m.context_length ? (m.context_length / 1024).toFixed(0) + 'k context' : 'Free'}`
+                : `${m.context_length ? (m.context_length / 1024).toFixed(0) + 'k context' : 'Paid'}`,
+              isFree,
+              contextLength: m.context_length
+            };
+            if (isFree) freeList.push(opt);
+            else if (paidList.length < 30) paidList.push(opt);
+          }
+
+          if (freeList.length > 0) {
+            return [...freeList, ...paidList];
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Could not fetch live OpenRouter models, returning curated list:', err);
+    }
+    return OPENROUTER_CURATED_MODELS;
+  }
+
+  // 3. Google Gemini dynamic discovery
+  if (provider === 'gemini') {
+    if (key) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 4000);
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`, {
+          signal: controller.signal
+        });
+        clearTimeout(timeout);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data?.models) && data.models.length > 0) {
+            const chatModels = data.models
+              .filter(
+                (m: any) =>
+                  Array.isArray(m.supportedGenerationMethods) &&
+                  m.supportedGenerationMethods.includes('generateContent') &&
+                  !m.name.includes('embedding') &&
+                  !m.name.includes('aqa') &&
+                  !m.name.includes('imagen')
+              )
+              .map((m: any) => {
+                const cleanId = m.name.replace(/^models\//, '');
+                const isFlash = cleanId.includes('flash');
+                return {
+                  id: cleanId,
+                  name: m.displayName || cleanId,
+                  description: m.description ? m.description.slice(0, 90) + '...' : 'Google Gemini model',
+                  isFree: isFlash || cleanId.includes('1.5') || cleanId.includes('2.0') || cleanId.includes('2.5')
+                };
+              });
+            if (chatModels.length > 0) {
+              return chatModels;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Could not fetch live Gemini models, returning curated list:', err);
+      }
+    }
+    return GEMINI_CURATED_MODELS;
+  }
+
+  // 4. OpenAI dynamic discovery
+  if (provider === 'openai') {
+    if (key) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 4000);
+        const res = await fetch('https://api.openai.com/v1/models', {
+          headers: { Authorization: `Bearer ${key}` },
+          signal: controller.signal
+        });
+        clearTimeout(timeout);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data?.data) && data.data.length > 0) {
+            const chatModels: ModelOption[] = data.data
+              .filter(
+                (m: any) =>
+                  m.id.startsWith('gpt-') ||
+                  m.id.startsWith('o1') ||
+                  m.id.startsWith('o3') ||
+                  m.id.startsWith('chatgpt-')
+              )
+              .map((m: any) => ({
+                id: m.id,
+                name: m.id,
+                description: 'OpenAI API Model',
+                isFree: false
+              }));
+            if (chatModels.length > 0) {
+              return chatModels;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Could not fetch live OpenAI models, returning curated list:', err);
+      }
+    }
+    return OPENAI_CURATED_MODELS;
+  }
+
+  // 5. Anthropic
+  if (provider === 'anthropic') {
+    return ANTHROPIC_CURATED_MODELS;
+  }
+
+  // 6. LM Studio & Ollama (Local)
+  if (provider === 'lmstudio' || provider === 'ollama') {
+    const list = await fetchAvailableModels(baseUrl);
+    if (list.length > 0) {
+      return list.map((m) => ({
+        id: m,
+        name: m,
+        description: `Local model loaded on ${provider.toUpperCase()}`,
+        isFree: true
+      }));
+    }
+    return [
+      {
+        id: provider === 'lmstudio' ? 'gpt-oss-20b' : 'qwen2.5-coder:7b',
+        name: provider === 'lmstudio' ? 'LM Studio Default' : 'Ollama Default',
+        description: 'Local execution (100% Free)',
+        isFree: true
+      }
+    ];
+  }
+
+  return [];
 }
 
 /**
