@@ -9,7 +9,7 @@ import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { HistoryDrawerModal } from './components/HistoryDrawerModal';
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
-import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from './services/xmlParser';
+import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
 import { PanelRightOpen, Undo2, Redo2 } from 'lucide-react';
 
 const DEFAULT_CONFIG: LLMConfig = {
@@ -362,7 +362,7 @@ export function App() {
         const assistantMessage: ChatMessage = {
           id: `assistant-${Date.now()}`,
           role: 'assistant',
-          content: response.textResponse || 'Diagram generated and updated on canvas.',
+          content: cleanAssistantChatResponse(response.textResponse) || 'Diagram generated and updated on canvas.',
           timestamp: Date.now(),
           xmlSnippet: repaired,
           status: 'success'
@@ -372,7 +372,7 @@ export function App() {
         const assistantMessage: ChatMessage = {
           id: `assistant-${Date.now()}`,
           role: 'assistant',
-          content: response.textResponse || 'No valid Draw.io XML block found in output. Try giving a more explicit description.',
+          content: cleanAssistantChatResponse(response.textResponse) || 'No valid Draw.io XML block found in output. Try giving a more explicit description.',
           timestamp: Date.now(),
           status: 'error',
           errorMessage: 'No <mxGraphModel> XML found in output'

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { ChatMessage } from '../types';
 import { QUICK_PROMPTS } from '../services/promptTemplates';
+import { cleanAssistantChatResponse } from '../services/xmlParser';
 
 interface ChatSidebarProps {
   width?: number;
@@ -396,15 +397,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                   </div>
                 ) : (
                   <div>
-                    <p className="whitespace-pre-wrap">{(() => {
-                      let text = msg.content.replace(/```xml[\s\S]*?```/gi, '').trim();
-                      text = text.replace(/<mxfile[\s\S]*?<\/mxfile>/gi, '').trim();
-                      text = text.replace(/<mxCell[\s\S]*?(<\/mxCell>|\/>)/gi, '').trim();
-                      text = text.replace(/<!--[\s\S]*?-->/gi, '').trim();
-                      text = text.replace(/<\/?(root|diagram|mxGraphModel)[^>]*>/gi, '').trim();
-                      text = text.replace(/\n{3,}/g, '\n\n').trim();
-                      return text || 'Diagram generated and updated on canvas.';
-                    })()}</p>
+                    <p className="whitespace-pre-wrap leading-relaxed">
+                      {msg.role === 'user' ? msg.content : cleanAssistantChatResponse(msg.content)}
+                    </p>
                     {msg.xmlSnippet && (
                       <div className="mt-2 pt-1.5 border-t border-slate-100 dark:border-[#27272a] flex items-center justify-between gap-2">
                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">

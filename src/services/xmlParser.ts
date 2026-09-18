@@ -515,3 +515,41 @@ export function applyColorPalette(xml: string, paletteKey: ColorPalette): string
 
   return repairAndValidateXml(modified);
 }
+
+/**
+ * Strips raw Draw.io XML blocks, XML headers, and code fences from the assistant message
+ * so that the chat only displays the clean architectural breakdown and explanations.
+ */
+export function cleanAssistantChatResponse(rawText: string): string {
+  if (!rawText || typeof rawText !== 'string') return '';
+
+  let text = rawText;
+
+  // 1. Remove thinking blocks
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+
+  // 2. Remove Draw.io XML headers and section labels
+  text = text.replace(/#{1,4}\s*(?:Part\s*2\s*:\s*)?(?:📐\s*)?(?:Draw\.io\s*XML\s*Block|Draw\.io\s*XML\s*Code|Draw\.io\s*Diagram\s*XML|Draw\.io\s*XML|XML\s*Block|XML\s*Output|XML\s*Diagram|Diagram\s*XML)[\s\S]*?$/gi, '');
+
+  // 3. Remove all code blocks with XML (closed or unclosed)
+  text = text.replace(/```(?:xml|drawio|html)?[\s\S]*?(?:```|$)/gi, '');
+
+  // 4. Remove raw mxfile / mxGraphModel / root / mxCell tags (closed or unclosed)
+  text = text.replace(/<mxfile[\s\S]*?(?:<\/mxfile>|$)/gi, '');
+  text = text.replace(/<mxGraphModel[\s\S]*?(?:<\/mxGraphModel>|$)/gi, '');
+  text = text.replace(/<root[\s\S]*?(?:<\/root>|$)/gi, '');
+  text = text.replace(/<mxCell[\s\S]*?(?:<\/mxCell>|\/>|$)/gi, '');
+  text = text.replace(/<!--[\s\S]*?-->/gi, '');
+  text = text.replace(/<\/?(?:mxfile|diagram|mxGraphModel|root|mxCell|mxGeometry)[^>]*>/gi, '');
+
+  // 5. Clean up remaining headers or stray markers
+  text = text.replace(/\*\*(?:Draw\.io\s*XML\s*Block|XML\s*Block):\*\*[\s\S]*$/gi, '');
+  text = text.replace(/#{1,4}\s*(?:📐\s*)?(?:Draw\.io\s*XML\s*Block|XML\s*Block|XML\s*Code).*/gi, '');
+
+  // 6. Clean up trailing markdown artifacts & whitespace
+  text = text.replace(/```\s*$/g, '');
+  text = text.replace(/\n{3,}/g, '\n\n').trim();
+
+  return text || 'Diagram generated and updated on canvas.';
+}
+
