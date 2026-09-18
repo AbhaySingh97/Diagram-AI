@@ -17,15 +17,22 @@ NEVER emit empty tags or omit vertex attributes. Every vertex MUST have opening 
 
 CRITICAL XML FORMAT RULES:
 1. Every diagram MUST be a fully connected directed graph with clear directional arrows. NEVER leave orphan/floating boxes without arrows.
-2. XML Root Schema:
+2. XML Root Schema & Example:
 <mxfile host="app.diagrams.net">
   <diagram id="diagram_1" name="Page-1">
     <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1200" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <!-- Vertices (vertex="1") -->
-        <!-- Edges (edge="1") -->
+        <mxCell id="node_1" value="&lt;b&gt;Start Node&lt;/b&gt;" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;strokeWidth=2;fontColor=#14532d;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="100" y="80" width="180" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="node_2" value="&lt;b&gt;Process Step&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=2;fontColor=#1e3a8a;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="340" y="80" width="180" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_1_2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="node_1" target="node_2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

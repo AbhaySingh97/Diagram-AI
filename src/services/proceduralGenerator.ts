@@ -42,7 +42,14 @@ export function generateProceduralDiagram(prompt: string, reasoningContext?: str
     return generateTieredArchitectureDiagram(diagramTitle, parsedTiers);
   }
 
-  // 2. Check for Step-by-Step / Pipeline / Sequential Process (e.g. "start with ... followed by ... branching into ...")
+  // 2. Check for Markdown Flowchart Steps (e.g. "1. **Start** – entry point", "2. **Input Graph**...", "4. **Triple-Loop**...")
+  const parsedFlowchartSteps = parseMarkdownFlowchartSteps(fullText);
+  if (parsedFlowchartSteps && parsedFlowchartSteps.length >= 2) {
+    const isTopToBottom = /top[‑\s-]*to[‑\s-]*bottom|vertical|flowchart|algorithm/i.test(fullText) || !/horizontal|left to right/i.test(cleanPrompt);
+    return generateFlowchartDiagram(diagramTitle, parsedFlowchartSteps, isTopToBottom);
+  }
+
+  // 3. Check for Step-by-Step / Pipeline / Sequential Process (e.g. "start with ... followed by ... branching into ...")
   const isSequentialProcess =
     /step-by-step|horizontal|left to right|pipeline|process flow|start with|connecting with|followed by|leading into|proceeding into|flowing through|passing into|branching into/i.test(
       cleanPrompt
@@ -55,7 +62,7 @@ export function generateProceduralDiagram(prompt: string, reasoningContext?: str
     }
   }
 
-  // 3. Check if prompt describes a multi-layer / tiered architecture inline (e.g. "Tier 1: ... Tier 2: ...")
+  // 4. Check if prompt describes a multi-layer / tiered architecture inline (e.g. "Tier 1: ... Tier 2: ...")
   const layerMatches = [
     ...cleanPrompt.matchAll(
       /(?:Layer|Tier|Level)\s*(\d+|[A-ZIVX]+)[:\s\-]+([^,;\(\)]+)(?:\(([^)]+)\)|([^,;]+(?:->[^,;]+)?))/gi
@@ -66,8 +73,106 @@ export function generateProceduralDiagram(prompt: string, reasoningContext?: str
     return generateLayeredArchitectureDiagram(diagramTitle, layerMatches);
   }
 
-  // 4. General Component Diagram
+  // 5. General Component Diagram
   return generateComponentArchitectureDiagram(diagramTitle, cleanPrompt);
+}
+
+function parseMarkdownFlowchartSteps(text: string): ParsedStep[] | null {
+  const compSection = text.match(/(?:Key Components|Key Stages|Algorithm Steps|Steps|Stages)[:\s]*([\s\S]*?)(?=(?:###|\n\s*---\s*\n|\*\*Routing|$))/i);
+  const targetText = compSection ? compSection[1] : text;
+
+  const stepLines = targetText.split('\n').filter((l) => /^\s*(?:\d+[\.\)]|[-*•])\s+/.test(l));
+  const steps: ParsedStep[] = [];
+
+  for (const line of stepLines) {
+    const clean = line.replace(/^\s*(?:\d+[\.\)]|[-*•])\s+/, '').trim();
+    if (!clean || clean.startsWith('**Diagram') || clean.startsWith('###')) continue;
+
+    // Match **Step Name** – Description or *Step Name*: Description or Step Name (Desc)
+    const match = clean.match(/^(?:\*|_|\*\*)?([^*_–:—(]{2,60})(?:\*|_|\*\*)?\s*(?:[–:—\-]+|\()\s*(.+?)(?:\))?$/);
+    if (match) {
+      const name = match[1].trim();
+      const desc = match[2].trim().replace(/\.$/, '');
+      const isDecision = /loop|check|decision|eval|if|match|verify|condition|test/i.test(name);
+      steps.push({ name, description: desc, isDecision });
+    } else if (clean.length > 2) {
+      const name = clean.replace(/[*_]/g, '').trim();
+      const isDecision = /loop|check|decision|eval|if|match|verify|condition|test/i.test(name);
+      steps.push({ name, isDecision });
+    }
+  }
+
+  return steps.length >= 2 ? steps : null;
+}
+
+function generateFlowchartDiagram(
+  mainTitle: string,
+  steps: ParsedStep[],
+  isTopToBottom = true
+): { xml: string; description: string } {
+  const nodeWidth = 200;
+  const nodeHeight = 70;
+  const pitch = isTopToBottom ? 130 : 260;
+  const totalWidth = isTopToBottom ? 900 : Math.max(1000, steps.length * pitch + 160);
+  const totalHeight = isTopToBottom ? Math.max(600, steps.length * pitch + 140) : 500;
+
+  let nodesXml = '';
+  let edgesXml = '';
+  const nodeIds: string[] = [];
+
+  const centerX = Math.round((totalWidth - nodeWidth) / 2);
+
+  steps.forEach((step, idx) => {
+    const id = `step_${idx + 1}`;
+    nodeIds.push(id);
+
+    const x = isTopToBottom ? centerX : 60 + idx * pitch;
+    const y = isTopToBottom ? 80 + idx * pitch : 180;
+
+    let style = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=2;fontColor=#1e3a8a;fontSize=12;fontStyle=1;';
+    const lower = step.name.toLowerCase();
+
+    if (idx === 0 || /start|begin|input|entry/i.test(lower)) {
+      style = 'rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;strokeWidth=2;fontColor=#14532d;fontSize=12;fontStyle=1;';
+    } else if (idx === steps.length - 1 || /end|result|exit|stop|output|return/i.test(lower)) {
+      style = 'rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#fee2e2;strokeColor=#dc2626;strokeWidth=2;fontColor=#7f1d1d;fontSize=12;fontStyle=1;';
+    } else if (step.isDecision || /loop|check|decision|if|eval|verify/i.test(lower)) {
+      style = 'rhombus;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;fontColor=#7c2d12;fontSize=11;fontStyle=1;';
+    } else if (/database|store|matrix|table|index/i.test(lower)) {
+      style = 'shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;fontColor=#064e3b;fontSize=12;fontStyle=1;';
+    }
+
+    let label = `&lt;b&gt;${escapeXml(step.name)}&lt;/b&gt;`;
+    if (step.description) {
+      label += `&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #64748b;&quot;&gt;${escapeXml(step.description)}&lt;/font&gt;`;
+    }
+
+    nodesXml += `
+        <mxCell id="${id}" value="${label}" style="${style}" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+
+    if (idx > 0) {
+      const prevId = nodeIds[idx - 1];
+      const prevStep = steps[idx - 1];
+      const edgeLabel = prevStep.isDecision ? 'Yes / Next' : '';
+
+      const exitEntry = isTopToBottom
+        ? 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'
+        : 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;';
+
+      edgesXml += `
+        <mxCell id="e_${idx}" value="${escapeXml(edgeLabel)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;${exitEntry}" edge="1" parent="1" source="${prevId}" target="${id}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+    }
+  });
+
+  const xml = wrapInMxfile(mainTitle, totalWidth, totalHeight, nodesXml, edgesXml);
+  return {
+    xml,
+    description: `Generated **${mainTitle}** flowchart with ${steps.length} connected steps and decision paths.`
+  };
 }
 
 function parseMarkdownTiers(text: string): TierLayer[] | null {
