@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Maximize2, Minimize2, RefreshCw, Edit3 } from 'lucide-react';
+import React, { useEffect, useRef, useCallback } from 'react';
 import { repairAndValidateXml } from '../services/xmlParser';
 
 interface DrawioViewerProps {
@@ -8,9 +7,19 @@ interface DrawioViewerProps {
   onXmlUpdated?: (newXml: string) => void;
 }
 
+const BLANK_DIAGRAM_XML = `<mxfile host="app.diagrams.net">
+  <diagram id="blank_canvas" name="Page-1">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>`;
+
 export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, onXmlUpdated }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Refs so the stable message listener always sees the latest values
@@ -25,9 +34,10 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, on
   onXmlUpdatedRef.current = onXmlUpdated;
 
   const sendXmlToIframe = useCallback((rawXmlData: string) => {
-    if (!iframeRef.current?.contentWindow || !rawXmlData?.trim()) return;
+    if (!iframeRef.current?.contentWindow) return;
 
-    const xmlData = repairAndValidateXml(rawXmlData);
+    const dataToLoad = rawXmlData?.trim() ? rawXmlData : BLANK_DIAGRAM_XML;
+    const xmlData = repairAndValidateXml(dataToLoad);
     if (!xmlData.includes('<mxfile') && !xmlData.includes('<mxGraphModel')) return;
 
     loadingLockRef.current = true;
@@ -66,10 +76,8 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, on
 
         if (data.event === 'init') {
           isReadyRef.current = true;
-          // Read xmlRef.current — always the latest xml prop value
-          if (xmlRef.current) {
-            sendXmlToIframe(xmlRef.current);
-          }
+          // Send either current diagram or the standard blank canvas
+          sendXmlToIframe(xmlRef.current || BLANK_DIAGRAM_XML);
         }
 
         if ((data.event === 'autosave' || data.event === 'save') && data.xml) {
@@ -92,64 +100,22 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, on
 
   // React to xml / loadKey changes after iframe init
   useEffect(() => {
-    if (!isReadyRef.current || !xml) return;
-    // Send if XML changed or loadKey incremented (forced reload)
-    sendXmlToIframe(xml);
+    if (!isReadyRef.current) return;
+    sendXmlToIframe(xml || BLANK_DIAGRAM_XML);
   }, [xml, loadKey, sendXmlToIframe]);
-
-  const toggleFullscreen = () => {
-    if (!containerRef.current) return;
-    if (!document.fullscreenElement) {
-      containerRef.current.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
-    } else {
-      document.exitFullscreen().catch(() => {});
-      setIsFullscreen(false);
-    }
-  };
-
-  const reloadDiagram = () => sendXmlToIframe(xmlRef.current);
 
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full bg-white flex flex-col overflow-hidden ${
-        isFullscreen ? 'fixed inset-0 z-50' : ''
-      }`}
+      className="relative w-full h-full bg-white flex flex-col overflow-hidden"
     >
-      {/* Floating Canvas Quick Bar */}
-      <div className="absolute top-2.5 right-3 z-20 flex items-center space-x-1.5 bg-white px-2.5 py-1 rounded border border-slate-200 shadow-xs">
-        <span className="text-[11px] text-slate-600 flex items-center gap-1.5 mr-0.5">
-          <Edit3 className="w-3.5 h-3.5 text-slate-500" />
-          <span>Canvas</span>
-        </span>
-
-        <div className="h-3 w-px bg-slate-200 mx-0.5" />
-
-        <button
-          onClick={reloadDiagram}
-          className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
-          title="Reload diagram onto canvas"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-        </button>
-
-        <button
-          onClick={toggleFullscreen}
-          className="p-1 rounded text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
-          title={isFullscreen ? 'Exit fullscreen' : 'Full screen canvas'}
-        >
-          {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-        </button>
-      </div>
-
       {/* Embedded diagrams.net iframe */}
       <iframe
         ref={iframeRef}
         src="https://embed.diagrams.net/?embed=1&ui=min&spin=1&proto=json&configure=1&noSaveBtn=1&libraries=1"
-        className="w-full h-full border-0 bg-white"
-        title="Draw.io Embedded Canvas"
-        allow="clipboard-read; clipboard-write"
+        className="w-full h-full border-0"
+        title="Draw.io Diagram Editor"
+        allow="clipboard-read; clipboard-write; fullscreen"
       />
     </div>
   );

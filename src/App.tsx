@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { ChatSidebar } from './components/ChatSidebar';
 import { DrawioViewer } from './components/DrawioViewer';
@@ -48,6 +48,38 @@ export function App() {
       return DEFAULT_PREFERENCES;
     }
   });
+
+  // Apply Theme & Font Size Scaling dynamically in real-time
+  useEffect(() => {
+    if (preferences.fontSize === 'small') {
+      document.documentElement.style.fontSize = '12px';
+    } else if (preferences.fontSize === 'large') {
+      document.documentElement.style.fontSize = '16px';
+    } else {
+      document.documentElement.style.fontSize = '14px';
+    }
+
+    const applyTheme = () => {
+      const isDark =
+        preferences.theme === 'dark' ||
+        (preferences.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    };
+
+    applyTheme();
+
+    if (preferences.theme === 'system') {
+      const media = window.matchMedia('(prefers-color-scheme: dark)');
+      const listener = () => applyTheme();
+      media.addEventListener('change', listener);
+      return () => media.removeEventListener('change', listener);
+    }
+  }, [preferences]);
 
   // Start with a clean blank canvas on launch
   const [currentXml, setCurrentXml] = useState<string>('');

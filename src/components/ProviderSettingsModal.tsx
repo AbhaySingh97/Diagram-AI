@@ -189,6 +189,18 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
     setTesting(false);
   };
 
+  const handleThemeChange = (theme: AppTheme) => {
+    const updated = { ...prefsForm, theme };
+    setPrefsForm(updated);
+    onSavePreferences(updated);
+  };
+
+  const handleFontSizeChange = (fontSize: FontSizeSetting) => {
+    const updated = { ...prefsForm, fontSize };
+    setPrefsForm(updated);
+    onSavePreferences(updated);
+  };
+
   const handleSave = () => {
     onSaveConfig(form);
     onSavePreferences(prefsForm);
@@ -198,35 +210,35 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   const currentPreset = PROVIDER_PRESETS[form.provider];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 select-none">
-      <div className="w-full max-w-xl bg-white border border-slate-200 rounded-lg flex flex-col shadow-xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none">
+      <div className="w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-col shadow-xl overflow-hidden transition-colors">
         {/* Header */}
-        <div className="h-12 px-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div className="h-12 px-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/80">
           <div className="flex items-center space-x-2">
-            <Settings className="w-4 h-4 text-slate-700" />
+            <Settings className="w-4 h-4 text-slate-700 dark:text-slate-300" />
             <div className="flex items-center space-x-1.5">
-              <h2 className="text-xs font-semibold text-slate-900">Settings &amp; Preferences</h2>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 text-slate-600 rounded">v1.0.2</span>
+              <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">Settings &amp; Preferences</h2>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded">v1.0.3</span>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-200 transition"
+            className="p-1 rounded text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 bg-slate-100/60 px-4 pt-1.5 gap-2">
+        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-950 px-4 pt-1.5 gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('ai')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition ${
               activeTab === 'ai'
-                ? 'border-[#29b5e8] text-[#0284c7] bg-white rounded-t'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-[#29b5e8] text-[#0284c7] dark:text-[#38bdf8] bg-white dark:bg-slate-900 rounded-t'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <Server className="w-3.5 h-3.5" />
@@ -238,8 +250,8 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
             onClick={() => setActiveTab('appearance')}
             className={`flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition ${
               activeTab === 'appearance'
-                ? 'border-[#29b5e8] text-[#0284c7] bg-white rounded-t'
-                : 'border-transparent text-slate-600 hover:text-slate-900'
+                ? 'border-[#29b5e8] text-[#0284c7] dark:text-[#38bdf8] bg-white dark:bg-slate-900 rounded-t'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <Palette className="w-3.5 h-3.5" />
@@ -252,16 +264,16 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
           {activeTab === 'ai' && (
             <>
               {/* Auto-Detect Banner */}
-              <div className="p-3 rounded bg-slate-50 border border-slate-200 flex items-center justify-between">
+              <div className="p-3 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-medium text-slate-900">Local Model Auto-Detection</p>
-                  <p className="text-[11px] text-slate-500">Scans LM Studio &amp; Ollama for active models</p>
+                  <p className="text-xs font-medium text-slate-900 dark:text-slate-100">Local Model Auto-Detection</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Scans LM Studio &amp; Ollama for active models</p>
                 </div>
                 <button
                   type="button"
                   onClick={handleAutoDetect}
                   disabled={detecting}
-                  className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition shrink-0"
+                  className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 transition shrink-0"
                 >
                   {detecting ? <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" /> : <RefreshCw className="w-3.5 h-3.5 text-slate-500" />}
                   <span>{detecting ? 'Scanning...' : 'Auto-Detect'}</span>
@@ -270,7 +282,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
 
               {/* Provider Selection */}
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                   <span>Select Provider</span>
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
@@ -283,8 +295,8 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                         onClick={() => handleProviderChange(p)}
                         className={`p-2 rounded text-left border transition flex flex-col justify-between ${
                           isSelected
-                            ? 'bg-slate-100 border-[#29b5e8] text-slate-900 font-medium'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            ? 'bg-slate-100 dark:bg-slate-800 border-[#29b5e8] text-slate-900 dark:text-slate-100 font-medium'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-850'
                         }`}
                       >
                         <span className="text-xs">{PROVIDER_PRESETS[p].name}</span>
@@ -295,15 +307,15 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   {currentPreset.description}
                 </p>
               </div>
 
-              {/* Base URL (if applicable) */}
+              {/* Base URL */}
               {form.provider !== 'mock' && form.provider !== 'gemini' && form.provider !== 'anthropic' && (
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 flex items-center justify-between">
+                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center justify-between">
                     <span>API Base URL</span>
                     <span className="text-[10px] text-slate-400 font-mono">OpenAI-compatible</span>
                   </label>
@@ -315,7 +327,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       loadDiscoveredModels(e.target.value);
                     }}
                     placeholder="http://localhost:1234/v1"
-                    className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-900 font-mono focus:outline-none focus:border-[#29b5e8]"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#29b5e8]"
                   />
                 </div>
               )}
@@ -323,10 +335,10 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
               {/* Model Name */}
               {form.provider !== 'mock' && (
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 flex items-center justify-between">
+                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center justify-between">
                     <span>Model Identifier</span>
                     {detectedModels.length > 0 && (
-                      <span className="text-[10px] text-emerald-600 font-medium">
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
                         {detectedModels.length} model(s) detected
                       </span>
                     )}
@@ -337,7 +349,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       <select
                         value={form.model}
                         onChange={(e) => setForm({ ...form, model: e.target.value })}
-                        className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-900 font-mono focus:outline-none focus:border-[#29b5e8]"
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#29b5e8]"
                       >
                         {detectedModels.map((m) => (
                           <option key={m} value={m}>
@@ -356,7 +368,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                         value={form.model}
                         onChange={(e) => setForm({ ...form, model: e.target.value })}
                         placeholder={currentPreset.defaultModel}
-                        className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-900 font-mono focus:outline-none focus:border-[#29b5e8]"
+                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#29b5e8]"
                       />
 
                       {form.provider === 'openrouter' && (
@@ -370,8 +382,8 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                                 onClick={() => setForm({ ...form, model: item.id })}
                                 className={`text-[10px] px-2 py-0.5 rounded border transition ${
                                   form.model === item.id
-                                    ? 'bg-slate-200 border-[#29b5e8] text-slate-900 font-medium'
-                                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                    ? 'bg-slate-200 dark:bg-slate-800 border-[#29b5e8] text-slate-900 dark:text-slate-100 font-medium'
+                                    : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                                 }`}
                               >
                                 {item.name}
@@ -385,10 +397,10 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                 </div>
               )}
 
-              {/* API Key (if required) */}
+              {/* API Key */}
               {currentPreset.requiresKey && (
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-700 flex items-center justify-between">
+                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center justify-between">
                     <span>API Key</span>
                   </label>
                   <input
@@ -396,7 +408,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                     value={form.apiKey}
                     onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
                     placeholder={`Enter your ${currentPreset.name} API Key...`}
-                    className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-900 font-mono focus:outline-none focus:border-[#29b5e8]"
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-[#29b5e8]"
                   />
                   <p className="text-[10px] text-slate-400">
                     Key is stored locally in your browser/desktop app session.
@@ -407,8 +419,8 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
               {/* Temperature */}
               <div className="space-y-1 pt-1">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-700">Temperature</span>
-                  <span className="font-mono text-slate-600">{form.temperature}</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">Temperature</span>
+                  <span className="font-mono text-slate-600 dark:text-slate-400">{form.temperature}</span>
                 </div>
                 <input
                   type="range"
@@ -431,14 +443,14 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                 <div
                   className={`p-2.5 rounded text-xs flex items-start space-x-2 ${
                     testResult.success
-                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                      : 'bg-red-50 border border-red-200 text-red-800'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-300'
                   }`}
                 >
                   {testResult.success ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   ) : (
-                    <AlertCircle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5" />
+                    <AlertCircle className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
                   )}
                   <span className="leading-tight">{testResult.message}</span>
                 </div>
@@ -450,7 +462,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
             <div className="space-y-5">
               {/* Color Theme Selector */}
               <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-700 flex items-center space-x-1.5">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
                   <Sun className="w-3.5 h-3.5 text-slate-500" />
                   <span>Color Theme</span>
                 </label>
@@ -466,15 +478,15 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       <button
                         key={t.id}
                         type="button"
-                        onClick={() => setPrefsForm({ ...prefsForm, theme: t.id as AppTheme })}
+                        onClick={() => handleThemeChange(t.id as AppTheme)}
                         className={`p-3 rounded-lg border text-left transition flex flex-col justify-between ${
                           isSelected
-                            ? 'bg-slate-100 border-[#29b5e8] text-slate-900 font-medium ring-1 ring-[#29b5e8]'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            ? 'bg-slate-100 dark:bg-slate-800 border-[#29b5e8] text-slate-900 dark:text-slate-100 font-medium ring-1 ring-[#29b5e8]'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-850'
                         }`}
                       >
                         <div className="flex items-center space-x-2 mb-1">
-                          <Icon className={`w-4 h-4 ${isSelected ? 'text-[#0284c7]' : 'text-slate-500'}`} />
+                          <Icon className={`w-4 h-4 ${isSelected ? 'text-[#0284c7] dark:text-[#38bdf8]' : 'text-slate-500'}`} />
                           <span className="text-xs font-medium">{t.label}</span>
                         </div>
                         <span className="text-[10px] text-slate-400">{t.desc}</span>
@@ -486,7 +498,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
 
               {/* UI Font Size / Scaling */}
               <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-700 flex items-center space-x-1.5">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300 flex items-center space-x-1.5">
                   <Type className="w-3.5 h-3.5 text-slate-500" />
                   <span>UI Font Size &amp; Scaling</span>
                 </label>
@@ -501,16 +513,16 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       <button
                         key={f.id}
                         type="button"
-                        onClick={() => setPrefsForm({ ...prefsForm, fontSize: f.id as FontSizeSetting })}
+                        onClick={() => handleFontSizeChange(f.id as FontSizeSetting)}
                         className={`p-3 rounded-lg border text-left transition flex flex-col justify-between ${
                           isSelected
-                            ? 'bg-slate-100 border-[#29b5e8] text-slate-900 font-medium ring-1 ring-[#29b5e8]'
-                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                            ? 'bg-slate-100 dark:bg-slate-800 border-[#29b5e8] text-slate-900 dark:text-slate-100 font-medium ring-1 ring-[#29b5e8]'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-850'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-xs font-medium">{f.label}</span>
-                          <span className="text-[10px] font-mono text-slate-500 bg-slate-200 px-1 py-0.2 rounded">
+                          <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-slate-200 dark:bg-slate-800 px-1 py-0.2 rounded">
                             {f.sample}
                           </span>
                         </div>
@@ -522,17 +534,17 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
               </div>
 
               {/* App Version & Auto-Update Card */}
-              <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold text-slate-800">Diagram AI Desktop</p>
-                    <p className="text-[11px] text-slate-500">Version 1.0.1 • Auto-updates enabled</p>
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Diagram AI Desktop</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Version 1.0.3 • Auto-updates enabled</p>
                   </div>
                   <a
                     href="https://github.com/AbhaySingh97/Diagram-AI"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center space-x-1 text-xs text-[#0284c7] hover:underline"
+                    className="flex items-center space-x-1 text-xs text-[#0284c7] dark:text-[#38bdf8] hover:underline"
                   >
                     <span>GitHub Releases</span>
                     <ExternalLink className="w-3 h-3" />
@@ -547,13 +559,13 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="h-12 px-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="h-12 px-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex items-center justify-between">
           {activeTab === 'ai' ? (
             <button
               type="button"
               onClick={handleTest}
               disabled={testing}
-              className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition"
+              className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition"
             >
               {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" /> : <Server className="w-3.5 h-3.5 text-slate-500" />}
               <span>{testing ? 'Testing...' : 'Test Connection'}</span>
@@ -565,7 +577,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
           <div className="flex items-center space-x-2">
             <button
               onClick={onClose}
-              className="px-3 py-1 rounded text-xs font-normal text-slate-600 hover:text-slate-900 hover:bg-slate-200 transition"
+              className="px-3 py-1 rounded text-xs font-normal text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-800 transition"
             >
               Cancel
             </button>
@@ -581,4 +593,5 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
     </div>
   );
 };
+
 
