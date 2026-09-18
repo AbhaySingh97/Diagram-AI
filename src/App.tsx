@@ -9,6 +9,7 @@ import { TemplateGallery } from './components/TemplateGallery';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { HistoryDrawerModal } from './components/HistoryDrawerModal';
 import { CloudDiagramsModal } from './components/CloudDiagramsModal';
+import { WelcomePage } from './components/WelcomePage';
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
@@ -166,6 +167,7 @@ export function App() {
 
   // Firebase Authentication & Cloud Sync States
   const [user, setUser] = useState<User | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [cloudDiagramCount, setCloudDiagramCount] = useState<number>(0);
   const [syncStatus, setSyncStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -174,6 +176,7 @@ export function App() {
   useEffect(() => {
     const unsubscribe = subscribeToAuth((currentUser) => {
       setUser(currentUser);
+      setIsAuthLoading(false); // Auth state resolved — stop showing loading screen
       if (currentUser) {
         fetchUserDiagrams(currentUser.uid).then((list) => {
           setCloudDiagramCount(list.length);
@@ -521,6 +524,31 @@ export function App() {
     };
     reader.readAsText(file);
   };
+
+  // ── Auth Gate ──────────────────────────────────────────────
+  // Show a full-screen spinner while Firebase resolves auth state
+  if (isAuthLoading) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-slate-50 dark:bg-[#0d0d0f]">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-xl animate-pulse">
+            <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" />
+            </svg>
+          </div>
+          <svg className="w-6 h-6 animate-spin text-indigo-400" viewBox="0 0 24 24" fill="none">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
+        </div>
+      </div>
+    );
+  }
+
+  // Show Welcome/Login page if user is not signed in
+  if (!user) {
+    return <WelcomePage />;
+  }
 
   return (
     <div className="flex flex-col h-screen w-screen bg-slate-50 text-slate-800 dark:bg-black dark:text-[#f5f5f7] overflow-hidden select-none transition-colors">
