@@ -519,6 +519,22 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
               </div>
 
+              {/* Razorpay Test Mode Helper Tip */}
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-300 flex items-start gap-3">
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold text-amber-200">
+                    💡 Razorpay Test Mode Guide (Why Real Phone UPI QR Shows &quot;Technical Issue&quot;):
+                  </p>
+                  <p className="text-slate-300 text-[11px] leading-relaxed">
+                    You are currently using <strong>Razorpay Test Mode (Sandbox)</strong>. Real bank apps (GPay, PhonePe, Paytm) reject test QR codes because no real bank transaction exists on the live NPCI switch.
+                  </p>
+                  <p className="text-slate-300 text-[11px] leading-relaxed">
+                    👉 <strong>To test payment completion:</strong> In the Razorpay modal, select <strong>Netbanking</strong> (pick any bank like HDFC/SBI) or <strong>Card</strong> (Card: <code className="text-amber-300 bg-black/40 px-1 py-0.5 rounded font-mono">4111 1111 1111 1111</code>) and click the green <strong>&quot;Success&quot;</strong> button! Or use the <strong>Quick Test</strong> buttons at the top.
+                  </p>
+                </div>
+              </div>
+
               {/* Security Banner */}
               <div className="p-4 rounded-xl bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] text-xs text-slate-500 dark:text-slate-400 flex items-center gap-3">
                 <ShieldCheck className="w-5 h-5 text-indigo-500 shrink-0" />
