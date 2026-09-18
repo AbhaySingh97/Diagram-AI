@@ -34,6 +34,14 @@ export function App() {
         if (parsed.model === 'nvidia/nemotron-3.5-lightning:free' || parsed.model === 'openrouter/free') {
           parsed.model = 'meta-llama/llama-3.3-70b-instruct:free';
         }
+        if (
+          parsed.model === 'gemma2-9b-it' ||
+          parsed.model === 'mixtral-8x7b-32768' ||
+          parsed.model === 'llama3-8b-8192' ||
+          parsed.model === 'llama3-70b-8192'
+        ) {
+          parsed.model = 'llama-3.1-8b-instant';
+        }
         return parsed;
       }
       return DEFAULT_CONFIG;

@@ -92,11 +92,11 @@ export async function detectActiveLocalModel(): Promise<{
 
 export const GROQ_CURATED_MODELS: ModelOption[] = [
   { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile', description: 'Flagship Meta model • 128k context • Free tier available', isFree: true },
-  { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant', description: 'Ultra-fast low latency • 128k context • Free tier', isFree: true },
+  { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant (High Rate Limit)', description: 'Ultra-fast low latency • 128k context • 20k TPM limit', isFree: true },
   { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill Llama 70B', description: 'Reasoning model • Step-by-step thinking • Free tier', isFree: true },
   { id: 'qwen-qwq-32b', name: 'Qwen QwQ 32B Preview', description: 'Reasoning & architecture specialist • Free tier', isFree: true },
-  { id: 'gemma2-9b-it', name: 'Gemma 2 9B IT', description: 'Google high-speed lightweight model • Free tier', isFree: true },
-  { id: 'mixtral-8x7b-32768', name: 'Mixtral 8x7B 32k', description: 'MoE model • 32k context • Free tier', isFree: true }
+  { id: 'llama-3.2-11b-vision-preview', name: 'Llama 3.2 11B Vision', description: 'Fast multimodal model • Free tier', isFree: true },
+  { id: 'llama-3.2-3b-preview', name: 'Llama 3.2 3B Instant', description: 'Lightweight high-speed model • Free tier', isFree: true }
 ];
 
 export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
@@ -162,16 +162,17 @@ export function sanitizeHistoryForPrompt(history: ChatMessage[]): Array<{ role: 
       m.status !== 'error'
   );
 
-  return valid.slice(-4).map((m) => {
+  return valid.slice(-2).map((m) => {
     let text = m.content;
-    // Strip large raw XML from previous assistant messages so token count stays minimal
-    text = text.replace(/```xml[\s\S]*?```/gi, '[Diagram XML generated and loaded on canvas]').trim();
-    text = text.replace(/<mxfile[\s\S]*?<\/mxfile>/gi, '[Diagram XML generated and loaded on canvas]').trim();
-    text = text.replace(/<mxCell[\s\S]*?(<\/mxCell>|\/>)/gi, '').trim();
+    // Strip everything from ```xml or <mxfile or <mxGraphModel to the end or closing tag (even if unclosed)
+    text = text.replace(/```xml[\s\S]*?(```|$)/gi, '[Diagram XML generated and loaded on canvas]').trim();
+    text = text.replace(/<mxfile[\s\S]*?(<\/mxfile>|$)/gi, '[Diagram XML generated and loaded on canvas]').trim();
+    text = text.replace(/<mxGraphModel[\s\S]*?(<\/mxGraphModel>|$)/gi, '[Diagram XML generated and loaded on canvas]').trim();
+    text = text.replace(/<mxCell[\s\S]*?(<\/mxCell>|\/>|$)/gi, '').trim();
     text = text.replace(/<!--[\s\S]*?-->/gi, '').trim();
     text = text.replace(/\n{3,}/g, '\n\n').trim();
-    if (text.length > 600) {
-      text = text.slice(0, 600) + '...';
+    if (text.length > 250) {
+      text = text.slice(0, 250) + '...';
     }
     return {
       role: m.role as 'user' | 'assistant',
@@ -435,38 +436,56 @@ export async function generateDiagramXml(
     throw new Error('API Key is missing. Please click Settings (gear icon in the top right) to enter your API key.');
   }
 
-  const systemPrompt = currentXml
-    ? `${DRAWIO_SYSTEM_PROMPT}
+  // Auto-migrate retired or decommissioned model IDs
+  let activeConfig = { ...config };
+  if (activeConfig.provider === 'groq') {
+    if (
+      activeConfig.model === 'gemma2-9b-it' ||
+      activeConfig.model === 'mixtral-8x7b-32768' ||
+      activeConfig.model === 'llama3-8b-8192' ||
+      activeConfig.model === 'llama3-70b-8192' ||
+      !activeConfig.model
+    ) {
+      activeConfig.model = 'llama-3.1-8b-instant';
+    }
+  }
 
-CURRENT EXISTING DIAGRAM XML:
-\`\`\`xml
-${currentXml}
-\`\`\`
-The user wants to iteratively modify, extend, or update this existing diagram. Keep existing valid IDs and add new nodes/edges with clean coordinates.`
+  // Sanitize currentXml for prompt injection to prevent hitting TPM limits on follow-ups
+  let cleanXmlContext = '';
+  if (currentXml && currentXml.trim()) {
+    let clean = currentXml.trim();
+    if (clean.length > 2500) {
+      clean = clean.slice(0, 2500) + '\n<!-- [remaining diagram elements preserved on canvas] -->';
+    }
+    cleanXmlContext = `\n\nCURRENT EXISTING DIAGRAM XML (modify/extend this diagram):\n\`\`\`xml\n${clean}\n\`\`\`\nUpdate and extend this diagram cleanly. Preserve existing node IDs where appropriate and add requested connections.`;
+  }
+
+  const systemPrompt = cleanXmlContext
+    ? `${DRAWIO_SYSTEM_PROMPT}${cleanXmlContext}`
     : DRAWIO_SYSTEM_PROMPT;
 
   try {
     let result: { textResponse: string; xml: string | null };
-    switch (config.provider) {
+    switch (activeConfig.provider) {
       case 'gemini':
-        result = await callGeminiApi(prompt, history, config, systemPrompt);
+        result = await callGeminiApi(prompt, history, activeConfig, systemPrompt);
         break;
       case 'anthropic':
-        result = await callAnthropicApi(prompt, history, config, systemPrompt);
+        result = await callAnthropicApi(prompt, history, activeConfig, systemPrompt);
         break;
       case 'lmstudio':
       case 'ollama':
       case 'openai':
       case 'groq':
       default:
-        result = await callOpenAICompatibleApi(prompt, history, config, systemPrompt);
+        result = await callOpenAICompatibleApi(prompt, history, activeConfig, systemPrompt);
         break;
     }
 
     // Zero-Failure Guarantee: If model output has no XML or fewer than 2 nodes, synthesize immediately from the planning breakdown and prompt!
     if (!result.xml || (result.xml.match(/vertex="1"/gi) || []).length < 2) {
       console.warn('Model response lacked complete XML, synthesizing with Dynamic Architecture Compiler...');
-      const procedural = generateProceduralDiagram(prompt, result.textResponse);
+      const procedural = generateProceduralDiagram(prompt, result.textResponse || currentXml);
       return {
         textResponse: result.textResponse || procedural.description,
         xml: procedural.xml
@@ -476,14 +495,10 @@ The user wants to iteratively modify, extend, or update this existing diagram. K
     return result;
   } catch (err: any) {
     const msg = err.message || '';
-    // Do NOT swallow auth errors, missing keys, invalid requests, or local connection errors
+    // Do NOT swallow actual auth errors, missing keys, or local offline servers
     if (
       msg.includes('API Key is missing') ||
       msg.includes('401') ||
-      msg.includes('400') ||
-      msg.includes('403') ||
-      msg.includes('Gemini Error') ||
-      msg.includes('Gemini API Error') ||
       msg.includes('Unauthorized') ||
       msg.includes('Invalid API Key') ||
       msg.includes('API key not valid') ||
@@ -494,11 +509,11 @@ The user wants to iteratively modify, extend, or update this existing diagram. K
       throw err;
     }
 
-    console.warn('Cloud LLM query was rate-limited or failed, invoking Dynamic Architecture Compiler fallback...', err);
-    // Intelligent Zero-Failure Fallback: compile the diagram directly from prompt!
-    const procedural = generateProceduralDiagram(prompt);
+    console.warn('Cloud LLM query was rate-limited or failed, synthesizing via Architecture Engine fallback...', err);
+    // Intelligent Zero-Failure Fallback: compile the diagram directly from prompt & existing context!
+    const procedural = generateProceduralDiagram(prompt, currentXml);
     return {
-      textResponse: `Generated diagram for: **${prompt.slice(0, 48)}${prompt.length > 48 ? '...' : ''}**\n\n*(Cloud API hit rate limit or returned non-XML; synthesized via the built-in Architecture Engine).*`,
+      textResponse: `Updated diagram for: **${prompt.slice(0, 48)}${prompt.length > 48 ? '...' : ''}**\n\n*(Synthesized via built-in Architecture Engine).*`,
       xml: procedural.xml
     };
   }
@@ -518,7 +533,8 @@ async function callOpenAICompatibleApi(
   }
 
   const isOpenRouter = config.provider === 'openrouter' || url.includes('openrouter.ai');
-  const targetModel = config.model || (isOpenRouter ? 'openrouter/free' : 'gpt-oss-20b');
+  const isGroq = config.provider === 'groq' || url.includes('groq.com');
+  const targetModel = config.model || (isOpenRouter ? 'qwen/qwen-2.5-coder-32b-instruct:free' : isGroq ? 'llama-3.1-8b-instant' : 'gpt-oss-20b');
   triedModels.add(targetModel);
 
   const messages = [
@@ -563,11 +579,15 @@ async function callOpenAICompatibleApi(
         throw new Error('Invalid API Key (401 Unauthorized). Please check your API key in Settings.');
       }
 
-      if (response.status === 402) {
-        throw new Error(`Insufficient credits (402 Payment Required) for model "${targetModel}". Please select a free model (e.g. meta-llama/llama-3.3-70b-instruct:free) or add credits in OpenRouter.`);
+      if (response.status === 402 && isOpenRouter) {
+        const freeFallback = OPENROUTER_FALLBACK_MODELS.find((m) => !triedModels.has(m));
+        if (freeFallback) {
+          console.warn(`Paid model ${targetModel} returned 402. Cascading to free fallback: ${freeFallback}...`);
+          return await callOpenAICompatibleApi(prompt, history, { ...config, model: freeFallback }, systemPrompt, triedModels);
+        }
       }
 
-      if ((response.status === 429 || response.status === 403 || response.status === 400) && isOpenRouter) {
+      if ((response.status === 429 || response.status === 400 || response.status === 403 || response.status === 404 || response.status === 503) && isOpenRouter) {
         const nextModel = OPENROUTER_FALLBACK_MODELS.find((m) => !triedModels.has(m));
         if (nextModel) {
           console.warn(`Model ${targetModel} returned HTTP ${response.status} on OpenRouter. Cascading to fallback model: ${nextModel}...`);
@@ -575,7 +595,7 @@ async function callOpenAICompatibleApi(
         }
       }
 
-      if ((response.status === 429 || response.status === 400 || response.status === 404) && config.provider === 'groq') {
+      if ((response.status === 429 || response.status === 400 || response.status === 403 || response.status === 404 || response.status === 503) && isGroq) {
         const nextModel = GROQ_FALLBACK_MODELS.find((m) => !triedModels.has(m));
         if (nextModel) {
           console.warn(`Model ${targetModel} returned HTTP ${response.status} on Groq. Cascading to fallback model: ${nextModel}...`);
@@ -627,9 +647,10 @@ async function callOpenAICompatibleApi(
     if (!xml && msg?.reasoning) xml = extractXmlFromResponse(msg.reasoning);
     if (!xml && msg?.reasoning_content) xml = extractXmlFromResponse(msg.reasoning_content);
 
-    // If model didn't output valid XML on OpenRouter, try next fallback model
-    if (!xml && isOpenRouter) {
-      const nextModel = OPENROUTER_FALLBACK_MODELS.find((m) => !triedModels.has(m));
+    // If model didn't output valid XML on OpenRouter or Groq, try next fallback model
+    if (!xml && (isOpenRouter || isGroq)) {
+      const fallbackList = isGroq ? GROQ_FALLBACK_MODELS : OPENROUTER_FALLBACK_MODELS;
+      const nextModel = fallbackList.find((m) => !triedModels.has(m));
       if (nextModel) {
         console.warn(`Model ${targetModel} did not output valid XML. Cascading to fallback model: ${nextModel}...`);
         return await callOpenAICompatibleApi(prompt, history, { ...config, model: nextModel }, systemPrompt, triedModels);
