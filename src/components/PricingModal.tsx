@@ -119,7 +119,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         name: 'Diagram AI',
         description: `${planType} Plan Subscription (₹${Math.round(orderData.amount / 100)}/month)`,
         image: 'https://cdn-icons-png.flaticon.com/512/2103/2103633.png',
-        order_id: orderData.orderId,
         handler: async (response: any) => {
           try {
             setLoadingPlan(planType);
@@ -166,6 +165,10 @@ export const PricingModal: React.FC<PricingModalProps> = ({
           }
         }
       };
+
+      if (orderData.orderId && orderData.orderId.startsWith('order_')) {
+        options.order_id = orderData.orderId;
+      }
 
       const razorpayWindow = new (window as any).Razorpay(options);
       razorpayWindow.on('payment.failed', function (resp: any) {

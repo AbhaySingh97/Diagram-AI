@@ -1,9 +1,14 @@
-/**
- * apiClient.ts
- * Frontend API client communicating with backend Auth, Entitlement & Razorpay engine.
- */
+const getApiBaseUrl = (): string => {
+  if (import.meta.env.VITE_BACKEND_URL) {
+    return import.meta.env.VITE_BACKEND_URL;
+  }
+  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+    return ''; // Same-origin relative path for Vercel deployment
+  }
+  return 'http://localhost:4000';
+};
 
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:4000';
+const API_BASE_URL = getApiBaseUrl();
 
 export interface UserEntitlementResponse {
   user_id: string;
