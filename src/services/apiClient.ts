@@ -74,6 +74,21 @@ export async function apiRequest<T = any>(
     headers
   });
 
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    if (!res.ok) {
+      const error: any = new Error(`API returned status ${res.status}`);
+      error.status = res.status;
+      throw error;
+    }
+    const text = await res.text();
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      return {} as T;
+    }
+  }
+
   const data = await res.json();
 
   if (!res.ok) {
