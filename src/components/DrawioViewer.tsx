@@ -75,9 +75,9 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
               config: {
                 defaultEdgeStyle: { edgeStyle: 'orthogonalEdgeStyle', rounded: 1 },
                 darkMode: isDarkRef.current,
-                sidebar: false,
-                format: false,
-                libraries: false
+                sidebar: true,
+                format: true,
+                libraries: true
               }
             }),
             '*'
@@ -114,8 +114,8 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
     sendXmlToIframe(xml || BLANK_DIAGRAM_XML);
   }, [xml, loadKey, sendXmlToIframe]);
 
-  // Draw.io embed URL: libraries=0 and format=0 keep Shapes & Format floating panels closed by default
-  const embedUrl = `https://embed.diagrams.net/?embed=1&ui=min&spin=1&proto=json&configure=1&noSaveBtn=1&noExitBtn=1&libraries=0&format=0&sidebar=0&dark=${isDark ? '1' : '0'}`;
+  // Draw.io embed URL: ui=atlas enables full editing tools, shapes library, and format panel
+  const embedUrl = `https://embed.diagrams.net/?embed=1&ui=atlas&spin=1&proto=json&configure=1&noSaveBtn=1&noExitBtn=1&libraries=1&format=1&sidebar=1&dark=${isDark ? '1' : '0'}`;
 
   const isEmpty = !xml || !xml.trim();
 
