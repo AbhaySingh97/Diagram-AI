@@ -39,34 +39,30 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
   });
 
   // Helper to post message to the diagrams.net iframe
-  const sendXmlToIframe = useCallback((xmlData: string) => {
-    const iframe = iframeRef.current;
-    if (!iframe?.contentWindow) return;
+  const sendXmlToIframe = useCallback((rawXmlData: string) => {
+    if (!iframeRef.current?.contentWindow) return;
 
-    const cleanXml = repairAndValidateXml(xmlData);
-    if (!cleanXml) return;
+    const dataToLoad = rawXmlData?.trim() ? rawXmlData : BLANK_DIAGRAM_XML;
+    const xmlData = repairAndValidateXml(dataToLoad);
+    if (!xmlData.includes('<mxfile') && !xmlData.includes('<mxGraphModel')) return;
 
     loadingLockRef.current = true;
-    lastLoadedXmlRef.current = cleanXml;
+    lastLoadedXmlRef.current = xmlData;
 
-    try {
-      iframe.contentWindow.postMessage(
-        JSON.stringify({
-          action: 'load',
-          autosave: 1,
-          xml: cleanXml,
-          saveAndExit: '0',
-          modified: '1'
-        }),
+    const postLoad = () => {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ action: 'load', xml: xmlData, autosave: 1 }),
         '*'
       );
-    } catch {
-      // Ignored
-    } finally {
-      setTimeout(() => {
-        loadingLockRef.current = false;
-      }, 500);
-    }
+    };
+
+    postLoad();
+    setTimeout(postLoad, 80);
+    setTimeout(postLoad, 250);
+    setTimeout(postLoad, 600);
+    setTimeout(() => {
+      loadingLockRef.current = false;
+    }, 2200);
   }, []);
 
   // Set up message listener for Draw.io iframe communication
@@ -81,20 +77,37 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
         return;
       }
 
-      if (msg.event === 'init') {
-        isReadyRef.current = true;
-        const initialXml = xmlRef.current || BLANK_DIAGRAM_XML;
-        sendXmlToIframe(initialXml);
+      if (msg.event === 'configure') {
+        iframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({
+            action: 'configure',
+            config: {
+              defaultEdgeStyle: { edgeStyle: 'orthogonalEdgeStyle', rounded: 1 },
+              darkMode: isDarkRef.current,
+              sidebar: true,
+              format: true,
+              libraries: true
+            }
+          }),
+          '*'
+        );
       }
 
-      if (msg.event === 'autosave' || msg.event === 'save') {
+      if (msg.event === 'init') {
+        isReadyRef.current = true;
+        sendXmlToIframe(xmlRef.current || BLANK_DIAGRAM_XML);
+      }
+
+      if ((msg.event === 'autosave' || msg.event === 'save') && msg.xml) {
         if (loadingLockRef.current) return;
 
-        const incomingXml: string = msg.xml || '';
-        if (!incomingXml || incomingXml === lastLoadedXmlRef.current) return;
+        const vertexCount = (msg.xml.match(/vertex="1"/g) || []).length;
+        if (vertexCount === 0 && xmlRef.current) return;
 
-        lastLoadedXmlRef.current = incomingXml;
-        onXmlUpdatedRef.current?.(incomingXml);
+        if (msg.xml !== lastLoadedXmlRef.current) {
+          lastLoadedXmlRef.current = msg.xml;
+          onXmlUpdatedRef.current?.(msg.xml);
+        }
       }
     };
 
