@@ -1031,6 +1031,7 @@ export function App() {
             </div>
 
             <ChatSidebar
+              config={config}
               width={sidebarWidth}
               messages={messages}
               isGenerating={isGenerating}

@@ -15,14 +15,16 @@ import {
   Check,
   Bot,
   Terminal,
-  ArrowRight
+  ArrowRight,
+  Key
 } from 'lucide-react';
-import type { ChatMessage, PlanType } from '../types';
+import type { ChatMessage, PlanType, LLMConfig } from '../types';
 import { QUICK_PROMPTS } from '../services/promptTemplates';
 import { cleanAssistantChatResponse } from '../services/xmlParser';
 import { copyToClipboard } from '../services/shareService';
 
 interface ChatSidebarProps {
+  config?: LLMConfig;
   width?: number;
   messages: ChatMessage[];
   isGenerating: boolean;
@@ -150,6 +152,7 @@ function formatMarkdownContent(text: string): React.ReactNode {
 }
 
 export const ChatSidebar: React.FC<ChatSidebarProps> = ({
+  config,
   width = 380,
   messages,
   isGenerating,
@@ -375,6 +378,47 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
       {/* Messages Stream */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 select-text bg-[#18181b] dark:bg-[#121214]">
+        
+        {/* Free API Key Connection Notice */}
+        {!config?.apiKey && config?.provider !== 'mock' && config?.provider !== 'ollama' && config?.provider !== 'lmstudio' && (
+          <div className="p-3.5 rounded-2xl bg-indigo-950/60 border border-indigo-500/40 shadow-lg space-y-2.5 animate-in fade-in">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-300">
+                <Key className="w-4 h-4 text-cyan-400" />
+                <span>Connect Your Free API Key</span>
+              </div>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold">
+                100% Free
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Diagram AI connects directly to <strong>Google Gemini</strong>, <strong>Groq</strong>, or <strong>OpenRouter</strong>. Paste your free key in Settings to begin creating architecture diagrams.
+            </p>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-indigo-900/30 cursor-pointer active:scale-95"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Open Settings (Add Key)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onSwitchToDemo}
+                className="py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs border border-zinc-700/80 transition flex items-center gap-1.5 cursor-pointer"
+                title="Try offline demo mode without API key"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-400" />
+                <span>Demo</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {messages.length === 0 ? (
           <div className="h-full flex flex-col justify-between py-1">
             <div className="space-y-2 my-auto p-3 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">

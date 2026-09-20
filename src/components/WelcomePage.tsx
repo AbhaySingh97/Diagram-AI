@@ -33,7 +33,10 @@ import {
   Workflow,
   CheckCircle2,
   Boxes,
-  Code2
+  Code2,
+  Key,
+  ExternalLink,
+  ShieldCheck
 } from 'lucide-react';
 
 interface DiagramPreset {
@@ -812,6 +815,223 @@ export function WelcomePage() {
         </div>
 
       </main>
+
+      {/* ── 2.5 Free API Keys Guide: How to Connect & Use ── */}
+      <section id="free-api-keys" className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-12 py-12 sm:py-16 border-t border-white/[0.08]">
+        
+        {/* Section Header */}
+        <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-12">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold uppercase tracking-wider mb-4 shadow-[0_0_15px_rgba(6,182,212,0.2)]">
+            <Key className="w-3.5 h-3.5 text-cyan-400" />
+            <span>100% Free AI Keys • Bring Your Own Key</span>
+          </div>
+
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white leading-tight">
+            How It Works with <br />
+            <span className="bg-gradient-to-r from-cyan-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
+              Free API Keys from Leading Providers
+            </span>
+          </h2>
+
+          <p className="text-sm sm:text-base text-slate-300 mt-4 leading-relaxed max-w-2xl">
+            Diagram AI runs with a transparent <strong>Bring Your Own Key (BYOK)</strong> architecture. You don&apos;t pay us for AI tokens! Simply connect a <strong>100% free API key</strong> from Google Gemini, Groq, or OpenRouter to get unlimited, ultra-fast diagrams.
+          </p>
+        </div>
+
+        {/* 3 Major Free Providers Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+          
+          {/* Provider 1: Google Gemini */}
+          <div className="p-6 rounded-3xl bg-[#080d1e] border border-cyan-500/30 shadow-[0_10px_35px_rgba(6,182,212,0.1)] flex flex-col justify-between relative overflow-hidden group hover:border-cyan-400 transition-all duration-300">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-cyan-500/10 rounded-full blur-2xl pointer-events-none" />
+
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-[0_0_20px_rgba(6,182,212,0.2)]">
+                  <Sparkles className="w-6 h-6" />
+                </div>
+                <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                  15 Req/Min Free
+                </span>
+              </div>
+
+              <h3 className="text-xl font-bold text-white mb-1">Google Gemini</h3>
+              <p className="text-xs font-mono text-cyan-400 mb-3">Google AI Studio • Recommended</p>
+              
+              <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                Exceptional multi-turn reasoning and complex system architecture design. Supports <strong>Gemini 2.5 Flash</strong> and <strong>Gemini 2.5 Pro</strong> for rich topologies.
+              </p>
+
+              <div className="space-y-1.5 text-[11px] text-slate-400 font-mono mb-6">
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>No credit card required</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Free 15 RPM / 1M tokens/day</span>
+                </div>
+              </div>
+            </div>
+
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-4 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 hover:border-cyan-400 text-cyan-300 font-bold text-xs flex items-center justify-center gap-2 transition active:scale-98 shadow-xs"
+            >
+              <span>Get Free Google Key</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          {/* Provider 2: Groq Cloud */}
+          <div className="p-6 rounded-3xl bg-[#080d1e] border border-indigo-500/30 shadow-[0_10px_35px_rgba(99,102,241,0.1)] flex flex-col justify-between relative overflow-hidden group hover:border-indigo-400 transition-all duration-300">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
+
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.2)]">
+                  <Zap className="w-6 h-6" />
+                </div>
+                <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+                  300+ Tokens/Sec Free
+                </span>
+              </div>
+
+              <h3 className="text-xl font-bold text-white mb-1">Groq Cloud</h3>
+              <p className="text-xs font-mono text-indigo-400 mb-3">Ultra-Fast LPU Inference</p>
+              
+              <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                Generates full Draw.io diagrams in under 1 second using <strong>Llama 3.3 70B</strong> and <strong>DeepSeek R1</strong> with zero queue delay.
+              </p>
+
+              <div className="space-y-1.5 text-[11px] text-slate-400 font-mono mb-6">
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Instant 1-second generation</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Generous free developer tier</span>
+                </div>
+              </div>
+            </div>
+
+            <a
+              href="https://console.groq.com/keys"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-4 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/40 hover:border-indigo-400 text-indigo-300 font-bold text-xs flex items-center justify-center gap-2 transition active:scale-98 shadow-xs"
+            >
+              <span>Get Free Groq Key</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          {/* Provider 3: OpenRouter */}
+          <div className="p-6 rounded-3xl bg-[#080d1e] border border-purple-500/30 shadow-[0_10px_35px_rgba(168,85,247,0.1)] flex flex-col justify-between relative overflow-hidden group hover:border-purple-400 transition-all duration-300">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl pointer-events-none" />
+
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <div className="w-12 h-12 rounded-2xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 shadow-[0_0_20px_rgba(168,85,247,0.2)]">
+                  <Cpu className="w-6 h-6" />
+                </div>
+                <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                  Free Models Tier
+                </span>
+              </div>
+
+              <h3 className="text-xl font-bold text-white mb-1">OpenRouter</h3>
+              <p className="text-xs font-mono text-purple-400 mb-3">Unified Multi-Model Hub</p>
+              
+              <p className="text-xs text-slate-300 leading-relaxed mb-4">
+                One free key grants access to multiple free models including <strong>Qwen 2.5 Coder 32B Free</strong>, <strong>DeepSeek R1 Free</strong>, and <strong>Llama 3.3 Free</strong>.
+              </p>
+
+              <div className="space-y-1.5 text-[11px] text-slate-400 font-mono mb-6">
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-400" />
+                  <span>Access all free open-source models</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-purple-400" />
+                  <span>Zero subscription fees</span>
+                </div>
+              </div>
+            </div>
+
+            <a
+              href="https://openrouter.ai/keys"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-4 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 hover:border-purple-400 text-purple-300 font-bold text-xs flex items-center justify-center gap-2 transition active:scale-98 shadow-xs"
+            >
+              <span>Get Free OpenRouter Key</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+        </div>
+
+        {/* 3-Step Setup Instructions Bar */}
+        <div className="rounded-3xl bg-[#090e1f] border border-slate-700/80 p-6 sm:p-8 shadow-xl">
+          <h3 className="text-lg font-bold text-white mb-6 flex items-center gap-2.5">
+            <Settings className="w-5 h-5 text-indigo-400" />
+            <span>How to Connect Your Key in 3 Easy Steps</span>
+          </h3>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <div className="flex items-start gap-4">
+              <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-mono font-bold flex items-center justify-center shrink-0 text-sm">
+                1
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white mb-1">Get Your Free Key</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Click on Google AI Studio, Groq, or OpenRouter above and copy your free API key in seconds.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-4">
+              <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-mono font-bold flex items-center justify-center shrink-0 text-sm">
+                2
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white mb-1">Open Settings in App</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Sign into Diagram AI, click the <strong>Settings (⚙️)</strong> icon in the top-right navbar, and select your provider.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-4">
+              <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-mono font-bold flex items-center justify-center shrink-0 text-sm">
+                3
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-white mb-1">Paste & Generate</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Paste your key and click <strong>Save</strong>. You now have unlimited, instant AI diagramming!
+                </p>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Privacy Guarantee footer banner */}
+          <div className="mt-6 pt-6 border-t border-slate-800 flex items-center gap-3 text-xs text-slate-400">
+            <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+            <span>
+              <strong>Private & Client-Side Secure:</strong> Your API keys remain strictly stored in your browser&apos;s local storage (<code className="text-indigo-400">localStorage</code>) and talk directly to the AI provider. Diagram AI never proxies, stores, or logs your keys.
+            </span>
+          </div>
+        </div>
+
+      </section>
 
       {/* ── 3. Full Flow Diagram / How to Use Guide ── */}
       <section id="how-to-use" className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-12 py-16 sm:py-24 border-t border-white/[0.08]">
