@@ -38,6 +38,7 @@ app.get('/health', (_req: Request, res: Response) => {
 });
 
 // API Routes Mounting
+app.use('/api', billingRoutes);
 app.use('/auth', authRoutes);
 app.use('/subscription', subscriptionRoutes);
 app.use('/billing', billingRoutes);

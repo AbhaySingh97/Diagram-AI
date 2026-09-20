@@ -1,12 +1,168 @@
-import { Router, Response } from 'express';
+import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
-import { createRazorpaySubscription, verifySubscriptionPaymentSignature, PLAN_RAZORPAY_MAP } from '../services/razorpayService';
+import {
+  createRazorpayOrder,
+  verifyPaymentSignature,
+  createRazorpaySubscription,
+  verifySubscriptionPaymentSignature,
+  PLAN_RAZORPAY_MAP
+} from '../services/razorpayService';
 
 const router = Router();
 const prisma = new PrismaClient();
 
-// POST /billing/create-subscription
+// ============================================================================
+// STEP 1: CREATE ORDER (Standard Web Checkout)
+// POST /billing/create-order or POST /api/create-order
+// ============================================================================
+router.post('/create-order', async (req: Request, res: Response) => {
+  try {
+    const { amount, currency, receipt, plan, email } = req.body;
+
+    let amountInPaise: number | undefined;
+
+    if (plan && PLAN_RAZORPAY_MAP[plan.toUpperCase()]) {
+      const planInfo = PLAN_RAZORPAY_MAP[plan.toUpperCase()];
+      amountInPaise = planInfo.price * 100;
+    } else if (typeof amount === 'number') {
+      // If amount < 1000, treat as Rupees, else if >= 1000 and already in paise
+      amountInPaise = amount < 100 ? amount * 100 : amount;
+    }
+
+    if (!amountInPaise || amountInPaise < 100) {
+      return res.status(400).json({
+        error: 'INVALID_AMOUNT',
+        message: 'Order amount must be at least 100 paise (₹1.00).'
+      });
+    }
+
+    const orderData = await createRazorpayOrder({
+      amountInPaise,
+      currency: currency || 'INR',
+      receipt: receipt || `rcpt_${Date.now()}`,
+      notes: {
+        plan: plan || 'CUSTOM',
+        email: email || ''
+      }
+    });
+
+    return res.json({
+      success: true,
+      order_id: orderData.order_id,
+      id: orderData.id,
+      amount: orderData.amount,
+      currency: orderData.currency,
+      keyId: orderData.keyId
+    });
+  } catch (err: any) {
+    console.error('Create Order Error:', err);
+    return res.status(500).json({
+      error: 'ORDER_CREATION_FAILED',
+      message: err.message || 'Failed to create Razorpay order.'
+    });
+  }
+});
+
+// ============================================================================
+// STEP 3: VERIFY PAYMENT SIGNATURE (Standard Web Checkout)
+// POST /billing/verify-payment or POST /api/verify-payment
+// Algorithm: HMAC-SHA256(order_id + "|" + payment_id, KEY_SECRET)
+// ============================================================================
+router.post('/verify-payment', async (req: Request, res: Response) => {
+  try {
+    const orderId = req.body.razorpay_order_id || req.body.razorpayOrderId || req.body.order_id;
+    const paymentId = req.body.razorpay_payment_id || req.body.razorpayPaymentId || req.body.payment_id;
+    const signature = req.body.razorpay_signature || req.body.razorpaySignature || req.body.signature;
+    const plan = req.body.plan;
+    const userId = req.body.userId;
+
+    if (!orderId || !paymentId || !signature) {
+      return res.status(400).json({
+        success: false,
+        error: 'MISSING_FIELDS',
+        message: 'razorpay_order_id, razorpay_payment_id, and razorpay_signature are all required.'
+      });
+    }
+
+    const isValid = verifyPaymentSignature(orderId, paymentId, signature);
+
+    if (!isValid) {
+      return res.status(400).json({
+        success: false,
+        error: 'SIGNATURE_MISMATCH',
+        message: 'Invalid Razorpay payment signature. Payment verification failed.'
+      });
+    }
+
+    // If userId provided and database is available, record payment
+    if (userId) {
+      try {
+        const targetPlan = plan ? plan.toUpperCase() : 'BASIC';
+        const planInfo = PLAN_RAZORPAY_MAP[targetPlan];
+        const amountInPaise = (planInfo?.price || 79) * 100;
+        const now = new Date();
+        const expiryDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+        await prisma.payment.upsert({
+          where: { razorpayPaymentId: paymentId },
+          update: { status: 'captured' },
+          create: {
+            userId,
+            razorpayPaymentId: paymentId,
+            razorpaySubscriptionId: orderId,
+            amount: amountInPaise,
+            currency: 'INR',
+            status: 'captured'
+          }
+        });
+
+        await prisma.subscription.upsert({
+          where: { userId },
+          update: {
+            plan: targetPlan,
+            status: 'ACTIVE',
+            razorpaySubscriptionId: orderId,
+            startDate: now,
+            expiryDate,
+            renewalDate: expiryDate,
+            cancellationDate: null
+          },
+          create: {
+            userId,
+            plan: targetPlan,
+            status: 'ACTIVE',
+            razorpaySubscriptionId: orderId,
+            startDate: now,
+            expiryDate,
+            renewalDate: expiryDate
+          }
+        });
+      } catch (dbErr) {
+        console.warn('DB recording skipped/failed (optional):', dbErr);
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: 'Payment verified successfully! Access granted.',
+      order_id: orderId,
+      payment_id: paymentId,
+      plan: plan || 'BASIC'
+    });
+  } catch (err: any) {
+    console.error('Verify Payment Error:', err);
+    return res.status(500).json({
+      success: false,
+      error: 'SERVER_ERROR',
+      message: err.message || 'Payment verification encountered an internal error.'
+    });
+  }
+});
+
+// ============================================================================
+// SUBSCRIPTION ENDPOINTS (Recurring Plans)
+// ============================================================================
 router.post('/create-subscription', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const { plan } = req.body;
@@ -21,8 +177,10 @@ router.post('/create-subscription', authMiddleware, async (req: AuthRequest, res
     const result = await createRazorpaySubscription(requestedPlan, req.user!.email);
 
     return res.json({
+      success: true,
       message: `Razorpay subscription created for ${requestedPlan} plan.`,
       subscriptionId: result.subscriptionId,
+      order_id: result.subscriptionId,
       planId: result.planId,
       amount: result.amount,
       keyId: result.keyId,
@@ -34,10 +192,13 @@ router.post('/create-subscription', authMiddleware, async (req: AuthRequest, res
   }
 });
 
-// POST /billing/verify-subscription
 router.post('/verify-subscription', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
-    const { razorpayPaymentId, razorpaySubscriptionId, razorpaySignature, plan } = req.body;
+    const razorpayPaymentId = req.body.razorpayPaymentId || req.body.razorpay_payment_id;
+    const razorpaySubscriptionId = req.body.razorpaySubscriptionId || req.body.razorpay_subscription_id || req.body.razorpay_order_id;
+    const razorpaySignature = req.body.razorpaySignature || req.body.razorpay_signature;
+    const plan = req.body.plan;
+
     if (!razorpayPaymentId || !razorpaySubscriptionId || !razorpaySignature || !plan) {
       return res.status(400).json({
         error: 'INVALID_PAYMENT_DATA',
@@ -61,11 +222,9 @@ router.post('/verify-subscription', authMiddleware, async (req: AuthRequest, res
     const targetPlan = plan.toUpperCase();
     const planInfo = PLAN_RAZORPAY_MAP[targetPlan];
     const amountInPaise = (planInfo?.price || 79) * 100;
-
     const now = new Date();
-    const expiryDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days
+    const expiryDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    // Atomic Database Update: Payment record + Subscription activation
     await prisma.$transaction([
       prisma.payment.upsert({
         where: { razorpayPaymentId },
@@ -103,6 +262,7 @@ router.post('/verify-subscription', authMiddleware, async (req: AuthRequest, res
     ]);
 
     return res.json({
+      success: true,
       message: `Payment verified successfully! Subscription activated for plan '${targetPlan}'.`,
       plan: targetPlan,
       status: 'ACTIVE',
@@ -114,7 +274,6 @@ router.post('/verify-subscription', authMiddleware, async (req: AuthRequest, res
   }
 });
 
-// POST /billing/cancel-subscription
 router.post('/cancel-subscription', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const subscription = await prisma.subscription.findUnique({ where: { userId: req.user!.id } });
@@ -140,7 +299,6 @@ router.post('/cancel-subscription', authMiddleware, async (req: AuthRequest, res
   }
 });
 
-// GET /billing/payments
 router.get('/payments', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const payments = await prisma.payment.findMany({

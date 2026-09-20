@@ -3,7 +3,7 @@ import Razorpay from 'razorpay';
 import { env } from '../config/env';
 import { PlanType } from './entitlementService';
 
-// Initialize Razorpay Instance
+// Initialize Razorpay Instance with credentials from env
 export const razorpayInstance = new Razorpay({
   key_id: env.RAZORPAY_KEY_ID,
   key_secret: env.RAZORPAY_KEY_SECRET,
@@ -27,6 +27,68 @@ export const PLAN_RAZORPAY_MAP: Record<string, { plan: PlanType; price: number; 
   }
 };
 
+/**
+ * Step 1: Create a Razorpay Order for Standard Checkout
+ * Amount is in paise (e.g. Rs 79 = 7900 paise)
+ */
+export async function createRazorpayOrder(params: {
+  amountInPaise?: number;
+  amountInRupees?: number;
+  currency?: string;
+  receipt?: string;
+  notes?: Record<string, string>;
+}): Promise<{ order_id: string; id: string; amount: number; currency: string; keyId: string }> {
+  let amount = params.amountInPaise;
+  if (!amount && params.amountInRupees) {
+    amount = Math.round(params.amountInRupees * 100);
+  }
+  if (!amount || isNaN(amount) || amount < 100) {
+    throw new Error('Order amount must be at least 100 paise (₹1.00).');
+  }
+
+  const currency = params.currency || 'INR';
+  const receipt = params.receipt || `rcpt_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+
+  const order = await razorpayInstance.orders.create({
+    amount,
+    currency,
+    receipt,
+    notes: params.notes || {}
+  });
+
+  return {
+    order_id: order.id,
+    id: order.id,
+    amount: typeof order.amount === 'string' ? parseInt(order.amount, 10) : order.amount,
+    currency: order.currency,
+    keyId: env.RAZORPAY_KEY_ID
+  };
+}
+
+/**
+ * Step 3: Verify Razorpay Standard Payment Signature
+ * HMAC-SHA256(order_id + "|" + payment_id, KEY_SECRET)
+ */
+export function verifyPaymentSignature(
+  razorpayOrderId: string,
+  razorpayPaymentId: string,
+  razorpaySignature: string
+): boolean {
+  if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+    return false;
+  }
+
+  const generatedSignature = crypto
+    .createHmac('sha256', env.RAZORPAY_KEY_SECRET)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+    .digest('hex');
+
+  return generatedSignature === razorpaySignature;
+}
+
+/**
+ * Subscriptions Support
+ */
 export async function createRazorpaySubscription(
   planType: 'BASIC' | 'ENGINEER' | 'PREMIUM',
   customerEmail: string
@@ -36,7 +98,6 @@ export async function createRazorpaySubscription(
     throw new Error(`Invalid plan type requested: ${planType}`);
   }
 
-  // If using test keys or mock mode, generate a mock subscription ID if Razorpay call fails
   try {
     const subscription = await razorpayInstance.subscriptions.create({
       plan_id: planInfo.planId,
@@ -56,11 +117,14 @@ export async function createRazorpaySubscription(
       keyId: env.RAZORPAY_KEY_ID
     };
   } catch (err: any) {
-    console.warn('Razorpay API call fallback (using test subscription token):', err.message || err);
-    // Dev/Test fallback when mock Razorpay credentials are used
-    const mockId = `sub_mock_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+    console.warn('Razorpay Subscription fallback to Standard Order:', err.message || err);
+    // Fallback to standard checkout order
+    const order = await createRazorpayOrder({
+      amountInRupees: planInfo.price,
+      notes: { email: customerEmail, plan: planType }
+    });
     return {
-      subscriptionId: mockId,
+      subscriptionId: order.id,
       planId: planInfo.planId,
       amount: planInfo.price,
       keyId: env.RAZORPAY_KEY_ID
@@ -73,9 +137,8 @@ export function verifySubscriptionPaymentSignature(
   razorpaySubscriptionId: string,
   razorpaySignature: string
 ): boolean {
-  // In mock/test mode with mock keys
-  if (razorpaySubscriptionId.startsWith('sub_mock_')) {
-    return true;
+  if (razorpaySubscriptionId.startsWith('order_')) {
+    return verifyPaymentSignature(razorpaySubscriptionId, razorpayPaymentId, razorpaySignature);
   }
 
   const generatedSignature = crypto

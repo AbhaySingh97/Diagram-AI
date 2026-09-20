@@ -15,8 +15,8 @@ import {
 } from 'lucide-react';
 import {
   type UserEntitlementResponse,
-  createBillingSubscription,
-  verifyBillingSubscription,
+  createBillingOrder,
+  verifyBillingPayment,
   cancelBillingSubscription,
   fetchPaymentHistory
 } from '../services/apiClient';
@@ -77,7 +77,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Load Razorpay script dynamically if not present
+  // Load Razorpay standard checkout script dynamically if not present
   const loadRazorpayScript = (): Promise<boolean> => {
     return new Promise((resolve) => {
       if ((window as any).Razorpay) {
@@ -100,44 +100,54 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
       const isLoaded = await loadRazorpayScript();
       if (!isLoaded) {
-        setErrorMessage('Failed to load Razorpay SDK. Please check your connection.');
+        setErrorMessage('Failed to load Razorpay SDK. Please check your internet connection.');
         setLoadingPlan(null);
         return;
       }
 
-      // 1. Create Subscription on Backend / Fallback
-      const orderData = await createBillingSubscription(planType);
+      // STEP 1: Create Order on Backend
+      const orderData = await createBillingOrder({
+        plan: planType,
+        email: user?.email || undefined
+      });
 
-      // 2. Configure Razorpay Options
+      // STEP 2: Configure Razorpay Standard Checkout Options
       const options: any = {
-        key: orderData.keyId || 'rzp_test_TdVup4w2c3BV7x',
+        key: orderData.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_TeIepAUMZ36akV',
+        amount: orderData.amount, // amount in paise
+        currency: orderData.currency || 'INR',
         name: 'Diagram AI',
-        description: `${planType} Plan Subscription (₹${orderData.amount}/month)`,
+        description: `${planType} Plan Subscription (₹${Math.round(orderData.amount / 100)}/month)`,
         image: 'https://cdn-icons-png.flaticon.com/512/2103/2103633.png',
+        order_id: orderData.orderId,
         handler: async (response: any) => {
           try {
             setLoadingPlan(planType);
-            // 3. Server-side Payment & Signature Verification
-            await verifyBillingSubscription({
-              razorpayPaymentId: response.razorpay_payment_id || 'pay_test_' + Date.now(),
-              razorpaySubscriptionId: response.razorpay_subscription_id || orderData.subscriptionId || 'sub_test',
-              razorpaySignature: response.razorpay_signature || 'sig_test',
-              plan: planType
+            // STEP 3: Verify Payment Signature on Backend
+            await verifyBillingPayment({
+              razorpay_order_id: response.razorpay_order_id || orderData.orderId,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              plan: planType,
+              userId: user?.uid,
+              email: user?.email || undefined
             });
 
+            // Save persistent subscription to Firestore under authenticated user
             if (user) {
               await saveUserPaidSubscription(user, planType as any, {
-                paymentId: response.razorpay_payment_id || 'pay_test_' + Date.now(),
-                subscriptionId: response.razorpay_subscription_id || orderData.subscriptionId || 'sub_test',
-                amount: orderData.amount
+                paymentId: response.razorpay_payment_id,
+                orderId: response.razorpay_order_id || orderData.orderId,
+                amount: Math.round(orderData.amount / 100)
               });
             }
 
             setActivePlan(planType, user?.uid);
             setLocalPlan(planType);
-            setSuccessMessage(`🎉 Success! Your subscription has been upgraded to ${planType} (₹${orderData.amount}/mo).`);
+            setSuccessMessage(`🎉 Success! Your subscription has been upgraded to ${planType} (₹${Math.round(orderData.amount / 100)}/mo).`);
             onRefreshEntitlement();
           } catch (err: any) {
+            console.error('Payment verification error:', err);
             setErrorMessage(err.message || 'Payment verification failed.');
           } finally {
             setLoadingPlan(null);
@@ -145,7 +155,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         },
         prefill: {
           email: user?.email || entitlement?.email || 'user@diagramai.dev',
-          contact: '9999999999'
+          contact: ''
         },
         theme: {
           color: '#4f46e5'
@@ -157,13 +167,6 @@ export const PricingModal: React.FC<PricingModalProps> = ({
         }
       };
 
-      if (orderData.subscriptionId && orderData.subscriptionId.startsWith('sub_')) {
-        options.subscription_id = orderData.subscriptionId;
-      } else {
-        options.amount = orderData.amount * 100;
-        options.currency = 'INR';
-      }
-
       const razorpayWindow = new (window as any).Razorpay(options);
       razorpayWindow.on('payment.failed', function (resp: any) {
         setErrorMessage(resp.error?.description || 'Payment transaction failed.');
@@ -171,8 +174,8 @@ export const PricingModal: React.FC<PricingModalProps> = ({
       });
       razorpayWindow.open();
     } catch (err: any) {
-      console.error('Subscription error:', err);
-      setErrorMessage(err.message || 'Subscription initialization failed.');
+      console.error('Order creation error:', err);
+      setErrorMessage(err.message || 'Payment initialization failed.');
     } finally {
       setLoadingPlan(null);
     }
