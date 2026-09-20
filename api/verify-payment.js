@@ -16,6 +16,13 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+    let body = req.body;
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body);
+      } catch (e) {}
+    }
+
     const {
       razorpay_order_id,
       razorpayOrderId,
@@ -27,7 +34,7 @@ module.exports = async function handler(req, res) {
       razorpaySignature,
       signature,
       plan
-    } = req.body || {};
+    } = body || {};
 
     const finalOrderId = razorpay_order_id || razorpayOrderId || order_id;
     const finalPaymentId = razorpay_payment_id || razorpayPaymentId || payment_id;

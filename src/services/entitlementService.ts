@@ -123,6 +123,27 @@ export const PLAN_CONFIGS: Record<PlanType, PlanEntitlements> = {
   }
 };
 
+export function parseTimestampMs(value: any): number {
+  if (!value) return 0;
+  if (typeof value === 'number') {
+    // If it's in seconds (10 digits), convert to milliseconds
+    return value < 10000000000 ? value * 1000 : value;
+  }
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    if (!isNaN(parsed)) return parsed;
+    const num = Number(value);
+    if (!isNaN(num)) return num < 10000000000 ? num * 1000 : num;
+  }
+  if (typeof value === 'object') {
+    if (typeof value.toMillis === 'function') return value.toMillis();
+    if (typeof value.toDate === 'function') return value.toDate().getTime();
+    if (typeof value.seconds === 'number') return value.seconds * 1000;
+    if (value instanceof Date) return value.getTime();
+  }
+  return 0;
+}
+
 // In-memory entitlement cache indexed by User UID to prevent cross-account leak
 const userEntitlementMemory: Record<string, UserEntitlementRecord> = {};
 
@@ -135,12 +156,48 @@ export function getEffectiveEntitlements(plan?: PlanType): PlanEntitlements {
  * Resolves the authenticated user's entitlement and enforces the 24-hour trial strictly via Firestore.
  */
 export async function resolveUserEntitlement(user: User | null): Promise<UserEntitlementRecord> {
+  const now = Date.now();
+  const TRIAL_DURATION_MS = 24 * 60 * 60 * 1000; // Exactly 24 Hours
+
   if (!user) {
+    // For anonymous/unauthenticated users, track single device 24-hour trial via localStorage
+    let deviceTrialStart = 0;
+    try {
+      const stored = localStorage.getItem('diagramai_device_trial_start');
+      if (stored) {
+        deviceTrialStart = parseTimestampMs(stored);
+      } else {
+        deviceTrialStart = now;
+        localStorage.setItem('diagramai_device_trial_start', String(now));
+      }
+    } catch {
+      deviceTrialStart = now;
+    }
+
+    const trialExpiresAt = (deviceTrialStart || now) + TRIAL_DURATION_MS;
+    const isExpired = now >= trialExpiresAt;
+
+    if (isExpired) {
+      return {
+        plan: 'TRIAL_EXPIRED',
+        isPaid: false,
+        isTrial: true,
+        isExpired: true,
+        trialExpiresAt,
+        trialRemainingMs: 0,
+        email: '',
+        userId: '',
+        features: PLAN_CONFIGS.TRIAL_EXPIRED
+      };
+    }
+
     return {
       plan: 'TRIAL',
       isPaid: false,
       isTrial: true,
       isExpired: false,
+      trialExpiresAt,
+      trialRemainingMs: Math.max(0, trialExpiresAt - now),
       email: '',
       userId: '',
       features: PLAN_CONFIGS.TRIAL
@@ -156,81 +213,155 @@ export async function resolveUserEntitlement(user: User | null): Promise<UserEnt
   const db = getFirebaseDb();
 
   if (!db) {
-    // If DB is offline, default to safe trial
+    // If DB is offline, check local fallback
+    let localStart = 0;
+    try {
+      const stored = localStorage.getItem(`diagramai_trial_start_${emailKey}`);
+      if (stored) localStart = parseTimestampMs(stored);
+      else {
+        localStart = now;
+        localStorage.setItem(`diagramai_trial_start_${emailKey}`, String(now));
+      }
+    } catch {
+      localStart = now;
+    }
+    const trialExpiresAt = (localStart || now) + TRIAL_DURATION_MS;
+    const isExpired = now >= trialExpiresAt;
+
     return {
-      plan: 'TRIAL',
+      plan: isExpired ? 'TRIAL_EXPIRED' : 'TRIAL',
       isPaid: false,
       isTrial: true,
-      isExpired: false,
+      isExpired,
+      trialExpiresAt,
+      trialRemainingMs: Math.max(0, trialExpiresAt - now),
       email,
       userId,
-      features: PLAN_CONFIGS.TRIAL
+      features: isExpired ? PLAN_CONFIGS.TRIAL_EXPIRED : PLAN_CONFIGS.TRIAL
     };
   }
 
   try {
     // 1. Check if user has an active PAID subscription in Firestore
     const userDocRef = doc(db, 'users', userId);
-    const userSnap = await getDoc(userDocRef);
-
-    if (userSnap.exists()) {
-      const userData = userSnap.data();
-      if (userData.isPaid === true && userData.status === 'ACTIVE' && userData.plan && userData.plan !== 'TRIAL') {
-        const paidPlan = userData.plan as PlanType;
-        const record: UserEntitlementRecord = {
-          plan: paidPlan,
-          isPaid: true,
-          isTrial: false,
-          isExpired: false,
-          email,
-          userId,
-          features: PLAN_CONFIGS[paidPlan] || PLAN_CONFIGS.BASIC
-        };
-        userEntitlementMemory[userId] = record;
-        return record;
+    let userData: any = null;
+    try {
+      const userSnap = await getDoc(userDocRef);
+      if (userSnap.exists()) {
+        userData = userSnap.data();
+        if (userData.isPaid === true && userData.status === 'ACTIVE' && userData.plan && userData.plan !== 'TRIAL') {
+          const paidPlan = userData.plan as PlanType;
+          const record: UserEntitlementRecord = {
+            plan: paidPlan,
+            isPaid: true,
+            isTrial: false,
+            isExpired: false,
+            email,
+            userId,
+            features: PLAN_CONFIGS[paidPlan] || PLAN_CONFIGS.BASIC
+          };
+          userEntitlementMemory[userId] = record;
+          return record;
+        }
       }
+    } catch (e) {
+      console.warn('Could not read users doc:', e);
     }
 
     // Also check subscription collection by email
-    const subDocRef = doc(db, 'subscriptions', emailKey);
-    const subSnap = await getDoc(subDocRef);
+    try {
+      const subDocRef = doc(db, 'subscriptions', emailKey);
+      const subSnap = await getDoc(subDocRef);
 
-    if (subSnap.exists()) {
-      const subData = subSnap.data();
-      if (subData.isPaid === true && subData.status === 'ACTIVE' && subData.plan && subData.plan !== 'TRIAL') {
-        const paidPlan = subData.plan as PlanType;
-        const record: UserEntitlementRecord = {
-          plan: paidPlan,
-          isPaid: true,
-          isTrial: false,
-          isExpired: false,
-          email,
-          userId,
-          features: PLAN_CONFIGS[paidPlan] || PLAN_CONFIGS.BASIC
-        };
-        userEntitlementMemory[userId] = record;
-        return record;
+      if (subSnap.exists()) {
+        const subData = subSnap.data();
+        if (subData.isPaid === true && subData.status === 'ACTIVE' && subData.plan && subData.plan !== 'TRIAL') {
+          const paidPlan = subData.plan as PlanType;
+          const record: UserEntitlementRecord = {
+            plan: paidPlan,
+            isPaid: true,
+            isTrial: false,
+            isExpired: false,
+            email,
+            userId,
+            features: PLAN_CONFIGS[paidPlan] || PLAN_CONFIGS.BASIC
+          };
+          userEntitlementMemory[userId] = record;
+          return record;
+        }
       }
+    } catch (e) {
+      console.warn('Could not read subscriptions doc:', e);
     }
 
     // 2. No Paid Subscription — Check Permanent 24-Hour Free Trial in Firestore
-    const trialDocRef = doc(db, 'trials', emailKey);
-    const trialSnap = await getDoc(trialDocRef);
-    const now = Date.now();
-    const TRIAL_DURATION_MS = 24 * 60 * 60 * 1000; // Exactly 24 Hours
+    let trialData: any = null;
+    let trialDocRef: any = null;
 
-    if (!trialSnap.exists()) {
+    // Check trials/{emailKey} first
+    try {
+      trialDocRef = doc(db, 'trials', emailKey);
+      const trialSnap = await getDoc(trialDocRef);
+      if (trialSnap.exists()) {
+        trialData = trialSnap.data();
+      }
+    } catch (e) {
+      console.warn('Could not read trials collection (permission rule), checking users/{userId}:', e);
+    }
+
+    // Fallback: check users/{userId} trial data
+    if (!trialData && userData && (userData.trialStartedAt || userData.trialExpiresAt)) {
+      trialData = {
+        trialStartedAt: userData.trialStartedAt,
+        trialExpiresAt: userData.trialExpiresAt,
+        isExpired: userData.isExpired,
+        trialUsed: true
+      };
+    }
+
+    // Also check localStorage fallback for trial start timestamp
+    let localSavedStart = 0;
+    try {
+      const stored = localStorage.getItem(`diagramai_trial_start_${emailKey}`);
+      if (stored) localSavedStart = parseTimestampMs(stored);
+    } catch {}
+
+    if (!trialData && !localSavedStart) {
       // First time this Gmail ID has ever logged in — Start 24-Hour Trial
       const expiresAt = now + TRIAL_DURATION_MS;
-      await setDoc(trialDocRef, {
-        email: emailKey,
-        userId,
-        trialStartedAt: now,
-        trialExpiresAt: expiresAt,
-        trialUsed: true,
-        isExpired: false,
-        createdAt: now
-      });
+      
+      try {
+        if (trialDocRef) {
+          await setDoc(trialDocRef, {
+            email: emailKey,
+            userId,
+            trialStartedAt: now,
+            trialExpiresAt: expiresAt,
+            trialUsed: true,
+            isExpired: false,
+            createdAt: now
+          });
+        }
+      } catch (e) {
+        console.warn('Could not write to trials collection, writing to users/{userId}:', e);
+      }
+
+      try {
+        await setDoc(userDocRef, {
+          email: emailKey,
+          trialStartedAt: now,
+          trialExpiresAt: expiresAt,
+          trialUsed: true,
+          isExpired: false,
+          updatedAt: now
+        }, { merge: true });
+      } catch (e) {
+        console.warn('Could not write trial to users doc:', e);
+      }
+
+      try {
+        localStorage.setItem(`diagramai_trial_start_${emailKey}`, String(now));
+      } catch {}
 
       const record: UserEntitlementRecord = {
         plan: 'TRIAL',
@@ -247,15 +378,23 @@ export async function resolveUserEntitlement(user: User | null): Promise<UserEnt
       return record;
     }
 
-    // Trial record exists — verify if 24 hours have elapsed
-    const trialData = trialSnap.data();
-    const trialExpiresAt = Number(trialData.trialExpiresAt) || (Number(trialData.trialStartedAt) + TRIAL_DURATION_MS);
+    // Trial record exists — accurately parse timestamps
+    const startedAt = parseTimestampMs(trialData?.trialStartedAt) || parseTimestampMs(trialData?.createdAt) || localSavedStart || now;
+    let trialExpiresAt = parseTimestampMs(trialData?.trialExpiresAt);
+    if (!trialExpiresAt || isNaN(trialExpiresAt)) {
+      trialExpiresAt = startedAt + TRIAL_DURATION_MS;
+    }
     const isPastExpiry = now >= trialExpiresAt;
 
-    if (isPastExpiry || trialData.isExpired === true) {
+    if (isPastExpiry || trialData?.isExpired === true) {
       // Permanently expired
-      if (!trialData.isExpired) {
-        await setDoc(trialDocRef, { isExpired: true, expiredAt: now }, { merge: true });
+      if (!trialData?.isExpired) {
+        try {
+          if (trialDocRef) await setDoc(trialDocRef, { isExpired: true, expiredAt: now }, { merge: true });
+        } catch {}
+        try {
+          await setDoc(userDocRef, { isExpired: true, expiredAt: now }, { merge: true });
+        } catch {}
       }
 
       const record: UserEntitlementRecord = {
@@ -290,15 +429,32 @@ export async function resolveUserEntitlement(user: User | null): Promise<UserEnt
     return record;
 
   } catch (err) {
-    console.error('Error resolving user entitlement in Firestore:', err);
+    console.error('Error resolving user entitlement:', err);
+    // Strict fallback: use local storage timestamp to prevent infinite access
+    let localSavedStart = 0;
+    try {
+      const stored = localStorage.getItem(`diagramai_trial_start_${emailKey}`);
+      if (stored) localSavedStart = parseTimestampMs(stored);
+      else {
+        localSavedStart = now;
+        localStorage.setItem(`diagramai_trial_start_${emailKey}`, String(now));
+      }
+    } catch {
+      localSavedStart = now;
+    }
+    const trialExpiresAt = localSavedStart + TRIAL_DURATION_MS;
+    const isExpired = now >= trialExpiresAt;
+
     return {
-      plan: 'TRIAL',
+      plan: isExpired ? 'TRIAL_EXPIRED' : 'TRIAL',
       isPaid: false,
       isTrial: true,
-      isExpired: false,
+      isExpired,
+      trialExpiresAt,
+      trialRemainingMs: Math.max(0, trialExpiresAt - now),
       email,
       userId,
-      features: PLAN_CONFIGS.TRIAL
+      features: isExpired ? PLAN_CONFIGS.TRIAL_EXPIRED : PLAN_CONFIGS.TRIAL
     };
   }
 }
@@ -361,6 +517,45 @@ export async function saveUserPaidSubscription(
   } catch (err) {
     console.error('Error saving paid subscription to Firestore:', err);
     return false;
+  }
+}
+
+/**
+ * Resets test plans to clean trial or expires trial on demand.
+ */
+export async function resetTestPlanToTrial(user: User, expireNow: boolean = false): Promise<void> {
+  const db = getFirebaseDb();
+  if (!db || !user) return;
+  const userId = user.uid;
+  const email = (user.email || '').toLowerCase().trim() || userId;
+  const now = Date.now();
+
+  try {
+    await setDoc(doc(db, 'users', userId), {
+      isPaid: false,
+      status: expireNow ? 'EXPIRED' : 'ACTIVE',
+      plan: expireNow ? 'TRIAL_EXPIRED' : 'TRIAL',
+      updatedAt: now
+    }, { merge: true });
+
+    await setDoc(doc(db, 'subscriptions', email), {
+      isPaid: false,
+      status: expireNow ? 'EXPIRED' : 'ACTIVE',
+      plan: expireNow ? 'TRIAL_EXPIRED' : 'TRIAL',
+      updatedAt: now
+    }, { merge: true });
+
+    if (expireNow) {
+      await setDoc(doc(db, 'trials', email), {
+        email,
+        userId,
+        isExpired: true,
+        trialExpiresAt: now - 1000,
+        expiredAt: now
+      }, { merge: true });
+    }
+  } catch (err) {
+    console.error('Failed to reset test plan in Firestore:', err);
   }
 }
 

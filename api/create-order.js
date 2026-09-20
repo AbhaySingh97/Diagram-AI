@@ -1,5 +1,3 @@
-const Razorpay = require('razorpay');
-
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_TeIepAUMZ36akV';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'cmmuSwVUB2IMyMt5mMd9JVFd';
 
@@ -8,11 +6,6 @@ const PLAN_PRICES = {
   ENGINEER: 9900,
   PREMIUM: 14900
 };
-
-const razorpay = new Razorpay({
-  key_id: RAZORPAY_KEY_ID,
-  key_secret: RAZORPAY_KEY_SECRET
-});
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -28,11 +21,18 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { plan, amount, email, currency } = req.body || {};
+    let body = req.body;
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body);
+      } catch (e) {}
+    }
+
+    const { plan, amount, email, currency } = body || {};
 
     let amountInPaise = amount;
-    if (plan && PLAN_PRICES[plan.toUpperCase()]) {
-      amountInPaise = PLAN_PRICES[plan.toUpperCase()];
+    if (plan && PLAN_PRICES[String(plan).toUpperCase()]) {
+      amountInPaise = PLAN_PRICES[String(plan).toUpperCase()];
     } else if (typeof amount === 'number') {
       amountInPaise = amount < 100 ? amount * 100 : amount;
     }
@@ -44,22 +44,41 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const order = await razorpay.orders.create({
-      amount: Math.round(amountInPaise),
-      currency: currency || 'INR',
-      receipt: `rcpt_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      notes: {
-        plan: plan || 'BASIC',
-        email: email || ''
-      }
+    const authHeader = 'Basic ' + Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64');
+
+    const razorpayRes = await fetch('https://api.razorpay.com/v1/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': authHeader
+      },
+      body: JSON.stringify({
+        amount: Math.round(amountInPaise),
+        currency: currency || 'INR',
+        receipt: `rcpt_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        notes: {
+          plan: plan || 'BASIC',
+          email: email || ''
+        }
+      })
     });
+
+    const orderData = await razorpayRes.json();
+
+    if (!razorpayRes.ok || !orderData.id) {
+      console.error('Razorpay API error:', orderData);
+      return res.status(razorpayRes.status || 500).json({
+        error: orderData.error?.code || 'ORDER_CREATION_FAILED',
+        message: orderData.error?.description || 'Failed to create Razorpay order.'
+      });
+    }
 
     return res.status(200).json({
       success: true,
-      order_id: order.id,
-      id: order.id,
-      amount: order.amount,
-      currency: order.currency,
+      order_id: orderData.id,
+      id: orderData.id,
+      amount: orderData.amount,
+      currency: orderData.currency,
       keyId: RAZORPAY_KEY_ID
     });
   } catch (err) {

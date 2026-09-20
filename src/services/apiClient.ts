@@ -187,14 +187,31 @@ export async function createBillingOrder(params: {
   const amountInPaise = priceInRupees * 100;
 
   try {
-    const res = await apiRequest('/api/create-order', {
-      method: 'POST',
-      body: JSON.stringify({
-        plan: params.plan,
-        amount: amountInPaise,
-        email: params.email
-      })
-    });
+    let res: any;
+    try {
+      res = await apiRequest('/api/create-order', {
+        method: 'POST',
+        body: JSON.stringify({
+          plan: params.plan,
+          amount: amountInPaise,
+          email: params.email
+        })
+      });
+    } catch (err: any) {
+      // Fallback to /create-order if /api prefix is stripped
+      res = await apiRequest('/create-order', {
+        method: 'POST',
+        body: JSON.stringify({
+          plan: params.plan,
+          amount: amountInPaise,
+          email: params.email
+        })
+      });
+    }
+
+    if (!res || (!res.order_id && !res.id)) {
+      throw new Error(res?.message || 'Invalid order response from server');
+    }
 
     return {
       orderId: res.order_id || res.id,
@@ -205,15 +222,8 @@ export async function createBillingOrder(params: {
       plan: params.plan
     };
   } catch (e: any) {
-    console.warn('API create-order fallback (local client order):', e.message);
-    return {
-      orderId: 'order_' + Date.now(),
-      id: 'order_' + Date.now(),
-      amount: amountInPaise,
-      currency: 'INR',
-      keyId: import.meta.env.VITE_RAZORPAY_KEY_ID || DEFAULT_RAZORPAY_CONFIG.keyId,
-      plan: params.plan
-    };
+    console.error('Failed to create Razorpay order:', e);
+    throw new Error(e.message || 'Payment initialization failed. Could not create Razorpay order.');
   }
 }
 

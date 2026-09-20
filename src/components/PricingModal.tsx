@@ -24,6 +24,7 @@ import {
   getActivePlan,
   setActivePlan,
   saveUserPaidSubscription,
+  resetTestPlanToTrial,
   type PlanType,
   type UserEntitlementRecord
 } from '../services/entitlementService';
@@ -185,13 +186,29 @@ export const PricingModal: React.FC<PricingModalProps> = ({
   };
 
   const handleSwitchPlanTest = async (planType: PlanType) => {
-    if (user && planType !== 'TRIAL' && planType !== 'TRIAL_EXPIRED') {
-      await saveUserPaidSubscription(user, planType as any, { testMode: true });
+    if (user) {
+      if (planType === 'TRIAL') {
+        await resetTestPlanToTrial(user, false);
+      } else if (planType === 'TRIAL_EXPIRED') {
+        await resetTestPlanToTrial(user, true);
+      } else {
+        await saveUserPaidSubscription(user, planType as any, { testMode: true });
+      }
     }
     setActivePlan(planType, user?.uid);
     setLocalPlan(planType);
     setSuccessMessage(`Switched active plan to ${planType} for ${user?.email || 'current session'}. Feature permissions updated!`);
     onRefreshEntitlement();
+  };
+
+  const getTrialTimeDisplay = () => {
+    const expiresAt = (entitlement as any)?.trialExpiresAt;
+    if (!expiresAt) return '24-Hour Single-Use Trial';
+    const diffMs = expiresAt - Date.now();
+    if (diffMs <= 0) return 'Trial Expired (0h 0m remaining)';
+    const hours = Math.floor(diffMs / (1000 * 60 * 60));
+    const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+    return `${hours}h ${minutes}m remaining`;
   };
 
   const handleCancelSubscription = async () => {
@@ -304,9 +321,9 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       </p>
                     )}
                     {localPlan === 'TRIAL' && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 flex items-center gap-1 font-medium">
                         <Clock className="w-3.5 h-3.5 text-amber-500" />
-                        24-Hour Free Trial (Single-use per Gmail account)
+                        <span>24h Free Trial: <strong className="text-amber-600 dark:text-amber-400">{getTrialTimeDisplay()}</strong></span>
                       </p>
                     )}
                   </div>
@@ -316,7 +333,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-[#1f1f23] p-1 rounded-xl border border-slate-200/60 dark:border-white/5">
                     <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-2">Quick Test:</span>
-                    {(['TRIAL', 'BASIC', 'ENGINEER', 'PREMIUM'] as PlanType[]).map((p) => (
+                    {(['TRIAL', 'TRIAL_EXPIRED', 'BASIC', 'ENGINEER', 'PREMIUM'] as PlanType[]).map((p) => (
                       <button
                         key={p}
                         onClick={() => handleSwitchPlanTest(p)}
@@ -326,7 +343,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                             : 'text-slate-600 dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#2d2d31]'
                         }`}
                       >
-                        {p === 'TRIAL' ? 'Trial' : p === 'BASIC' ? 'Basic (₹79)' : p === 'ENGINEER' ? 'Eng (₹99)' : 'Prem (₹149)'}
+                        {p === 'TRIAL' ? 'Trial' : p === 'TRIAL_EXPIRED' ? 'Expired' : p === 'BASIC' ? 'Basic (₹79)' : p === 'ENGINEER' ? 'Eng (₹99)' : 'Prem (₹149)'}
                       </button>
                     ))}
                   </div>

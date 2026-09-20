@@ -221,10 +221,6 @@ export function App() {
 
   const refreshBackendEntitlement = useCallback(async (targetUser?: User | null) => {
     const u = targetUser !== undefined ? targetUser : user;
-    if (!u) {
-      setUserEntitlement(null);
-      return;
-    }
     try {
       const data = await resolveUserEntitlement(u);
       setUserEntitlement(data);
@@ -234,12 +230,22 @@ export function App() {
   }, [user]);
 
   useEffect(() => {
-    if (user) {
-      refreshBackendEntitlement(user);
-    } else {
-      setUserEntitlement(null);
-    }
+    refreshBackendEntitlement(user);
   }, [user, refreshBackendEntitlement]);
+
+  // Periodic 30-second heartbeat check to strictly expire 24h trial in real-time
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (userEntitlement?.trialExpiresAt && !userEntitlement.isPaid) {
+        if (Date.now() >= userEntitlement.trialExpiresAt && !userEntitlement.isExpired) {
+          setUserEntitlement((prev) =>
+            prev ? { ...prev, plan: 'TRIAL_EXPIRED', isExpired: true, trialRemainingMs: 0 } : null
+          );
+        }
+      }
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [userEntitlement]);
 
   const previousUserIdRef = useRef<string | null>(null);
 
@@ -533,8 +539,18 @@ export function App() {
   const handleSendMessage = async (prompt: string) => {
     if (!prompt.trim() || isGenerating) return;
 
-    // Strict Free Trial Expiration Check (24h single use per Gmail)
-    if (currentPlan === 'TRIAL_EXPIRED' || userEntitlement?.isExpired) {
+    // Strict Dynamic Free Trial Expiration Check (24h single use per Gmail / device)
+    const isDynamicallyExpired =
+      currentPlan === 'TRIAL_EXPIRED' ||
+      userEntitlement?.isExpired ||
+      (userEntitlement?.trialExpiresAt && !userEntitlement.isPaid && Date.now() >= userEntitlement.trialExpiresAt);
+
+    if (isDynamicallyExpired) {
+      if (currentPlan !== 'TRIAL_EXPIRED') {
+        setUserEntitlement((prev) =>
+          prev ? { ...prev, plan: 'TRIAL_EXPIRED', isExpired: true, trialRemainingMs: 0 } : null
+        );
+      }
       setLockedFeatureModal({
         isOpen: true,
         featureName: 'AI Diagram Generator (24h Free Trial Expired)',
@@ -551,7 +567,7 @@ export function App() {
         {
           id: `lock-${Date.now() + 1}`,
           role: 'assistant',
-          content: `🔒 **24-Hour Free Trial Expired**: Your 24-hour free trial has ended for account **${user?.email || 'user'}**.\n\nFree trials can only be activated once per Google Account. Please upgrade to **Basic (₹79/mo)**, **Engineer (₹99/mo)**, or **Premium (₹199/mo)** to continue generating diagrams.`,
+          content: `🔒 **24-Hour Free Trial Expired**: Your 24-hour free trial has ended for account **${user?.email || 'this device'}**.\n\nFree trials can only be activated once per Google Account / device. Please upgrade to **Basic (₹79/mo)**, **Engineer (₹99/mo)**, or **Premium (₹199/mo)** to continue generating diagrams.`,
           timestamp: Date.now() + 1,
           status: 'error'
         }
