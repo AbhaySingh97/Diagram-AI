@@ -26,9 +26,14 @@ import {
   Sparkles,
   Zap,
   Shield,
-  Code2,
   Server,
-  Cloud
+  Cloud,
+  MessageSquare,
+  Wand2,
+  Workflow,
+  CheckCircle2,
+  Boxes,
+  Code2
 } from 'lucide-react';
 
 interface DiagramPreset {
@@ -88,11 +93,188 @@ const PRESETS: DiagramPreset[] = [
   }
 ];
 
+interface FlowStepItem {
+  id: string;
+  stepNumber: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  badgeColor: string;
+  icon: any;
+  color: string;
+  accentBg: string;
+  summary: string;
+  highlights: string[];
+  techStack: string[];
+  sampleTitle: string;
+  sampleBadge: string;
+  sampleContent: string;
+}
+
+const FLOW_STEPS: FlowStepItem[] = [
+  {
+    id: 'step-1',
+    stepNumber: '01',
+    title: 'Describe or Upload Architecture',
+    subtitle: 'Natural Language, SQL Schema, or Docs',
+    badge: 'Step 1 • Input & Ingestion',
+    badgeColor: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30',
+    icon: MessageSquare,
+    color: 'from-cyan-500 to-blue-600',
+    accentBg: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',
+    summary: 'Enter any prompt in plain English, paste an SQL schema, or upload architecture documents. Choose your preferred AI engine.',
+    highlights: [
+      'Natural language prompt processing for microservices, cloud infra, ERD & UML',
+      'Direct SQL DDL schema & table relationship parsing',
+      'Multi-Model support: Gemini 2.5, Groq Llama 3.3, DeepSeek R1, Claude, OpenAI & Local Ollama',
+      'Instant templates for Kubernetes, AWS, Distributed DBs, and API Gateways'
+    ],
+    techStack: ['Gemini 2.5 Pro', 'Groq Llama 3.3', 'DeepSeek R1', 'SQL DDL Parser'],
+    sampleTitle: 'Example User Prompt',
+    sampleBadge: 'User Input',
+    sampleContent: `"Design a high-availability fintech platform with Next.js web client, API Gateway with token rate limiting, Event-driven Kafka bus, Ledger PostgreSQL database, and Redis session cache."`
+  },
+  {
+    id: 'step-2',
+    stepNumber: '02',
+    title: 'AI Semantic Topology Reasoning',
+    subtitle: 'Entity Extraction & System Boundaries',
+    badge: 'Step 2 • Neural Reasoning',
+    badgeColor: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/30',
+    icon: Cpu,
+    color: 'from-indigo-500 to-purple-600',
+    accentBg: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30',
+    summary: 'Our multi-pass LLM pipeline extracts entities, subsystem boundaries, communication protocols, and hierarchical dependencies.',
+    highlights: [
+      'Automatic entity identification: Clients, Gateways, Microservices, DBs, Caches & Queues',
+      'Protocol & transport detection: REST HTTP/2, gRPC, WebSocket, Kafka Pub/Sub',
+      'Boundary grouping: VPCs, Security Zones, Subnets & Cluster Containers',
+      'Optimized node positioning matrices to eliminate connector spaghetti'
+    ],
+    techStack: ['Graph Topology Engine', 'Entity Classifier', 'Boundary Synthesizer'],
+    sampleTitle: 'Synthesized Architecture Graph Topology',
+    sampleBadge: 'Topology Spec',
+    sampleContent: `{
+  "system": "Fintech Core Banking",
+  "containers": [
+    { "id": "public_vpc", "label": "Public Subnet (ALB + WAF)" },
+    { "id": "private_vpc", "label": "Private Microservices Mesh" }
+  ],
+  "nodes": [
+    { "id": "n1", "label": "Web Client", "type": "client" },
+    { "id": "n2", "label": "API Gateway", "type": "gateway", "props": { "rateLimit": "10k req/s" } },
+    { "id": "n3", "label": "Kafka Event Bus", "type": "queue" },
+    { "id": "n4", "label": "PostgreSQL DB", "type": "database", "props": { "multiAZ": true } }
+  ],
+  "edges": [
+    { "from": "n1", "to": "n2", "protocol": "HTTPS" },
+    { "from": "n2", "to": "n3", "protocol": "Event Stream" },
+    { "from": "n3", "to": "n4", "protocol": "WAL Sync" }
+  ]
+}`
+  },
+  {
+    id: 'step-3',
+    stepNumber: '03',
+    title: 'Vector Draw.io XML Synthesis',
+    subtitle: 'Orthogonal Wiring & Auto-Layout',
+    badge: 'Step 3 • Vector Synthesis',
+    badgeColor: 'bg-purple-500/10 text-purple-300 border-purple-500/30',
+    icon: Workflow,
+    color: 'from-purple-500 to-pink-600',
+    accentBg: 'bg-purple-500/10 text-purple-400 border-purple-500/30',
+    summary: 'The diagram engine compiles the topology into valid Draw.io mxGraph XML with orthogonal connector coordinates and automatic visual styling.',
+    highlights: [
+      'Native mxCell and mxGeometry XML structure compatible with Draw.io / diagrams.net',
+      'Collision-free orthogonal edge routing with customizable arrowheads and line hops',
+      'Integrated XML Sanitizer auto-heals orphan attributes and syntax errors',
+      'Themed color palettes matching modern developer design standards'
+    ],
+    techStack: ['mxGraph XML Spec', 'Orthogonal Wire Router', 'Auto-Healer Parser'],
+    sampleTitle: 'Generated Native Draw.io XML',
+    sampleBadge: 'mxGraph XML',
+    sampleContent: `<mxfile host="app.diagrams.net" modified="2026-09-20T14:00:00Z" agent="DiagramAI/1.2">
+  <diagram id="FintechArch" name="Architecture Overview">
+    <mxGraphModel dx="1280" dy="720" grid="1" gridSize="10" guides="1" tooltips="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c1" value="Private Microservices Mesh" style="swimlane;whiteSpace=wrap;html=1;fillColor=#1e1b4b;strokeColor=#6366f1;fontColor=#ffffff;" vertex="1" parent="1">
+          <mxGeometry x="280" y="100" width="600" height="380" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="API Gateway\\n(FastAPI Router)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#4338ca;strokeColor=#818cf8;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="c1">
+          <mxGeometry x="40" y="80" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="gRPC Event" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#38bdf8;strokeWidth=2;" edge="1" parent="c1" source="n2" target="n3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>`
+  },
+  {
+    id: 'step-4',
+    stepNumber: '04',
+    title: 'Atlas Draw.io Canvas & Iterative AI Chat',
+    subtitle: 'Interactive Canvas Editing & AI Refinements',
+    badge: 'Step 4 • Studio & AI Chat',
+    badgeColor: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
+    icon: Wand2,
+    color: 'from-emerald-500 to-teal-600',
+    accentBg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+    summary: 'Diagrams load instantly in the Atlas Draw.io editor with full shape drag-and-drop, format styling, and multi-turn conversational AI refinement.',
+    highlights: [
+      'Full Draw.io toolbar unlocked: shapes, format panels, layers, and arrangement tools',
+      'Conversational AI updates: "Add a Redis cache layer", "Group by AWS VPCs"',
+      'Direct drag-and-drop shape creation, wire snapping, and text editing',
+      'Dual-view mode: Toggle between live diagram canvas and XML code editor'
+    ],
+    techStack: ['Draw.io Atlas Suite', 'Multi-Turn Chat', 'Realtime Canvas Sync'],
+    sampleTitle: 'Multi-Turn AI Modification Chat',
+    sampleBadge: 'AI Assistant',
+    sampleContent: `User: "Add a Redis cluster between API Gateway and DB for cache-aside reads, and add a Prometheus monitoring pod."
+
+Diagram AI: "Updated architecture diagram!
+  ✓ Added Redis Cluster (port 6379) with orthogonal cache-aside edge.
+  ✓ Added Prometheus Metrics Scraper attached to API Gateway & Workers.
+  ✓ Rebalanced canvas layout and preserved existing wire coordinates."`
+  },
+  {
+    id: 'step-5',
+    stepNumber: '05',
+    title: 'Secure Cloud Vault & Universal Export',
+    subtitle: 'Auto-Sync, PNG, SVG, PDF & .drawio',
+    badge: 'Step 5 • Vault & Export',
+    badgeColor: 'bg-blue-500/10 text-blue-300 border-blue-500/30',
+    icon: Download,
+    color: 'from-blue-500 to-indigo-600',
+    accentBg: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
+    summary: 'Diagrams are auto-saved to your private Firestore Cloud Vault with full versioning, and can be exported into any vector or image format in 1-click.',
+    highlights: [
+      'Cloud Diagram Vault with instant autosave, diagram search, and naming',
+      '1-Click Export to High-Res PNG (300 DPI), Vector SVG, PDF, XML, or native .drawio file',
+      'Seamless import into draw.io, VS Code Draw.io extension, Confluence, and Notion',
+      'Shareable read-only links and team documentation export'
+    ],
+    techStack: ['Firestore Cloud Vault', 'Vector SVG/PNG Exporter', 'Universal .drawio'],
+    sampleTitle: 'Export & Cloud Vault Output',
+    sampleBadge: 'Export Matrix',
+    sampleContent: `📦 Cloud Vault & Export Assets:
+  ├── 📄 fintech_architecture.drawio       (Native Draw.io Vector File)
+  ├── 🖼️ fintech_architecture.svg          (Infinitely Scalable Vector Graphic)
+  ├── 🖼️ fintech_architecture.png          (300 DPI Ultra HD Raster Image)
+  ├── 📑 fintech_architecture.pdf          (Executive System Design Document)
+  └── 🔒 Cloud Sync: Encrypted & Stored in Your Diagram AI Vault`
+  }
+];
+
 export function WelcomePage() {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [emailInput, setEmailInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState(0);
+  const [activeFlowStep, setActiveFlowStep] = useState(0);
   const [selectedPresetIdx, setSelectedPresetIdx] = useState(0);
   const [showDemoModal, setShowDemoModal] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
@@ -139,6 +321,9 @@ export function WelcomePage() {
   const CoreIcon = currentPreset.nodes.core.icon;
   const Target1Icon = currentPreset.nodes.targets[0].icon;
   const Target2Icon = currentPreset.nodes.targets[1].icon;
+
+  const currentFlowStep = FLOW_STEPS[activeFlowStep];
+  const CurrentFlowIcon = currentFlowStep.icon;
 
   return (
     <div
@@ -627,6 +812,375 @@ export function WelcomePage() {
         </div>
 
       </main>
+
+      {/* ── 3. Full Flow Diagram / How to Use Guide ── */}
+      <section id="how-to-use" className="relative z-10 w-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-12 py-16 sm:py-24 border-t border-white/[0.08]">
+        
+        {/* Section Header */}
+        <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-16">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-mono font-bold uppercase tracking-wider mb-4 shadow-[0_0_15px_rgba(99,102,241,0.2)]">
+            <Workflow className="w-3.5 h-3.5 text-indigo-400" />
+            <span>End-to-End Workflow</span>
+          </div>
+
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white leading-tight">
+            How Diagram AI Works: <br />
+            <span className="bg-gradient-to-r from-cyan-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">
+              From Idea to Production Architecture
+            </span>
+          </h2>
+
+          <p className="text-sm sm:text-base text-slate-400 mt-4 leading-relaxed max-w-2xl">
+            A seamless 5-stage pipeline designed for software architects, DevOps engineers, and full-stack developers. Click any stage below to inspect the underlying reasoning and XML synthesis.
+          </p>
+        </div>
+
+        {/* ── Interactive 5-Stage Step Navigation Rail ── */}
+        <div className="relative mb-12">
+          {/* Background connecting rail for desktop */}
+          <div className="hidden lg:block absolute top-1/2 left-8 right-8 h-[2px] bg-slate-800 -translate-y-1/2 z-0" />
+          
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 relative z-10">
+            {FLOW_STEPS.map((step, idx) => {
+              const StepIcon = step.icon;
+              const isActive = activeFlowStep === idx;
+              return (
+                <button
+                  key={step.id}
+                  onClick={() => setActiveFlowStep(idx)}
+                  className={`group flex flex-col items-start p-4 rounded-2xl text-left transition-all duration-300 cursor-pointer relative overflow-hidden border ${
+                    isActive
+                      ? 'bg-[#0b1022] border-indigo-500/70 shadow-[0_0_30px_rgba(99,102,241,0.25)] ring-1 ring-indigo-500/50 scale-[1.02]'
+                      : 'bg-[#070b16]/80 border-slate-800/80 hover:border-slate-700 hover:bg-[#0c1224]/80'
+                  }`}
+                >
+                  {/* Active highlight top pill */}
+                  {isActive && (
+                    <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500" />
+                  )}
+
+                  <div className="flex items-center justify-between w-full mb-3">
+                    <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-md ${
+                      isActive ? 'bg-indigo-500/30 text-indigo-200 border border-indigo-500/40' : 'bg-slate-800/80 text-slate-400'
+                    }`}>
+                      {step.stepNumber}
+                    </span>
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
+                      isActive ? 'bg-indigo-500/20 text-cyan-300 border border-indigo-500/40' : 'bg-slate-800/50 text-slate-400 group-hover:text-slate-200'
+                    }`}>
+                      <StepIcon className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  <h3 className={`text-xs sm:text-sm font-bold leading-snug line-clamp-1 ${
+                    isActive ? 'text-white' : 'text-slate-300 group-hover:text-white'
+                  }`}>
+                    {step.title}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-1 line-clamp-1">
+                    {step.subtitle}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ── Active Stage Deep-Dive Workbench (Split View) ── */}
+        <div className="rounded-3xl bg-[#090e1d]/90 border border-slate-700/80 shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl overflow-hidden mb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
+            
+            {/* Left Detail Column (Col 1-5) */}
+            <div className="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between">
+              <div>
+                {/* Step Pill */}
+                <div className="flex items-center gap-2 mb-4">
+                  <span className={`text-xs font-mono font-bold px-3 py-1 rounded-full border ${currentFlowStep.badgeColor}`}>
+                    {currentFlowStep.badge}
+                  </span>
+                  <span className="text-xs text-slate-500 font-mono">
+                    Phase {currentFlowStep.stepNumber} of 05
+                  </span>
+                </div>
+
+                {/* Step Title & Description */}
+                <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-3">
+                  {currentFlowStep.title}
+                </h3>
+                <p className="text-sm text-slate-300 leading-relaxed mb-6">
+                  {currentFlowStep.summary}
+                </p>
+
+                {/* Key Highlights Checklist */}
+                <div className="space-y-3 mb-6">
+                  <h4 className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider">
+                    Core Capabilities & Features
+                  </h4>
+                  {currentFlowStep.highlights.map((highlight, hIdx) => (
+                    <div key={hIdx} className="flex items-start gap-2.5 text-xs text-slate-300">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                      <span>{highlight}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Technologies / Models Badges */}
+                <div className="pt-2">
+                  <h4 className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider mb-2">
+                    Engineered With
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {currentFlowStep.techStack.map((tech, tIdx) => (
+                      <span key={tIdx} className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-slate-300">
+                        {tech}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Prev / Next Stage Controls */}
+              <div className="pt-8 flex items-center justify-between border-t border-slate-800/80 mt-8">
+                <button
+                  disabled={activeFlowStep === 0}
+                  onClick={() => setActiveFlowStep(prev => Math.max(0, prev - 1))}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+                >
+                  ← Previous Step
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  {FLOW_STEPS.map((_, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => setActiveFlowStep(idx)}
+                      className={`h-2 rounded-full transition-all cursor-pointer ${
+                        activeFlowStep === idx ? 'w-6 bg-indigo-500' : 'w-2 bg-slate-700 hover:bg-slate-600'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  disabled={activeFlowStep === FLOW_STEPS.length - 1}
+                  onClick={() => setActiveFlowStep(prev => Math.min(FLOW_STEPS.length - 1, prev + 1))}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 border border-indigo-500/50 disabled:opacity-40 disabled:pointer-events-none transition flex items-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(99,102,241,0.3)]"
+                >
+                  <span>Next Step</span>
+                  <span>→</span>
+                </button>
+              </div>
+
+            </div>
+
+            {/* Right Live Inspector Column (Col 6-12) */}
+            <div className="lg:col-span-7 p-6 sm:p-8 bg-[#050813] flex flex-col justify-between">
+              <div>
+                {/* Code / Artifact Header Bar */}
+                <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex gap-1.5">
+                      <div className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
+                      <div className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
+                      <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
+                    </div>
+                    <span className="text-xs font-mono font-bold text-slate-300 ml-2">
+                      {currentFlowStep.sampleTitle}
+                    </span>
+                  </div>
+
+                  <span className={`text-[10px] font-mono px-2 py-0.5 rounded border font-semibold ${currentFlowStep.badgeColor}`}>
+                    {currentFlowStep.sampleBadge}
+                  </span>
+                </div>
+
+                {/* Simulated Syntax / Code Terminal Container */}
+                <div className="relative rounded-2xl bg-[#030610] border border-slate-800/80 p-4 font-mono text-xs text-slate-200 overflow-x-auto shadow-inner max-h-[360px] leading-relaxed select-text">
+                  <pre className="whitespace-pre font-mono text-[11px] sm:text-xs text-cyan-300">
+                    {currentFlowStep.sampleContent}
+                  </pre>
+                </div>
+              </div>
+
+              {/* Stage Flow Indicator Box */}
+              <div className="mt-6 p-4 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-cyan-950/30 border border-indigo-500/20 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-cyan-300 shrink-0">
+                    <CurrentFlowIcon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-white">
+                      Stage {currentFlowStep.stepNumber}: {currentFlowStep.title}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      ⚡ Automated dual-pass synthesis with real-time Draw.io streaming.
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleGoogleSignIn}
+                  className="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/40 transition shrink-0 flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(99,102,241,0.3)] cursor-pointer"
+                >
+                  <span>Try It Free</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+
+        {/* ── Complete Architectural Flow Diagram (Interactive Node Graph) ── */}
+        <div className="rounded-3xl bg-[#060a17]/90 border border-slate-800 p-6 sm:p-10 relative overflow-hidden">
+          {/* Subtle grid background */}
+          <div className="absolute inset-0 bg-[radial-gradient(#ffffff08_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none" />
+
+          <div className="relative z-10">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+              <div>
+                <h3 className="text-xl font-bold text-white flex items-center gap-2">
+                  <Boxes className="w-5 h-5 text-cyan-400" />
+                  <span>Full Pipeline Topology & Dataflow</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-1">
+                  How prompts transition across our reasoning compiler, XML synthesizer, and Draw.io canvas
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Zero Latency Vector Graph</span>
+              </div>
+            </div>
+
+            {/* Connected Node Flow Circuit (Responsive) */}
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 relative items-center">
+              
+              {/* Node 1: Input Ingestion */}
+              <div
+                onClick={() => setActiveFlowStep(0)}
+                className={`p-4 rounded-2xl border transition duration-300 cursor-pointer relative ${
+                  activeFlowStep === 0
+                    ? 'bg-cyan-950/40 border-cyan-400 shadow-[0_0_20px_rgba(6,182,212,0.3)] ring-1 ring-cyan-400'
+                    : 'bg-[#090e1f] border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="text-[10px] font-mono text-cyan-400 font-bold mb-1">01. INGESTION</div>
+                <div className="flex items-center gap-2 mb-2">
+                  <MessageSquare className="w-4 h-4 text-cyan-300" />
+                  <span className="text-xs font-bold text-white">Prompt / SQL</span>
+                </div>
+                <p className="text-[11px] text-slate-400">User prompts & requirements</p>
+              </div>
+
+              {/* Node 2: Neural Reasoning */}
+              <div
+                onClick={() => setActiveFlowStep(1)}
+                className={`p-4 rounded-2xl border transition duration-300 cursor-pointer relative ${
+                  activeFlowStep === 1
+                    ? 'bg-indigo-950/40 border-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.3)] ring-1 ring-indigo-400'
+                    : 'bg-[#090e1f] border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="text-[10px] font-mono text-indigo-400 font-bold mb-1">02. REASONING</div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Cpu className="w-4 h-4 text-indigo-300" />
+                  <span className="text-xs font-bold text-white">Topology Engine</span>
+                </div>
+                <p className="text-[11px] text-slate-400">Entities, boundaries & paths</p>
+              </div>
+
+              {/* Node 3: Draw.io XML Compiler */}
+              <div
+                onClick={() => setActiveFlowStep(2)}
+                className={`p-4 rounded-2xl border transition duration-300 cursor-pointer relative ${
+                  activeFlowStep === 2
+                    ? 'bg-purple-950/40 border-purple-400 shadow-[0_0_20px_rgba(168,85,247,0.3)] ring-1 ring-purple-400'
+                    : 'bg-[#090e1f] border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="text-[10px] font-mono text-purple-400 font-bold mb-1">03. COMPILER</div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Workflow className="w-4 h-4 text-purple-300" />
+                  <span className="text-xs font-bold text-white">mxGraph XML</span>
+                </div>
+                <p className="text-[11px] text-slate-400">Orthogonal wire routing</p>
+              </div>
+
+              {/* Node 4: Atlas Draw.io Studio */}
+              <div
+                onClick={() => setActiveFlowStep(3)}
+                className={`p-4 rounded-2xl border transition duration-300 cursor-pointer relative ${
+                  activeFlowStep === 3
+                    ? 'bg-emerald-950/40 border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.3)] ring-1 ring-emerald-400'
+                    : 'bg-[#090e1f] border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="text-[10px] font-mono text-emerald-400 font-bold mb-1">04. STUDIO</div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Wand2 className="w-4 h-4 text-emerald-300" />
+                  <span className="text-xs font-bold text-white">Live Canvas & AI</span>
+                </div>
+                <p className="text-[11px] text-slate-400">Drag-and-drop & chat edits</p>
+              </div>
+
+              {/* Node 5: Cloud Vault & Exports */}
+              <div
+                onClick={() => setActiveFlowStep(4)}
+                className={`p-4 rounded-2xl border transition duration-300 cursor-pointer relative ${
+                  activeFlowStep === 4
+                    ? 'bg-blue-950/40 border-blue-400 shadow-[0_0_20px_rgba(59,130,246,0.3)] ring-1 ring-blue-400'
+                    : 'bg-[#090e1f] border-slate-800 hover:border-slate-700'
+                }`}
+              >
+                <div className="text-[10px] font-mono text-blue-400 font-bold mb-1">05. VAULT & EXPORT</div>
+                <div className="flex items-center gap-2 mb-2">
+                  <Download className="w-4 h-4 text-blue-300" />
+                  <span className="text-xs font-bold text-white">Universal Export</span>
+                </div>
+                <p className="text-[11px] text-slate-400">PNG, SVG, PDF, .drawio</p>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+
+        {/* ── High Impact Bottom Callout ── */}
+        <div className="mt-16 rounded-3xl bg-gradient-to-br from-indigo-950/60 via-[#0a0f24] to-purple-950/60 border border-indigo-500/30 p-8 sm:p-12 flex flex-col md:flex-row items-center justify-between gap-8 shadow-[0_20px_60px_rgba(99,102,241,0.15)]">
+          <div className="max-w-xl text-center md:text-left">
+            <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-2">
+              Ready to create your first architecture diagram?
+            </h3>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Start your <strong>24-Hour Free Trial</strong> in 1 click. Zero configuration or credit card required.
+            </p>
+          </div>
+
+          <button
+            onClick={handleGoogleSignIn}
+            className="w-full md:w-auto px-8 py-4 rounded-2xl text-base font-bold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 hover:from-indigo-500 hover:to-purple-500 shadow-[0_0_30px_rgba(99,102,241,0.4)] hover:shadow-[0_0_40px_rgba(99,102,241,0.6)] transition-all duration-300 active:scale-95 cursor-pointer flex items-center justify-center gap-3 shrink-0"
+          >
+            <span>Launch Diagram AI Free</span>
+            <ArrowRight className="w-5 h-5" />
+          </button>
+        </div>
+
+      </section>
+
+      {/* ── 4. Minimal Footer ── */}
+      <footer className="relative z-10 w-full border-t border-white/[0.08] bg-[#02050f]/80 py-8 px-6 sm:px-10 lg:px-16 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 font-mono">
+        <div>
+          © {new Date().getFullYear()} Diagram AI Studio. All rights reserved.
+        </div>
+        <div className="flex items-center gap-6">
+          <a href="#how-to-use" className="hover:text-slate-300 transition">How It Works</a>
+          <a href="#privacy" className="hover:text-slate-300 transition">Privacy</a>
+          <a href="#terms" className="hover:text-slate-300 transition">Terms</a>
+        </div>
+      </footer>
 
       {/* ── 3. Interactive Live Demo Video / Simulation Modal ── */}
       {showDemoModal && (
