@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'cmmuSwVUB2IMyMt5mMd9JVFd';
+const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'kvknahHILPgmJZb2UlXQOUDV';
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');

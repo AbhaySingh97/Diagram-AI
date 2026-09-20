@@ -103,7 +103,7 @@ export async function apiRequest<T = any>(
 }
 
 export const DEFAULT_RAZORPAY_CONFIG = {
-  keyId: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_TeIepAUMZ36akV',
+  keyId: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_live_TeJDsJpszF97tS',
   plans: {
     BASIC: { planId: 'plan_TdW3R0tLPcQ5Wi', price: 79 },
     ENGINEER: { planId: 'plan_TdW3RC07LuZxit', price: 99 },

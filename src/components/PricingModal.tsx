@@ -129,7 +129,7 @@ export const PricingModal: React.FC<PricingModalProps> = ({
 
       // STEP 2: Configure Razorpay Standard Checkout Options
       const options: any = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_TeIepAUMZ36akV',
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_live_TeJDsJpszF97tS',
         amount: amountInPaise,
         currency: 'INR',
         name: 'Diagram AI',

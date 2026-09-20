@@ -1,5 +1,5 @@
-const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_TeIepAUMZ36akV';
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'cmmuSwVUB2IMyMt5mMd9JVFd';
+const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_live_TeJDsJpszF97tS';
+const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'kvknahHILPgmJZb2UlXQOUDV';
 
 const PLAN_PRICES = {
   BASIC: 7900,
