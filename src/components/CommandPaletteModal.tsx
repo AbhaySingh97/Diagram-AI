@@ -7,7 +7,6 @@ import {
   Download,
   ExternalLink,
   Plus,
-  Palette,
   Layers,
   History,
   Zap,
@@ -27,7 +26,7 @@ interface CommandPaletteModalProps {
   onDownloadDrawio: () => void;
   onDownloadXml: () => void;
   onOpenExternal: () => void;
-  onApplyPalette: (palette: ColorPalette) => void;
+  onApplyPalette?: (palette: ColorPalette) => void;
   onSelectTemplate: (template: any) => void;
   onToggleSidebar: () => void;
 }
@@ -52,7 +51,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onDownloadDrawio,
   onDownloadXml,
   onOpenExternal,
-  onApplyPalette,
   onSelectTemplate,
   onToggleSidebar,
 }) => {
@@ -129,49 +127,6 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       category: 'Actions',
       icon: <ExternalLink className="w-4 h-4 text-[#29b5e8]" />,
       action: () => { onOpenExternal(); onClose(); }
-    },
-    // Palette commands
-    {
-      id: 'pal-ocean',
-      title: 'Color Palette: Ocean Deep (Blue)',
-      category: 'Palettes',
-      icon: <Palette className="w-4 h-4 text-sky-500" />,
-      action: () => { onApplyPalette('ocean'); onClose(); }
-    },
-    {
-      id: 'pal-emerald',
-      title: 'Color Palette: Emerald SaaS (Green)',
-      category: 'Palettes',
-      icon: <Palette className="w-4 h-4 text-emerald-500" />,
-      action: () => { onApplyPalette('emerald'); onClose(); }
-    },
-    {
-      id: 'pal-amber',
-      title: 'Color Palette: Sunset Amber (Orange)',
-      category: 'Palettes',
-      icon: <Palette className="w-4 h-4 text-amber-500" />,
-      action: () => { onApplyPalette('amber'); onClose(); }
-    },
-    {
-      id: 'pal-purple',
-      title: 'Color Palette: Royal Purple',
-      category: 'Palettes',
-      icon: <Palette className="w-4 h-4 text-purple-500" />,
-      action: () => { onApplyPalette('purple'); onClose(); }
-    },
-    {
-      id: 'pal-cyber',
-      title: 'Color Palette: Dark Cyberpunk (Neon)',
-      category: 'Palettes',
-      icon: <Palette className="w-4 h-4 text-cyan-400" />,
-      action: () => { onApplyPalette('cyberpunk'); onClose(); }
-    },
-    {
-      id: 'pal-mono',
-      title: 'Color Palette: Clean Blueprint (Monochrome)',
-      category: 'Palettes',
-      icon: <Palette className="w-4 h-4 text-slate-400" />,
-      action: () => { onApplyPalette('monochrome'); onClose(); }
     },
     // Template commands
     ...SAMPLE_TEMPLATES.map((tpl) => ({

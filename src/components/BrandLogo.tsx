@@ -28,7 +28,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         <div className={`absolute inset-0 rounded-2xl bg-gradient-to-tr from-indigo-600 via-violet-500 to-cyan-400 opacity-80 blur-lg ${animated ? 'animate-pulse' : ''}`} />
         
         {/* Core Glass Shield */}
-        <div className="relative w-full h-full rounded-2xl bg-[#0b0f19] border border-white/20 shadow-2xl flex items-center justify-center overflow-hidden">
+        <div className="relative w-full h-full rounded-2xl bg-[#080d1a] border border-slate-300/80 dark:border-white/20 shadow-md flex items-center justify-center overflow-hidden">
           <svg viewBox="0 0 100 100" className="w-[85%] h-[85%]" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <linearGradient id="neonGradient1" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -70,14 +70,14 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       {showText && (
         <div className="flex flex-col min-w-0 shrink-0 justify-center">
           <div className="flex items-center gap-1.5 leading-none">
-            <span className={`${s.text} font-black tracking-tight text-white font-sans bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-100 to-slate-300 drop-shadow-sm`}>
+            <span className={`${s.text} font-black tracking-tight text-slate-900 dark:text-white font-sans transition-colors`}>
               Diagram
             </span>
-            <span className={`${s.text} font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-cyan-400 via-indigo-400 to-violet-400`}>
+            <span className={`${s.text} font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-cyan-500 via-indigo-600 to-violet-600 dark:from-cyan-400 dark:via-indigo-400 dark:to-violet-400`}>
               AI
             </span>
           </div>
-          <span className={`${s.sub} font-mono uppercase tracking-wider text-indigo-400/90 font-semibold whitespace-nowrap leading-none mt-0.5`}>
+          <span className={`${s.sub} font-mono uppercase tracking-wider text-indigo-600 dark:text-indigo-400 font-bold whitespace-nowrap leading-none mt-0.5`}>
             Neural Architecture Studio
           </span>
         </div>
