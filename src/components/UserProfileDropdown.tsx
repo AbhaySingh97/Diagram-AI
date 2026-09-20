@@ -60,6 +60,7 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
   const handleLogout = async () => {
     setIsOpen(false);
     await logoutUser();
+    window.location.reload();
   };
 
   // Google Brand SVG Icon

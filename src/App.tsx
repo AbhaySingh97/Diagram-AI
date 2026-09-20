@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { User } from 'firebase/auth';
 import { Navbar } from './components/Navbar';
 import { ChatSidebar } from './components/ChatSidebar';
@@ -125,6 +125,13 @@ export function App() {
     }
   }, [preferences]);
 
+  // Firebase Authentication & Cloud Sync States
+  const [user, setUser] = useState<User | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [cloudDiagramCount, setCloudDiagramCount] = useState<number>(0);
+  const [syncStatus, setSyncStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
   // Diagram & History States
   const [currentXml, setCurrentXml] = useState<string>('');
   const [loadKey, setLoadKey] = useState<number>(1);
@@ -132,33 +139,25 @@ export function App() {
   const [historyStack, setHistoryStack] = useState<DiagramHistoryItem[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    try {
-      const saved = localStorage.getItem('diagramai_messages');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {}
-    return [
-      {
-        id: 'welcome-1',
-        role: 'assistant',
-        content: `Welcome to **Draw.io AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
-        timestamp: Date.now()
-      }
-    ];
-  });
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: 'welcome-1',
+      role: 'assistant',
+      content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
+      timestamp: Date.now()
+    }
+  ]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [documentToUpload, setDocumentToUpload] = useState<File | null>(null);
 
-  // Save chat messages to localStorage (cap at 50 to avoid storage limits)
+  // Save chat messages to localStorage scoped strictly to authenticated user UID
   useEffect(() => {
+    if (!user) return;
     try {
       const trimmed = messages.slice(-50);
-      localStorage.setItem('diagramai_messages', JSON.stringify(trimmed));
+      localStorage.setItem(`diagramai_messages_${user.uid}`, JSON.stringify(trimmed));
     } catch {}
-  }, [messages]);
+  }, [messages, user]);
 
   // Decode shareable diagram from URL hash on mount
   useEffect(() => {
@@ -218,13 +217,6 @@ export function App() {
     requiredPlan: 'BASIC'
   });
 
-  // Firebase Authentication & Cloud Sync States
-  const [user, setUser] = useState<User | null>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
-  const [isSyncing, setIsSyncing] = useState<boolean>(false);
-  const [cloudDiagramCount, setCloudDiagramCount] = useState<number>(0);
-  const [syncStatus, setSyncStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-
   const currentPlan: PlanType = userEntitlement?.isExpired ? 'TRIAL_EXPIRED' : (userEntitlement?.plan || 'TRIAL');
 
   const refreshBackendEntitlement = useCallback(async (targetUser?: User | null) => {
@@ -249,19 +241,77 @@ export function App() {
     }
   }, [user, refreshBackendEntitlement]);
 
+  const previousUserIdRef = useRef<string | null>(null);
+
   // Subscribe to Firebase Auth State
   useEffect(() => {
     const unsubscribe = subscribeToAuth((currentUser) => {
+      const prevUid = previousUserIdRef.current;
+      const nextUid = currentUser ? currentUser.uid : null;
+
       setUser(currentUser);
       setIsAuthLoading(false); // Auth state resolved — stop showing loading screen
+
       if (currentUser) {
+        // If account switched or fresh login, wipe previous user's workspace & load this user's data
+        if (prevUid !== nextUid) {
+          setCurrentXml('');
+          setDiagramTitle('Untitled Diagram');
+          setHistoryStack([]);
+          setHistoryIndex(-1);
+          setLoadKey((k) => k + 1);
+
+          try {
+            const saved = localStorage.getItem(`diagramai_messages_${currentUser.uid}`);
+            if (saved) {
+              const parsed = JSON.parse(saved);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                setMessages(parsed);
+              } else {
+                setMessages([
+                  {
+                    id: `welcome-${Date.now()}`,
+                    role: 'assistant',
+                    content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
+                    timestamp: Date.now()
+                  }
+                ]);
+              }
+            } else {
+              setMessages([
+                {
+                  id: `welcome-${Date.now()}`,
+                  role: 'assistant',
+                  content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
+                  timestamp: Date.now()
+                }
+              ]);
+            }
+          } catch {
+            setMessages([
+              {
+                id: `welcome-${Date.now()}`,
+                role: 'assistant',
+                content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
+                timestamp: Date.now()
+              }
+            ]);
+          }
+        }
+
+        previousUserIdRef.current = nextUid;
         refreshBackendEntitlement(currentUser);
         fetchUserDiagrams(currentUser.uid).then((list) => {
           setCloudDiagramCount(list.length);
         }).catch((err) => console.error('Failed to count cloud diagrams', err));
       } else {
+        previousUserIdRef.current = null;
         setUserEntitlement(null);
         setCloudDiagramCount(0);
+        setCurrentXml('');
+        setDiagramTitle('Untitled Diagram');
+        setHistoryStack([]);
+        setHistoryIndex(-1);
       }
     });
     return () => unsubscribe();
