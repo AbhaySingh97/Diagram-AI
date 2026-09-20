@@ -156,6 +156,23 @@ export function repairAndValidateXml(xml: string): string {
   // Handle bare & inside attribute values and text
   cleaned = cleaned.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
 
+  // Sanitize orphan/bare attributes (e.g., <mxCell value="..." We id="..."> -> strips orphan "We" to comply with XML specification)
+  cleaned = cleaned.replace(/<(mxCell|mxGeometry|mxPoint|Array|mxGraphModel|root)\s+([^>]*?)(\/?>)/gi, (match, tag, attrString, closing) => {
+    const validAttrRegex = /([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    const validAttrs: string[] = [];
+    let m: RegExpExecArray | null;
+    while ((m = validAttrRegex.exec(attrString)) !== null) {
+      const name = m[1];
+      const val = m[2] !== undefined ? m[2] : m[3];
+      const escapedVal = val.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+      validAttrs.push(`${name}="${escapedVal}"`);
+    }
+    if (validAttrs.length > 0) {
+      return `<${tag} ${validAttrs.join(' ')}${closing}`;
+    }
+    return match;
+  });
+
   // If attributes x,y,width,height are directly on mxCell without mxGeometry, convert them
   cleaned = cleaned.replace(
     /<mxCell([^>]*?)(?:\s*x="([^"]+)")(?:\s*y="([^"]+)")(?:\s*width="([^"]+)")(?:\s*height="([^"]+)")([^>]*?)(\/?>)/gi,
