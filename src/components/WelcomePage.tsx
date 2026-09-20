@@ -328,7 +328,7 @@ export function WelcomePage() {
   return (
     <div
       onMouseMove={handleMouseMove}
-      className="relative min-h-screen w-full bg-[#030712] text-slate-100 flex flex-col overflow-x-hidden font-sans selection:bg-indigo-500 selection:text-white"
+      className="relative min-h-screen w-full bg-[#030712] text-slate-100 flex flex-col overflow-x-hidden overflow-y-auto font-sans selection:bg-indigo-500 selection:text-white"
     >
       
       {/* ── Background Dynamic Ambient Lighting & Cosmic Mesh ── */}
