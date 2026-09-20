@@ -17,6 +17,7 @@ interface UserProfileDropdownProps {
   cloudDiagramCount?: number;
   onOpenCloudDiagrams: () => void;
   onOpenSupport?: () => void;
+  onLockTrigger?: (featureName: string, requiredPlan: 'BASIC' | 'ENGINEER' | 'PREMIUM') => void;
   onAuthError?: (error: string) => void;
 }
 
@@ -27,6 +28,7 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
   cloudDiagramCount = 0,
   onOpenCloudDiagrams,
   onOpenSupport,
+  onLockTrigger,
   onAuthError
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -154,6 +156,10 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
             <button
               onClick={() => {
                 setIsOpen(false);
+                if (currentPlan === 'TRIAL') {
+                  onLockTrigger?.('My Cloud Diagrams Vault & Cloud Sync', 'PREMIUM');
+                  return;
+                }
                 onOpenCloudDiagrams();
               }}
               className="w-full flex items-center justify-between px-3.5 py-2 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition"
@@ -162,10 +168,16 @@ export const UserProfileDropdown: React.FC<UserProfileDropdownProps> = ({
                 <FolderKanban className="w-4 h-4 text-[#0071e3]" />
                 <span>My Cloud Diagrams</span>
               </div>
-              {cloudDiagramCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-[#27272a] text-slate-600 dark:text-[#f5f5f7] font-mono">
-                  {cloudDiagramCount}
+              {currentPlan === 'TRIAL' ? (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 font-medium">
+                  🔒 Paid
                 </span>
+              ) : (
+                cloudDiagramCount > 0 && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 font-mono font-bold">
+                    {cloudDiagramCount}
+                  </span>
+                )
               )}
             </button>
 

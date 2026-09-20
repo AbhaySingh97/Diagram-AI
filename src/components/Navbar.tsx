@@ -225,6 +225,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
+  const handleXmlClick = () => {
+    if (currentPlan === 'TRIAL') {
+      onLockTrigger?.('Raw XML Inspector & Editor', 'BASIC');
+      return;
+    }
+    onOpenXmlEditor();
+  };
+
   return (
     <header className="h-12 border-b border-slate-200 dark:border-[#27272a] bg-white dark:bg-black px-3 md:px-4 flex items-center justify-between z-30 select-none transition-colors">
       <input
@@ -340,7 +348,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* XML Editor */}
         <button
-          onClick={onOpenXmlEditor}
+          onClick={handleXmlClick}
           className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition"
           title="View and edit raw Draw.io XML"
         >
@@ -461,7 +469,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Cloud diagram count badge */}
         {user && cloudDiagramCount > 0 && onOpenCloudDiagrams && (
           <button
-            onClick={onOpenCloudDiagrams}
+            onClick={() => {
+              if (currentPlan === 'TRIAL') {
+                onLockTrigger?.('My Cloud Diagrams Vault & Cloud Sync', 'PREMIUM');
+                return;
+              }
+              onOpenCloudDiagrams();
+            }}
             className="flex items-center gap-1 px-2 py-1 rounded text-xs bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] transition"
             title="My Cloud Diagrams"
           >
@@ -477,6 +491,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           isSyncing={isSyncing}
           cloudDiagramCount={cloudDiagramCount}
           onOpenCloudDiagrams={onOpenCloudDiagrams || (() => {})}
+          onLockTrigger={onLockTrigger}
           onOpenSupport={() => {
             if (currentPlan === 'TRIAL') {
               onLockTrigger?.('Dedicated Customer Support & Helpdesk', 'BASIC');

@@ -30,12 +30,20 @@ export const XmlEditorModal: React.FC<XmlEditorModalProps> = ({
   if (!isOpen) return null;
 
   const handleCopy = () => {
+    if (activePlan === 'TRIAL') {
+      onLockTrigger?.('Copy Raw XML Source', 'BASIC');
+      return;
+    }
     navigator.clipboard.writeText(editedXml);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const handleApply = () => {
+    if (activePlan === 'TRIAL') {
+      onLockTrigger?.('Manual XML Editing & Apply', 'BASIC');
+      return;
+    }
     onApplyXml(editedXml);
     onClose();
   };
