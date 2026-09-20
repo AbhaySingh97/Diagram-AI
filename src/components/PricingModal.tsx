@@ -586,13 +586,13 @@ export const PricingModal: React.FC<PricingModalProps> = ({
                       Dedicated Customer Support Included
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">
-                      All paid users receive direct priority email support: <code className="font-mono text-indigo-500 dark:text-indigo-400">abhaysinghchauhanasc01234@gmail.com</code>
+                      All paid users receive direct priority email support: <code className="font-mono text-indigo-500 dark:text-indigo-400">diagram.ai.tool@gmail.com</code>
                     </div>
                   </div>
                 </div>
 
                 <a
-                  href="https://mail.google.com/mail/?view=cm&fs=1&to=abhaysinghchauhanasc01234@gmail.com&su=Diagram%20AI%20Customer%20Support%20Inquiry"
+                  href="https://mail.google.com/mail/?view=cm&fs=1&to=diagram.ai.tool@gmail.com&su=Diagram%20AI%20Customer%20Support%20Inquiry"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition shrink-0"

@@ -21,7 +21,7 @@ interface SupportModalProps {
   onOpenPricing: () => void;
 }
 
-const SUPPORT_EMAIL = 'abhaysinghchauhanasc01234@gmail.com';
+const SUPPORT_EMAIL = 'diagram.ai.tool@gmail.com';
 
 export const SupportModal: React.FC<SupportModalProps> = ({
   isOpen,
