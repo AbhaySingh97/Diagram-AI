@@ -347,7 +347,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             <Terminal className="w-3.5 h-3.5" />
           </div>
           <span className="font-semibold text-xs text-zinc-100 tracking-tight">
-            Antigravity Assistant
+            Diagram AI Assistant
           </span>
           <span className="text-[9.5px] font-mono font-medium px-1.5 py-0.5 rounded-full bg-zinc-800 text-zinc-400 border border-zinc-700/60">
             v2.0
@@ -429,7 +429,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 <span>Architecture Assistant</span>
               </div>
               <p className="text-xs text-zinc-400 leading-relaxed">
-                Describe any cloud topology, system architecture, flowchart, or ERD, and Antigravity will generate Draw.io diagram code automatically.
+                Describe any cloud topology, system architecture, flowchart, or ERD, and Diagram AI will generate Draw.io diagram code automatically.
               </p>
             </div>
 
@@ -473,7 +473,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 ) : (
                   <div className="flex items-center gap-1 text-zinc-300">
                     <Bot className="w-3 h-3 text-indigo-400" />
-                    <span>Antigravity Assistant</span>
+                    <span>Diagram AI</span>
                   </div>
                 )}
               </div>
@@ -660,7 +660,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             placeholder={
               hasExistingXml
                 ? "Describe changes (e.g. 'Add Redis cache', 'Color db orange')..."
-                : "Ask Antigravity to create a diagram or drop .sql / .drawio..."
+                : "Describe your diagram or drop .sql / .drawio / docs..."
             }
             className="w-full bg-transparent text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none resize-none leading-relaxed px-1"
             disabled={isGenerating}

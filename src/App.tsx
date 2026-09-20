@@ -893,7 +893,7 @@ export function App() {
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
           </div>
-          <span className="text-xs font-mono text-slate-500 dark:text-zinc-400">Loading Antigravity Architecture...</span>
+          <span className="text-xs font-mono text-slate-500 dark:text-zinc-400">Loading Diagram AI Architecture...</span>
         </div>
       </div>
     );
@@ -996,7 +996,7 @@ export function App() {
           <button
             onClick={() => setIsSidebarCollapsed(false)}
             className="absolute right-3 top-3 z-30 flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border border-slate-200 dark:border-zinc-700/70 shadow-lg text-xs font-medium transition animate-in fade-in zoom-in-95"
-            title="Open Antigravity Assistant (Ctrl+B)"
+            title="Open Diagram AI Assistant (Ctrl+B)"
           >
             <PanelRightOpen className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
             <span>Assistant</span>

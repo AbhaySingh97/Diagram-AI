@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useCallback } from 'react';
-import { LayoutGrid, FileText, Network, GitBranch } from 'lucide-react';
 import { repairAndValidateXml } from '../services/xmlParser';
 
 interface DrawioViewerProps {
@@ -33,74 +32,69 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
   const isDarkRef = useRef<boolean>(isDark);
 
   // Keep refs in sync with props on every render
-  xmlRef.current = xml;
-  onXmlUpdatedRef.current = onXmlUpdated;
-  isDarkRef.current = isDark;
+  useEffect(() => {
+    xmlRef.current = xml;
+    onXmlUpdatedRef.current = onXmlUpdated;
+    isDarkRef.current = isDark;
+  });
 
-  const sendXmlToIframe = useCallback((rawXmlData: string) => {
-    if (!iframeRef.current?.contentWindow) return;
+  // Helper to post message to the diagrams.net iframe
+  const sendXmlToIframe = useCallback((xmlData: string) => {
+    const iframe = iframeRef.current;
+    if (!iframe?.contentWindow) return;
 
-    const dataToLoad = rawXmlData?.trim() ? rawXmlData : BLANK_DIAGRAM_XML;
-    const xmlData = repairAndValidateXml(dataToLoad);
-    if (!xmlData.includes('<mxfile') && !xmlData.includes('<mxGraphModel')) return;
+    const cleanXml = repairAndValidateXml(xmlData);
+    if (!cleanXml) return;
 
     loadingLockRef.current = true;
-    lastLoadedXmlRef.current = xmlData;
+    lastLoadedXmlRef.current = cleanXml;
 
-    const postLoad = () => {
-      iframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ action: 'load', xml: xmlData, autosave: 1 }),
+    try {
+      iframe.contentWindow.postMessage(
+        JSON.stringify({
+          action: 'load',
+          autosave: 1,
+          xml: cleanXml,
+          saveAndExit: '0',
+          modified: '1'
+        }),
         '*'
       );
-    };
-
-    postLoad();
-    setTimeout(postLoad, 80);
-    setTimeout(postLoad, 250);
-    setTimeout(postLoad, 600);
-    setTimeout(() => { loadingLockRef.current = false; }, 2200);
+    } catch {
+      // Ignored
+    } finally {
+      setTimeout(() => {
+        loadingLockRef.current = false;
+      }, 500);
+    }
   }, []);
 
-  // Register the message listener ONCE — uses refs, no stale closures
+  // Set up message listener for Draw.io iframe communication
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       if (!event.data || typeof event.data !== 'string') return;
+
+      let msg: any;
       try {
-        const data = JSON.parse(event.data);
-
-        if (data.event === 'configure') {
-          iframeRef.current?.contentWindow?.postMessage(
-            JSON.stringify({
-              action: 'configure',
-              config: {
-                defaultEdgeStyle: { edgeStyle: 'orthogonalEdgeStyle', rounded: 1 },
-                darkMode: isDarkRef.current,
-                sidebar: true,
-                format: true,
-                libraries: true
-              }
-            }),
-            '*'
-          );
-        }
-
-        if (data.event === 'init') {
-          isReadyRef.current = true;
-          // Send either current diagram or the standard blank canvas
-          sendXmlToIframe(xmlRef.current || BLANK_DIAGRAM_XML);
-        }
-
-        if ((data.event === 'autosave' || data.event === 'save') && data.xml) {
-          if (loadingLockRef.current) return;
-          const vertexCount = (data.xml.match(/vertex="1"/g) || []).length;
-          if (vertexCount === 0 && xmlRef.current) return;
-          if (data.xml !== lastLoadedXmlRef.current) {
-            lastLoadedXmlRef.current = data.xml;
-            onXmlUpdatedRef.current?.(data.xml);
-          }
-        }
+        msg = JSON.parse(event.data);
       } catch {
-        // Non-JSON postMessage — ignore
+        return;
+      }
+
+      if (msg.event === 'init') {
+        isReadyRef.current = true;
+        const initialXml = xmlRef.current || BLANK_DIAGRAM_XML;
+        sendXmlToIframe(initialXml);
+      }
+
+      if (msg.event === 'autosave' || msg.event === 'save') {
+        if (loadingLockRef.current) return;
+
+        const incomingXml: string = msg.xml || '';
+        if (!incomingXml || incomingXml === lastLoadedXmlRef.current) return;
+
+        lastLoadedXmlRef.current = incomingXml;
+        onXmlUpdatedRef.current?.(incomingXml);
       }
     };
 
@@ -117,46 +111,11 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
   // Draw.io embed URL: ui=atlas enables full editing tools, shapes library, and format panel
   const embedUrl = `https://embed.diagrams.net/?embed=1&ui=atlas&spin=1&proto=json&configure=1&noSaveBtn=1&noExitBtn=1&libraries=1&format=1&sidebar=1&dark=${isDark ? '1' : '0'}`;
 
-  const isEmpty = !xml || !xml.trim();
-
   return (
     <div
       ref={containerRef}
       className="relative w-full h-full bg-white dark:bg-[#121214] flex flex-col overflow-hidden transition-colors"
     >
-      {/* Empty state overlay — shown when no diagram is loaded */}
-      {isEmpty && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-50/95 dark:bg-[#121214]/95 pointer-events-none">
-          <div className="flex flex-col items-center text-center max-w-sm px-6">
-            {/* Clean IDE Architecture Icon */}
-            <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 flex items-center justify-center shadow-lg mb-5 text-indigo-500 dark:text-indigo-400">
-              <LayoutGrid className="w-7 h-7" strokeWidth={1.75} />
-            </div>
-            <h3 className="text-sm font-semibold text-slate-800 dark:text-zinc-100 mb-1.5">
-              Canvas Ready
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-5 leading-relaxed">
-              Describe a system architecture, flowchart, or diagram in the assistant sidebar to generate.
-            </p>
-            {/* Example prompts */}
-            <div className="flex flex-col gap-2 w-full">
-              {[
-                { icon: Network, text: 'Microservices architecture with API Gateway' },
-                { icon: GitBranch, text: 'CI/CD pipeline with Docker and Kubernetes' },
-                { icon: FileText, text: 'Convert system specification to architecture diagram' },
-              ].map(({ icon: Icon, text }) => (
-                <div
-                  key={text}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white dark:bg-[#18181b] border border-slate-200 dark:border-zinc-800 text-left shadow-xs"
-                >
-                  <Icon className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 shrink-0" />
-                  <span className="text-[11px] text-slate-600 dark:text-zinc-300">"{text}"</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
       {/* Embedded diagrams.net iframe */}
       <iframe
         key={isDark ? 'drawio-dark' : 'drawio-light'}
