@@ -36,6 +36,7 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
   const lastLoadedXmlRef = useRef<string>('');
   const loadingLockRef = useRef<boolean>(false);
   const isReadyRef = useRef<boolean>(false);
+  const prevLoadKeyRef = useRef<number>(loadKey);
   const onXmlUpdatedRef = useRef(onXmlUpdated);
   const onCanvasEditedRef = useRef(onCanvasEdited);
   const isDarkRef = useRef<boolean>(isDark);
@@ -49,7 +50,7 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
   });
 
   // Helper to post message to the diagrams.net iframe
-  const sendXmlToIframe = useCallback((rawXmlData: string) => {
+  const sendXmlToIframe = useCallback((rawXmlData: string, autoFit: boolean = false) => {
     if (!iframeRef.current?.contentWindow) return;
 
     const dataToLoad = rawXmlData?.trim() ? rawXmlData : BLANK_DIAGRAM_XML;
@@ -59,31 +60,23 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
     loadingLockRef.current = true;
     lastLoadedXmlRef.current = xmlData;
 
-    const postLoad = () => {
-      iframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ action: 'load', xml: xmlData, autosave: 1 }),
-        '*'
-      );
-    };
+    iframeRef.current.contentWindow.postMessage(
+      JSON.stringify({ action: 'load', xml: xmlData, autosave: 1 }),
+      '*'
+    );
 
-    const triggerFit = () => {
-      iframeRef.current?.contentWindow?.postMessage(
-        JSON.stringify({ action: 'fit' }),
-        '*'
-      );
-    };
+    if (autoFit) {
+      setTimeout(() => {
+        iframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ action: 'fit' }),
+          '*'
+        );
+      }, 350);
+    }
 
-    postLoad();
-    setTimeout(postLoad, 80);
-    setTimeout(postLoad, 250);
-    setTimeout(() => {
-      postLoad();
-      triggerFit();
-    }, 600);
-    setTimeout(triggerFit, 1100);
     setTimeout(() => {
       loadingLockRef.current = false;
-    }, 2200);
+    }, 800);
   }, []);
 
   // Set up message listener for Draw.io iframe communication
@@ -118,7 +111,7 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
 
       if (msg.event === 'init') {
         isReadyRef.current = true;
-        sendXmlToIframe(xmlRef.current || BLANK_DIAGRAM_XML);
+        sendXmlToIframe(xmlRef.current || BLANK_DIAGRAM_XML, true);
       }
 
       if ((msg.event === 'autosave' || msg.event === 'save') && msg.xml) {
@@ -150,14 +143,26 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
     return () => window.removeEventListener('message', handleMessage);
   }, [sendXmlToIframe]);
 
-  // React to xml / loadKey changes after iframe init
+  // React ONLY to external xml / loadKey changes after iframe init
   useEffect(() => {
     if (!isReadyRef.current) return;
-    sendXmlToIframe(xml || BLANK_DIAGRAM_XML);
+
+    const isExplicitKeyChange = loadKey !== prevLoadKeyRef.current;
+    prevLoadKeyRef.current = loadKey;
+
+    const currentClean = (xml || BLANK_DIAGRAM_XML).trim();
+    const lastClean = (lastLoadedXmlRef.current || '').trim();
+
+    // If change came from the user canvas interaction, do not reload or reset viewport
+    if (!isExplicitKeyChange && currentClean === lastClean) {
+      return;
+    }
+
+    sendXmlToIframe(xml || BLANK_DIAGRAM_XML, isExplicitKeyChange);
   }, [xml, loadKey, sendXmlToIframe]);
 
-  // Draw.io embed URL: ui=atlas enables full editing tools, pv=0 disables page tiling/blank pages, fit=1 centers diagram
-  const embedUrl = `https://embed.diagrams.net/?embed=1&ui=atlas&spin=1&proto=json&configure=1&noSaveBtn=1&noExitBtn=1&libraries=1&format=1&sidebar=1&pv=0&fit=1&dark=${isDark ? '1' : '0'}`;
+  // Draw.io embed URL: ui=atlas enables full editing tools, pv=0 disables page tiling/blank pages
+  const embedUrl = `https://embed.diagrams.net/?embed=1&ui=atlas&spin=1&proto=json&configure=1&noSaveBtn=1&noExitBtn=1&libraries=1&format=1&sidebar=1&pv=0&dark=${isDark ? '1' : '0'}`;
 
   return (
     <div
