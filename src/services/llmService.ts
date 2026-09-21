@@ -100,14 +100,18 @@ export const GROQ_CURATED_MODELS: ModelOption[] = [
 ];
 
 export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
-  { id: 'qwen/qwen-2.5-coder-32b-instruct:free', name: 'Qwen 2.5 Coder 32B (Free)', description: 'Recommended for Draw.io XML generation', isFree: true },
-  { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B Instruct (Free)', description: 'Fast flagship Meta intelligence', isFree: true },
-  { id: 'deepseek/deepseek-r1:free', name: 'DeepSeek R1 (Free)', description: 'Deep reasoning architecture model', isFree: true },
-  { id: 'deepseek/deepseek-chat:free', name: 'DeepSeek V3 (Free)', description: 'General intelligence & fast response', isFree: true },
-  { id: 'google/gemini-2.0-flash-exp:free', name: 'Gemini 2.0 Flash Exp (Free)', description: 'Next-gen Google multimodal reasoning', isFree: true },
-  { id: 'google/gemini-2.0-flash-thinking-exp:free', name: 'Gemini 2.0 Flash Thinking (Free)', description: 'Google chain-of-thought model', isFree: true },
-  { id: 'mistralai/mistral-small-3.1-24b-instruct:free', name: 'Mistral Small 24B (Free)', description: 'European multilingual model', isFree: true },
-  { id: 'meta-llama/llama-3.1-8b-instruct:free', name: 'Llama 3.1 8B (Free)', description: 'Ultra-low latency free model', isFree: true }
+  { id: 'openrouter/free', name: 'OpenRouter Free (Auto Router)', description: 'Recommended • Auto-routes to available free high-speed models', isFree: true },
+  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA Nemotron 3.5 Lightning (Free)', description: 'Ultra-fast low-latency free reasoning model', isFree: true },
+  { id: 'qwen/qwen3.8-27b:free', name: 'Qwen 3.8 27B (Free)', description: 'Architecture & code generation specialist', isFree: true },
+  { id: 'google/gemma-4-26b-a4b-it:free', name: 'Google Gemma 4 26B (Free)', description: 'Google advanced reasoning & diagramming', isFree: true },
+  { id: 'google/gemma-4-31b-it:free', name: 'Google Gemma 4 31B (Free)', description: 'High-capability system design model', isFree: true },
+  { id: 'cohere/north-mini-code:free', name: 'Cohere North Mini Code (Free)', description: 'Specialized code & XML synthesis', isFree: true },
+  { id: 'z-ai/glm-5.2:free', name: 'GLM 5.2 (Free)', description: 'High-precision general intelligence', isFree: true },
+  { id: 'nex-agi/nex-n2.5-pro:free', name: 'NEX N2.5 Pro (Free)', description: 'High-throughput reasoning model', isFree: true },
+  { id: 'liquid/lfm-2.5-2.6b:free', name: 'Liquid LFM 2.5 (Free)', description: 'Ultra-fast lightweight model', isFree: true },
+  { id: 'deepseek/deepseek-v4-flash-latest', name: 'DeepSeek V4 Flash Latest', description: 'Flagship deep reasoning & low latency', isFree: false },
+  { id: 'google/gemini-3.7-flash', name: 'Gemini 3.7 Flash', description: 'Next-gen Google multimodal reasoning', isFree: false },
+  { id: 'anthropic/claude-opus-5', name: 'Claude Opus 5', description: 'Deep architecture reasoning & vector XML', isFree: false }
 ];
 
 export const GEMINI_CURATED_MODELS: ModelOption[] = [
@@ -139,13 +143,15 @@ export const GROQ_FALLBACK_MODELS: string[] = [
 ];
 
 export const OPENROUTER_FALLBACK_MODELS: string[] = [
-  'qwen/qwen-2.5-coder-32b-instruct:free',
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'deepseek/deepseek-r1:free',
-  'deepseek/deepseek-chat:free',
-  'google/gemini-2.0-flash-exp:free',
-  'mistralai/mistral-small-3.1-24b-instruct:free',
-  'meta-llama/llama-3.1-8b-instruct:free'
+  'openrouter/free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'qwen/qwen3.8-27b:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
+  'cohere/north-mini-code:free',
+  'z-ai/glm-5.2:free',
+  'nex-agi/nex-n2.5-pro:free',
+  'liquid/lfm-2.5-2.6b:free'
 ];
 
 /**
@@ -248,7 +254,16 @@ export async function fetchProviderModels(
           const freeList: ModelOption[] = [];
           const paidList: ModelOption[] = [];
 
+          // Always ensure openrouter/free is at the top of the free models list
+          freeList.push({
+            id: 'openrouter/free',
+            name: 'OpenRouter Free (Auto Router)',
+            description: 'Recommended • Auto-routes to available free high-speed models',
+            isFree: true
+          });
+
           for (const m of data.data) {
+            if (m.id === 'openrouter/free') continue;
             const isFree =
               m.id.endsWith(':free') ||
               (m.pricing?.prompt === '0' && m.pricing?.completion === '0');
@@ -534,7 +549,7 @@ async function callOpenAICompatibleApi(
 
   const isOpenRouter = config.provider === 'openrouter' || url.includes('openrouter.ai');
   const isGroq = config.provider === 'groq' || url.includes('groq.com');
-  const targetModel = config.model || (isOpenRouter ? 'qwen/qwen-2.5-coder-32b-instruct:free' : isGroq ? 'llama-3.1-8b-instant' : 'gpt-oss-20b');
+  const targetModel = config.model || (isOpenRouter ? 'openrouter/free' : isGroq ? 'llama-3.1-8b-instant' : 'gpt-oss-20b');
   triedModels.add(targetModel);
 
   const messages = [
@@ -552,8 +567,8 @@ async function callOpenAICompatibleApi(
   }
 
   if (isOpenRouter) {
-    headers['HTTP-Referer'] = 'https://diagramai.app';
-    headers['X-Title'] = 'Draw.io AI';
+    headers['HTTP-Referer'] = 'https://diagram-prompt-to-draw.vercel.app';
+    headers['X-Title'] = 'Diagram AI';
   }
 
   const controller = new AbortController();
@@ -839,8 +854,8 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (config.apiKey) headers['Authorization'] = `Bearer ${config.apiKey.trim()}`;
     if (config.provider === 'openrouter' || url.includes('openrouter.ai')) {
-      headers['HTTP-Referer'] = 'https://diagramai.app';
-      headers['X-Title'] = 'DiagramAI';
+      headers['HTTP-Referer'] = 'https://diagram-prompt-to-draw.vercel.app';
+      headers['X-Title'] = 'Diagram AI';
     }
 
     const controller = new AbortController();
@@ -852,7 +867,7 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
         headers,
         signal: controller.signal,
         body: JSON.stringify({
-          model: config.model || (config.provider === 'openrouter' ? 'nvidia/nemotron-3.5-lightning:free' : 'gpt-oss-20b'),
+          model: config.model || (config.provider === 'openrouter' ? 'openrouter/free' : 'gpt-oss-20b'),
           messages: [{ role: 'user', content: 'Ping' }],
           max_tokens: 5
         })
@@ -901,14 +916,14 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
         if (res.status === 402) {
           return {
             success: false,
-            message: `Insufficient credits (402 Payment Required) for "${config.model}". Try switching to a free model (e.g. meta-llama/llama-3.3-70b-instruct:free) or add credits.`
+            message: `Insufficient credits (402 Payment Required) for "${config.model}". Try switching to "openrouter/free" or "nvidia/nemotron-3.5-lightning:free".`
           };
         }
 
         if (res.status === 429) {
           return {
             success: false,
-            message: `Rate limit on "${config.model}" (429 Too Many Requests). Try switching to "meta-llama/llama-3.3-70b-instruct:free" or "qwen/qwen-2.5-coder-32b-instruct:free" in Settings.`
+            message: `Rate limit on "${config.model}" (429 Too Many Requests). Try switching to "openrouter/free" or "nvidia/nemotron-3.5-lightning:free" in Settings.`
           };
         }
 

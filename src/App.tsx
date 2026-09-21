@@ -30,10 +30,10 @@ import type { ParsedDocument, DiagramIntent } from './services/documentParser';
 import { PanelRightOpen, Undo2, Redo2 } from 'lucide-react';
 
 const DEFAULT_CONFIG: LLMConfig = {
-  provider: 'openrouter',
-  baseUrl: 'https://openrouter.ai/api/v1',
+  provider: 'groq',
+  baseUrl: 'https://api.groq.com/openai/v1',
   apiKey: '',        // Users enter their own key via Settings
-  model: 'qwen/qwen-2.5-coder-32b-instruct:free',
+  model: 'llama-3.3-70b-versatile',
   temperature: 0.1
 };
 
@@ -48,8 +48,19 @@ export function App() {
       const saved = localStorage.getItem('diagramai_config');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.model === 'nvidia/nemotron-3.5-lightning:free' || parsed.model === 'openrouter/free') {
-          parsed.model = 'meta-llama/llama-3.3-70b-instruct:free';
+        if (
+          parsed.provider === 'openrouter' && (
+            !parsed.model ||
+            parsed.model.includes('qwen-2.5-coder-32b') ||
+            parsed.model.includes('llama-3.3-70b-instruct:free') ||
+            parsed.model.includes('deepseek-r1:free') ||
+            parsed.model.includes('deepseek-chat:free') ||
+            parsed.model.includes('gemini-2.0-flash') ||
+            parsed.model.includes('mistral-small-3.1-24b') ||
+            parsed.model.includes('llama-3.1-8b-instruct:free')
+          )
+        ) {
+          parsed.model = 'openrouter/free';
         }
         if (
           parsed.model === 'gemma2-9b-it' ||

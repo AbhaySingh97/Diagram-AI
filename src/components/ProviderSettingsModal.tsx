@@ -58,9 +58,9 @@ const PROVIDER_PRESETS: Record<
   openrouter: {
     name: 'OpenRouter (100% Free Models)',
     defaultUrl: 'https://openrouter.ai/api/v1',
-    defaultModel: 'qwen/qwen-2.5-coder-32b-instruct:free',
+    defaultModel: 'openrouter/free',
     requiresKey: true,
-    description: 'Access top free cloud models with zero cost (Qwen 2.5 Coder, Llama 3.3, DeepSeek, Gemini 2.0).'
+    description: 'Access top free cloud models with zero cost (OpenRouter Free Router, Nemotron 3.5, Qwen 3.8, Gemma 4, DeepSeek).'
   },
   lmstudio: {
     name: 'LM Studio (Local)',
