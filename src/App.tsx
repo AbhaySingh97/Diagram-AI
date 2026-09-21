@@ -64,16 +64,17 @@ export function App() {
           parsed.model = 'openrouter/free';
         }
         if (parsed.provider === 'groq') {
-          if (
+          const isInvalid =
             !parsed.model ||
-            parsed.model === 'gemma2-9b-it' ||
-            parsed.model === 'mixtral-8x7b-32768' ||
-            parsed.model === 'llama3-8b-8192' ||
-            parsed.model === 'llama3-70b-8192' ||
+            parsed.model.includes('/') ||
+            parsed.model.includes('deepseek') ||
+            parsed.model.includes('qwen') ||
             parsed.model.includes('gpt-oss') ||
-            parsed.model.includes('qwen-qwq') ||
-            parsed.model === 'qwen-qwq-32b'
-          ) {
+            parsed.model.includes('gemma') ||
+            parsed.model.includes('mixtral') ||
+            parsed.model === 'llama3-8b-8192' ||
+            parsed.model === 'llama3-70b-8192';
+          if (isInvalid) {
             parsed.model = 'llama-3.3-70b-versatile';
           }
         }
@@ -546,9 +547,25 @@ export function App() {
   };
 
   const saveConfig = (newConfig: LLMConfig) => {
-    setConfig(newConfig);
+    const sanitized = { ...newConfig };
+    if (sanitized.provider === 'groq') {
+      const isInvalid =
+        !sanitized.model ||
+        sanitized.model.includes('/') ||
+        sanitized.model.includes('deepseek') ||
+        sanitized.model.includes('qwen') ||
+        sanitized.model.includes('gpt-oss') ||
+        sanitized.model.includes('gemma') ||
+        sanitized.model.includes('mixtral') ||
+        sanitized.model === 'llama3-8b-8192' ||
+        sanitized.model === 'llama3-70b-8192';
+      if (isInvalid) {
+        sanitized.model = 'llama-3.3-70b-versatile';
+      }
+    }
+    setConfig(sanitized);
     try {
-      localStorage.setItem('diagramai_config', JSON.stringify(newConfig));
+      localStorage.setItem('diagramai_config', JSON.stringify(sanitized));
     } catch (e) {
       console.error('Failed to save config to localStorage', e);
     }

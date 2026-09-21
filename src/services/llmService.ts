@@ -94,14 +94,15 @@ export async function detectActiveLocalModel(): Promise<{
 export const GROQ_CURATED_MODELS: ModelOption[] = [
   { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile (Recommended)', description: 'Flagship Meta model • 128k context • Exceptional complex XML & architecture', isFree: true },
   { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant (Ultra-Fast)', description: 'High-throughput 30,000 TPM limit • 128k context • Zero-latency generation', isFree: true },
-  { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill 70B', description: 'Deep reasoning architecture model • Step-by-step thinking', isFree: true }
+  { id: 'llama-3.2-3b-preview', name: 'Llama 3.2 3B Preview', description: 'Lightweight ultra-fast Meta model • Low latency', isFree: true },
+  { id: 'llama-3.2-1b-preview', name: 'Llama 3.2 1B Preview', description: 'High-speed lightweight preview model', isFree: true }
 ];
 
 export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
   { id: 'openrouter/free', name: 'OpenRouter Free (Auto Router)', description: 'Recommended • Auto-routes to top available free coding & architecture models', isFree: true },
+  { id: 'qwen/qwen3.8-27b:free', name: 'Qwen 3.8 27B (Free)', description: 'Industry benchmark for code, architecture & XML synthesis', isFree: true },
   { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI open-weights 120B flagship model', isFree: false },
   { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA Nemotron 3 Super 120B (Free)', description: 'Massive 120B free architecture reasoning model', isFree: true },
-  { id: 'qwen/qwen3.8-27b:free', name: 'Qwen 3.8 27B (Free)', description: 'Industry benchmark for code, architecture & XML synthesis', isFree: true },
   { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA Nemotron 3.5 Lightning (Free)', description: 'Ultra-fast reasoning model for complex systems', isFree: true },
   { id: 'google/gemma-4-31b-it:free', name: 'Google Gemma 4 31B (Free)', description: 'Google high-capability system design model', isFree: true },
   { id: 'google/gemma-4-26b-a4b-it:free', name: 'Google Gemma 4 26B (Free)', description: 'Google advanced reasoning & multi-tier diagramming', isFree: true },
@@ -135,7 +136,8 @@ export const ANTHROPIC_CURATED_MODELS: ModelOption[] = [
 export const GROQ_FALLBACK_MODELS: string[] = [
   'llama-3.1-8b-instant',
   'llama-3.3-70b-versatile',
-  'deepseek-r1-distill-llama-70b'
+  'llama-3.2-3b-preview',
+  'llama-3.2-1b-preview'
 ];
 
 export const OPENROUTER_FALLBACK_MODELS: string[] = [
@@ -461,15 +463,18 @@ export async function generateDiagramXml(
   // Auto-migrate retired or decommissioned model IDs
   let activeConfig = { ...config };
   if (activeConfig.provider === 'groq') {
-    if (
-      activeConfig.model === 'gemma2-9b-it' ||
-      activeConfig.model === 'mixtral-8x7b-32768' ||
+    const isInvalid =
+      !activeConfig.model ||
+      activeConfig.model.includes('/') ||
+      activeConfig.model.includes('deepseek') ||
+      activeConfig.model.includes('qwen') ||
+      activeConfig.model.includes('gpt-oss') ||
+      activeConfig.model.includes('gemma') ||
+      activeConfig.model.includes('mixtral') ||
       activeConfig.model === 'llama3-8b-8192' ||
-      activeConfig.model === 'llama3-70b-8192' ||
-      activeConfig.model?.includes('gpt-oss') ||
-      !activeConfig.model
-    ) {
-      activeConfig.model = 'llama-3.1-8b-instant';
+      activeConfig.model === 'llama3-70b-8192';
+    if (isInvalid) {
+      activeConfig.model = 'llama-3.3-70b-versatile';
     }
   }
 
@@ -572,7 +577,25 @@ async function callOpenAICompatibleApi(
 
   const isOpenRouter = config.provider === 'openrouter' || url.includes('openrouter.ai');
   const isGroq = config.provider === 'groq' || url.includes('groq.com');
-  const targetModel = config.model || (isOpenRouter ? 'openrouter/free' : isGroq ? 'llama-3.1-8b-instant' : 'gpt-oss-20b');
+
+  let targetModel = config.model;
+  if (isGroq) {
+    if (
+      !targetModel ||
+      targetModel.includes('/') ||
+      targetModel.includes('deepseek') ||
+      targetModel.includes('qwen') ||
+      targetModel.includes('gpt-oss') ||
+      targetModel.includes('gemma') ||
+      targetModel.includes('mixtral') ||
+      targetModel === 'llama3-8b-8192' ||
+      targetModel === 'llama3-70b-8192'
+    ) {
+      targetModel = 'llama-3.3-70b-versatile';
+    }
+  } else {
+    targetModel = targetModel || (isOpenRouter ? 'openrouter/free' : 'gpt-oss-20b');
+  }
   triedModels.add(targetModel);
 
   const messages = [

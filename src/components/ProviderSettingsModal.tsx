@@ -254,7 +254,23 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   };
 
   const handleSave = () => {
-    onSaveConfig(form);
+    const sanitizedForm = { ...form };
+    if (sanitizedForm.provider === 'groq') {
+      const isInvalid =
+        !sanitizedForm.model ||
+        sanitizedForm.model.includes('/') ||
+        sanitizedForm.model.includes('deepseek') ||
+        sanitizedForm.model.includes('qwen') ||
+        sanitizedForm.model.includes('gpt-oss') ||
+        sanitizedForm.model.includes('gemma') ||
+        sanitizedForm.model.includes('mixtral') ||
+        sanitizedForm.model === 'llama3-8b-8192' ||
+        sanitizedForm.model === 'llama3-70b-8192';
+      if (isInvalid) {
+        sanitizedForm.model = 'llama-3.3-70b-versatile';
+      }
+    }
+    onSaveConfig(sanitizedForm);
     onSavePreferences(prefsForm);
     onClose();
   };
