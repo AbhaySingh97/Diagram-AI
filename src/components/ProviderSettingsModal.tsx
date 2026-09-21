@@ -154,18 +154,23 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
     }
   };
 
-  const loadModelsForProvider = async (provider: LLMProvider, baseUrl: string, apiKey?: string) => {
+  const loadModelsForProvider = async (provider: LLMProvider, baseUrl: string, apiKey?: string, preferredModel?: string) => {
     setLoadingModels(true);
     try {
       const models = await fetchProviderModels(provider, baseUrl, apiKey);
       setAvailableModels(models);
 
-      // Check if current form model is in the fetched list
-      const matchingModel = models.find((m) => m.id === form.model);
-      if (!matchingModel && models.length > 0) {
-        // If the user's current model is not found, select the first available free model or first model
-        const freeModel = models.find((m) => m.isFree) || models[0];
-        setForm((prev) => ({ ...prev, model: freeModel.id }));
+      const target = preferredModel || form.model;
+      if (target) {
+        const matchingModel = models.find((m) => m.id === target);
+        if (matchingModel) {
+          setForm((prev) => ({ ...prev, model: matchingModel.id }));
+        } else if (preferredModel) {
+          setForm((prev) => ({ ...prev, model: preferredModel }));
+        }
+      } else if (models.length > 0) {
+        const defaultChoice = models.find((m) => m.isFree) || models[0];
+        setForm((prev) => ({ ...prev, model: defaultChoice.id }));
       }
     } catch (err) {
       console.warn('Failed to discover models:', err);
@@ -185,7 +190,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
     setTestResult(null);
     setModelSearchQuery('');
     setIsCustomModel(false);
-    loadModelsForProvider(p, preset.defaultUrl, form.apiKey);
+    loadModelsForProvider(p, preset.defaultUrl, form.apiKey, preset.defaultModel);
   };
 
   const handleApiKeyChange = (keyVal: string) => {
@@ -196,7 +201,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   const handleApiKeyBlur = () => {
     // When the user finishes entering their key, refresh the live model list
     if (form.apiKey.trim()) {
-      loadModelsForProvider(form.provider, form.baseUrl, form.apiKey);
+      loadModelsForProvider(form.provider, form.baseUrl, form.apiKey, form.model);
     }
   };
 
@@ -212,7 +217,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
           model: detected.model,
           baseUrl: detected.baseUrl
         }));
-        await loadModelsForProvider(detected.provider, detected.baseUrl, '');
+        await loadModelsForProvider(detected.provider, detected.baseUrl, '', detected.model);
         setTestResult({
           success: true,
           message: `Auto-detected active model: "${detected.model}" on ${detected.provider.toUpperCase()}`
@@ -254,23 +259,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   };
 
   const handleSave = () => {
-    const sanitizedForm = { ...form };
-    if (sanitizedForm.provider === 'groq') {
-      const isInvalid =
-        !sanitizedForm.model ||
-        sanitizedForm.model.includes('/') ||
-        sanitizedForm.model.includes('deepseek') ||
-        sanitizedForm.model.includes('qwen') ||
-        sanitizedForm.model.includes('gpt-oss') ||
-        sanitizedForm.model.includes('gemma') ||
-        sanitizedForm.model.includes('mixtral') ||
-        sanitizedForm.model === 'llama3-8b-8192' ||
-        sanitizedForm.model === 'llama3-70b-8192';
-      if (isInvalid) {
-        sanitizedForm.model = 'llama-3.3-70b-versatile';
-      }
-    }
-    onSaveConfig(sanitizedForm);
+    onSaveConfig(form);
     onSavePreferences(prefsForm);
     onClose();
   };

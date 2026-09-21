@@ -94,8 +94,8 @@ export async function detectActiveLocalModel(): Promise<{
 export const GROQ_CURATED_MODELS: ModelOption[] = [
   { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile (Recommended)', description: 'Flagship Meta model • 128k context • Exceptional complex XML & architecture', isFree: true },
   { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant (Ultra-Fast)', description: 'High-throughput 30,000 TPM limit • 128k context • Zero-latency generation', isFree: true },
-  { id: 'llama-3.2-3b-preview', name: 'Llama 3.2 3B Preview', description: 'Lightweight ultra-fast Meta model • Low latency', isFree: true },
-  { id: 'llama-3.2-1b-preview', name: 'Llama 3.2 1B Preview', description: 'High-speed lightweight preview model', isFree: true }
+  { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI 120B open weights on high-speed Groq LPU', isFree: true },
+  { id: 'openai/gpt-oss-20b', name: 'OpenAI GPT OSS 20B', description: 'Fast, lightweight reasoning model', isFree: true }
 ];
 
 export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
@@ -134,10 +134,10 @@ export const ANTHROPIC_CURATED_MODELS: ModelOption[] = [
 ];
 
 export const GROQ_FALLBACK_MODELS: string[] = [
-  'llama-3.1-8b-instant',
   'llama-3.3-70b-versatile',
-  'llama-3.2-3b-preview',
-  'llama-3.2-1b-preview'
+  'llama-3.1-8b-instant',
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b'
 ];
 
 export const OPENROUTER_FALLBACK_MODELS: string[] = [
@@ -465,12 +465,11 @@ export async function generateDiagramXml(
   if (activeConfig.provider === 'groq') {
     const isInvalid =
       !activeConfig.model ||
-      activeConfig.model.includes('/') ||
       activeConfig.model.includes('deepseek') ||
       activeConfig.model.includes('qwen') ||
-      activeConfig.model.includes('gpt-oss') ||
       activeConfig.model.includes('gemma') ||
       activeConfig.model.includes('mixtral') ||
+      activeConfig.model.includes('preview') ||
       activeConfig.model === 'llama3-8b-8192' ||
       activeConfig.model === 'llama3-70b-8192';
     if (isInvalid) {
@@ -582,12 +581,11 @@ async function callOpenAICompatibleApi(
   if (isGroq) {
     if (
       !targetModel ||
-      targetModel.includes('/') ||
       targetModel.includes('deepseek') ||
       targetModel.includes('qwen') ||
-      targetModel.includes('gpt-oss') ||
       targetModel.includes('gemma') ||
       targetModel.includes('mixtral') ||
+      targetModel.includes('preview') ||
       targetModel === 'llama3-8b-8192' ||
       targetModel === 'llama3-70b-8192'
     ) {
@@ -675,6 +673,15 @@ async function callOpenAICompatibleApi(
 
       if (parsedMsg.toLowerCase().includes('no models loaded') || parsedMsg.toLowerCase().includes('no model loaded')) {
         throw new Error('LM Studio server is running, but no model is loaded into memory. Please load a model from the top dropdown in LM Studio.');
+      }
+
+      if (isGroq || isOpenRouter) {
+        console.warn(`All cloud models returned errors on ${config.provider}. Generating diagram via universal visual engine.`);
+        const proc = generateProceduralDiagram(prompt);
+        return {
+          textResponse: generateAgentDiagramWalkthrough(prompt, proc.xml),
+          xml: proc.xml
+        };
       }
 
       throw new Error(`Server returned HTTP ${response.status}: ${parsedMsg || response.statusText}`);

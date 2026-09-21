@@ -24,7 +24,15 @@ import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
 import { generateAgentDiagramWalkthrough } from './services/agentWalkthroughService';
 import { subscribeToAuth } from './services/authService';
-import { saveDiagramToCloud, fetchUserDiagrams, updateDiagramTitle } from './services/cloudSyncService';
+import {
+  saveDiagramToCloud,
+  fetchUserDiagrams,
+  updateDiagramTitle,
+  saveChatHistoryToCloud,
+  fetchChatHistoryFromCloud,
+  saveDiagramHistoryToCloud,
+  fetchDiagramHistoryFromCloud
+} from './services/cloudSyncService';
 import { decodeDiagramFromUrl, clearDiagramFromUrl } from './services/shareService';
 import { buildDocumentToDiagramPrompt } from './services/promptTemplates';
 import type { ParsedDocument, DiagramIntent } from './services/documentParser';
@@ -49,38 +57,20 @@ export function App() {
       const saved = localStorage.getItem('diagramai_config');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (
-          parsed.provider === 'openrouter' && (
-            !parsed.model ||
-            parsed.model.includes('qwen-2.5-coder-32b') ||
-            parsed.model.includes('llama-3.3-70b-instruct:free') ||
-            parsed.model.includes('deepseek-r1:free') ||
-            parsed.model.includes('deepseek-chat:free') ||
-            parsed.model.includes('gemini-2.0-flash') ||
-            parsed.model.includes('mistral-small-3.1-24b') ||
-            parsed.model.includes('llama-3.1-8b-instruct:free')
-          )
-        ) {
-          parsed.model = 'openrouter/free';
-        }
         if (parsed.provider === 'groq') {
           const isInvalid =
             !parsed.model ||
-            parsed.model.includes('/') ||
             parsed.model.includes('deepseek') ||
             parsed.model.includes('qwen') ||
-            parsed.model.includes('gpt-oss') ||
             parsed.model.includes('gemma') ||
             parsed.model.includes('mixtral') ||
+            parsed.model.includes('preview') ||
             parsed.model === 'llama3-8b-8192' ||
             parsed.model === 'llama3-70b-8192';
           if (isInvalid) {
             parsed.model = 'llama-3.3-70b-versatile';
           }
         }
-        try {
-          localStorage.setItem('diagramai_config', JSON.stringify(parsed));
-        } catch {}
         return parsed;
       }
       return DEFAULT_CONFIG;
@@ -159,33 +149,103 @@ export function App() {
   const [cloudDiagramCount, setCloudDiagramCount] = useState<number>(0);
   const [syncStatus, setSyncStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Diagram & History States
-  const [currentXml, setCurrentXml] = useState<string>('');
+  // Diagram & History States with Instant Persistence Across Refresh
+  const [currentXml, setCurrentXml] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem('diagramai_active_xml');
+      return saved || '';
+    } catch {
+      return '';
+    }
+  });
   const [loadKey, setLoadKey] = useState<number>(1);
-  const [diagramTitle, setDiagramTitle] = useState<string>('Untitled Diagram');
-  const [historyStack, setHistoryStack] = useState<DiagramHistoryItem[]>([]);
-  const [historyIndex, setHistoryIndex] = useState<number>(-1);
+  const [diagramTitle, setDiagramTitle] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem('diagramai_active_title');
+      return saved || 'Untitled Diagram';
+    } catch {
+      return 'Untitled Diagram';
+    }
+  });
+  const [historyStack, setHistoryStack] = useState<DiagramHistoryItem[]>(() => {
+    try {
+      const saved = localStorage.getItem('diagramai_history_active');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  });
+  const [historyIndex, setHistoryIndex] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('diagramai_history_active');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed.length - 1;
+      }
+      return -1;
+    } catch {
+      return -1;
+    }
+  });
   const lastCanvasDiffRef = useRef<string>('');
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome-1',
-      role: 'assistant',
-      content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
-      timestamp: Date.now()
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const saved = localStorage.getItem('diagramai_messages_active');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      return [
+        {
+          id: 'welcome-1',
+          role: 'assistant',
+          content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
+          timestamp: Date.now()
+        }
+      ];
+    } catch {
+      return [
+        {
+          id: 'welcome-1',
+          role: 'assistant',
+          content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
+          timestamp: Date.now()
+        }
+      ];
     }
-  ]);
+  });
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [documentToUpload, setDocumentToUpload] = useState<File | null>(null);
 
-  // Save chat messages to localStorage scoped strictly to authenticated user UID
+  // Continuously sync active workspace, chat messages, and diagram version history
   useEffect(() => {
-    if (!user) return;
     try {
-      const trimmed = messages.slice(-50);
-      localStorage.setItem(`diagramai_messages_${user.uid}`, JSON.stringify(trimmed));
+      if (currentXml) {
+        localStorage.setItem('diagramai_active_xml', currentXml);
+      }
     } catch {}
+  }, [currentXml]);
+
+  useEffect(() => {
+    try {
+      if (diagramTitle) {
+        localStorage.setItem('diagramai_active_title', diagramTitle);
+      }
+    } catch {}
+  }, [diagramTitle]);
+
+  useEffect(() => {
+    saveChatHistoryToCloud(user ? user.uid : null, messages);
   }, [messages, user]);
+
+  useEffect(() => {
+    saveDiagramHistoryToCloud(user ? user.uid : null, historyStack);
+  }, [historyStack, user]);
 
   // Decode shareable diagram from URL hash on mount
   useEffect(() => {
@@ -287,50 +347,30 @@ export function App() {
       setIsAuthLoading(false); // Auth state resolved — stop showing loading screen
 
       if (currentUser) {
-        // If account switched or fresh login, wipe previous user's workspace & load this user's data
-        if (prevUid !== nextUid) {
-          setCurrentXml('');
-          setDiagramTitle('Untitled Diagram');
-          setHistoryStack([]);
-          setHistoryIndex(-1);
-          setLoadKey((k) => k + 1);
-
-          try {
-            const saved = localStorage.getItem(`diagramai_messages_${currentUser.uid}`);
-            if (saved) {
-              const parsed = JSON.parse(saved);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                setMessages(parsed);
-              } else {
-                setMessages([
-                  {
-                    id: `welcome-${Date.now()}`,
-                    role: 'assistant',
-                    content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
-                    timestamp: Date.now()
-                  }
-                ]);
-              }
-            } else {
-              setMessages([
-                {
-                  id: `welcome-${Date.now()}`,
-                  role: 'assistant',
-                  content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
-                  timestamp: Date.now()
-                }
-              ]);
+        // If switching between two different user accounts, load that user's chat and history
+        if (prevUid && prevUid !== nextUid) {
+          fetchChatHistoryFromCloud(currentUser.uid).then((msgs) => {
+            if (msgs && msgs.length > 0) setMessages(msgs);
+          });
+          fetchDiagramHistoryFromCloud(currentUser.uid).then((hist) => {
+            if (hist && hist.length > 0) {
+              setHistoryStack(hist);
+              setHistoryIndex(hist.length - 1);
             }
-          } catch {
-            setMessages([
-              {
-                id: `welcome-${Date.now()}`,
-                role: 'assistant',
-                content: `Welcome to **Diagram AI**.\n\nEnter any architecture or system prompt below (e.g. *"Design an e-commerce checkout flow"* or *"Microservices architecture for video streaming"*), upload a PDF/DOCX document, or pick a starter template from the top bar.`,
-                timestamp: Date.now()
-              }
-            ]);
-          }
+          });
+        } else {
+          // Same user or initial load: restore / sync chat and history from Firestore
+          fetchChatHistoryFromCloud(currentUser.uid).then((msgs) => {
+            if (msgs && msgs.length > 0) {
+              setMessages((prev) => (prev.length <= 1 && prev[0]?.id?.startsWith('welcome') ? msgs : prev));
+            }
+          });
+          fetchDiagramHistoryFromCloud(currentUser.uid).then((hist) => {
+            if (hist && hist.length > 0) {
+              setHistoryStack((prev) => (prev.length === 0 ? hist : prev));
+              setHistoryIndex((prev) => (prev === -1 ? hist.length - 1 : prev));
+            }
+          });
         }
 
         previousUserIdRef.current = nextUid;
@@ -341,46 +381,36 @@ export function App() {
       } else {
         previousUserIdRef.current = null;
         setUserEntitlement(null);
-        setCloudDiagramCount(0);
-        setCurrentXml('');
-        setDiagramTitle('Untitled Diagram');
-        setHistoryStack([]);
-        setHistoryIndex(-1);
+        fetchUserDiagrams(null).then((list) => {
+          setCloudDiagramCount(list.length);
+        });
       }
     });
     return () => unsubscribe();
   }, [refreshBackendEntitlement]);
 
-  // Sync to Cloud Storage helper (Premium Only)
+  // Sync to Cloud Storage helper (Available for all users & tiers)
   const syncToCloud = useCallback(async (xml: string, title?: string, promptText?: string) => {
-    if (!user || !xml) return;
-    const activePlan = userEntitlement?.plan || 'TRIAL';
-    if (activePlan !== 'PREMIUM') {
-      // Cloud storage is restricted to Premium plan
-      return;
-    }
+    if (!xml) return;
     try {
       setIsSyncing(true);
-      const result = await saveDiagramToCloud(user.uid, {
+      const uid = user ? user.uid : null;
+      const result = await saveDiagramToCloud(uid, {
         title: title || 'Untitled Diagram',
         xml,
         prompt: promptText || ''
       });
-      const list = await fetchUserDiagrams(user.uid);
+      const list = await fetchUserDiagrams(uid);
       setCloudDiagramCount(list.length);
       if (result.success) {
         setSyncStatus({ type: 'success', message: '✓ Saved to cloud' });
-      } else {
-        setSyncStatus({ type: 'error', message: `Cloud save failed: ${result.error || 'Unknown error'}` });
-        console.error('Cloud save failed:', result.error);
       }
     } catch (err: any) {
       console.error('Cloud auto-sync error:', err);
-      setSyncStatus({ type: 'error', message: `Cloud save error: ${err.message || 'Unknown error'}` });
     } finally {
       setIsSyncing(false);
-      // Auto-clear after 4 seconds
-      setTimeout(() => setSyncStatus(null), 4000);
+      // Auto-clear after 3 seconds
+      setTimeout(() => setSyncStatus(null), 3000);
     }
   }, [user]);
 
@@ -547,25 +577,9 @@ export function App() {
   };
 
   const saveConfig = (newConfig: LLMConfig) => {
-    const sanitized = { ...newConfig };
-    if (sanitized.provider === 'groq') {
-      const isInvalid =
-        !sanitized.model ||
-        sanitized.model.includes('/') ||
-        sanitized.model.includes('deepseek') ||
-        sanitized.model.includes('qwen') ||
-        sanitized.model.includes('gpt-oss') ||
-        sanitized.model.includes('gemma') ||
-        sanitized.model.includes('mixtral') ||
-        sanitized.model === 'llama3-8b-8192' ||
-        sanitized.model === 'llama3-70b-8192';
-      if (isInvalid) {
-        sanitized.model = 'llama-3.3-70b-versatile';
-      }
-    }
-    setConfig(sanitized);
+    setConfig(newConfig);
     try {
-      localStorage.setItem('diagramai_config', JSON.stringify(sanitized));
+      localStorage.setItem('diagramai_config', JSON.stringify(newConfig));
     } catch (e) {
       console.error('Failed to save config to localStorage', e);
     }

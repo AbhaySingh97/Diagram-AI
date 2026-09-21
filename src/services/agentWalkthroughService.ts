@@ -106,13 +106,29 @@ export function generateAgentDiagramWalkthrough(
   // Filter out empty layers
   const activeLayers = layers.filter((l) => l.nodes.length > 0);
 
+  function cleanNodeLabel(raw: string): string {
+    if (!raw) return '';
+    return raw
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&lt;[^&gt;]*&gt;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&nbsp;/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   // 5. Build Layer Breakdown Section
   let layersMarkdown = '';
   activeLayers.forEach((layer, idx) => {
     layersMarkdown += `\n##### ${idx + 1}. ${layer.icon} ${layer.title}\n`;
     layer.nodes.forEach((node) => {
-      const parts = node.label.split(/(?:•|–|-|:|\n)/).map((p) => p.trim()).filter(Boolean);
-      const nodeName = parts[0] || node.label;
+      const cleanLabel = cleanNodeLabel(node.label);
+      const parts = cleanLabel.split(/(?:•|–|-|:|\n)/).map((p) => p.trim()).filter(Boolean);
+      const nodeName = parts[0] || cleanLabel;
       const nodeDetail = parts.slice(1).join(' • ') || getNodeDetailFallback(nodeName);
       layersMarkdown += `* **${nodeName}**: ${nodeDetail}\n`;
     });
@@ -120,7 +136,10 @@ export function generateAgentDiagramWalkthrough(
 
   // 6. Build Key Data Pathways from Edges
   let flowMarkdown = '';
-  const nodeMap = new Map(nodeList.map((n) => [n.id, n.label.split(/[•–:\n]/)[0].trim()]));
+  const nodeMap = new Map(nodeList.map((n) => {
+    const cl = cleanNodeLabel(n.label);
+    return [n.id, cl.split(/[•–:\n]/)[0].trim() || cl];
+  }));
   const meaningfulEdges = edgeList
     .filter((e) => e.source && e.target && nodeMap.has(e.source) && nodeMap.has(e.target) && e.source !== e.target)
     .slice(0, 6);
@@ -130,8 +149,9 @@ export function generateAgentDiagramWalkthrough(
     meaningfulEdges.forEach((e, i) => {
       const srcName = nodeMap.get(e.source);
       const tgtName = nodeMap.get(e.target);
-      const label = e.label ? `\`${e.label}\`` : '➔';
-      flowMarkdown += `${i + 1}. **${srcName}** ${e.label ? `➔ ${label} ➔` : '➔'} **${tgtName}**\n`;
+      const cleanEdgeLabel = cleanNodeLabel(e.label || '');
+      const label = cleanEdgeLabel ? `\`${cleanEdgeLabel}\`` : '➔';
+      flowMarkdown += `${i + 1}. **${srcName}** ${cleanEdgeLabel ? `➔ ${label} ➔` : '➔'} **${tgtName}**\n`;
     });
   }
 
