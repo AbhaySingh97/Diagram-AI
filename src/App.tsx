@@ -755,6 +755,124 @@ export function App() {
     }
   };
 
+  const handleReconstructDiagram = async (prompt: string, targetMessageId?: string) => {
+    if (!prompt.trim() || isGenerating) return;
+
+    // Strict Dynamic Free Trial Expiration Check (24h single use per Gmail / device)
+    const isDynamicallyExpired =
+      currentPlan === 'TRIAL_EXPIRED' ||
+      userEntitlement?.isExpired ||
+      (userEntitlement?.trialExpiresAt && !userEntitlement.isPaid && Date.now() >= userEntitlement.trialExpiresAt);
+
+    if (isDynamicallyExpired) {
+      if (currentPlan !== 'TRIAL_EXPIRED') {
+        setUserEntitlement((prev) =>
+          prev ? { ...prev, plan: 'TRIAL_EXPIRED', isExpired: true, trialRemainingMs: 0 } : null
+        );
+      }
+      setLockedFeatureModal({
+        isOpen: true,
+        featureName: 'AI Diagram Generator (24h Free Trial Expired)',
+        requiredPlan: 'BASIC'
+      });
+      return;
+    }
+
+    // Strict Free Trial Provider Lock (Groq only)
+    if (currentPlan === 'TRIAL' && config.provider !== 'groq' && config.provider !== 'mock') {
+      setLockedFeatureModal({
+        isOpen: true,
+        featureName: `AI Provider (${config.provider.toUpperCase()})`,
+        requiredPlan: 'BASIC'
+      });
+      return;
+    }
+
+    // Strict Basic Provider Lock (No Local Models)
+    if (currentPlan === 'BASIC' && (config.provider === 'lmstudio' || config.provider === 'ollama')) {
+      setLockedFeatureModal({
+        isOpen: true,
+        featureName: 'Local Models (LM Studio & Ollama)',
+        requiredPlan: 'ENGINEER'
+      });
+      return;
+    }
+
+    // Add user re-trigger notice to chat
+    const reconstructUserMsg: ChatMessage = {
+      id: `user-reconstruct-${Date.now()}`,
+      role: 'user',
+      content: `🔄 Reconstruct from same prompt: "${prompt}"`,
+      timestamp: Date.now()
+    };
+    setMessages((prev) => [...prev, reconstructUserMsg]);
+    setIsGenerating(true);
+
+    try {
+      // Find history prior to this turn if targetMessageId is provided
+      let historyToUse = messages;
+      if (targetMessageId) {
+        const targetIdx = messages.findIndex((m) => m.id === targetMessageId);
+        if (targetIdx !== -1) {
+          historyToUse = messages.slice(0, targetIdx);
+        }
+      }
+
+      // Pass currentXml = undefined so model rebuilds clean diagram from scratch
+      const response = await generateDiagramXml(
+        prompt,
+        historyToUse,
+        config,
+        undefined,
+        undefined
+      );
+
+      if (response.xml) {
+        const repaired = repairAndValidateXml(response.xml);
+        setCurrentXml(repaired);
+        setLoadKey((k) => k + 1);
+        const newTitle = messages.length <= 2
+          ? prompt.slice(0, 32) + (prompt.length > 32 ? '...' : '')
+          : diagramTitle;
+        setDiagramTitle(newTitle);
+
+        pushHistorySnapshot(repaired, `Reconstructed: ${prompt.slice(0, 24)}...`, newTitle);
+
+        const assistantMessage: ChatMessage = {
+          id: `assistant-${Date.now()}`,
+          role: 'assistant',
+          content: `🔄 **Diagram Reconstructed from prompt**: "${prompt}"\n\n` + generateAgentDiagramWalkthrough(prompt, repaired, response.textResponse),
+          timestamp: Date.now(),
+          xmlSnippet: repaired,
+          status: 'success'
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+      } else {
+        const assistantMessage: ChatMessage = {
+          id: `assistant-${Date.now()}`,
+          role: 'assistant',
+          content: cleanAssistantChatResponse(response.textResponse) || 'Could not reconstruct diagram. Try refining your architecture prompt.',
+          timestamp: Date.now(),
+          status: 'error',
+          errorMessage: 'No <mxGraphModel> XML found in output'
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+      }
+    } catch (err: any) {
+      const errorMessage: ChatMessage = {
+        id: `error-${Date.now()}`,
+        role: 'assistant',
+        content: `Could not reconstruct diagram: ${err.message}`,
+        timestamp: Date.now(),
+        status: 'error',
+        errorMessage: err.message || 'Please verify your model connection.'
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const handleRestoreXml = (restoredXml: string) => {
     const repaired = repairAndValidateXml(restoredXml);
     setCurrentXml(repaired);
@@ -1172,6 +1290,7 @@ export function App() {
               hasExistingXml={Boolean(currentXml)}
               currentPlan={currentPlan}
               onSendMessage={handleSendMessage}
+              onReconstructDiagram={handleReconstructDiagram}
               onNewChat={handleNewDiagram}
               onSelectQuickPrompt={handleSendMessage}
               onRestoreXml={handleRestoreXml}

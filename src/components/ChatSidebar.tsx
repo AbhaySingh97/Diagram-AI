@@ -16,7 +16,8 @@ import {
   Terminal,
   ArrowRight,
   Key,
-  Undo2
+  Undo2,
+  RotateCcw
 } from 'lucide-react';
 import type { ChatMessage, PlanType, LLMConfig } from '../types';
 import { QUICK_PROMPTS } from '../services/promptTemplates';
@@ -31,6 +32,7 @@ interface ChatSidebarProps {
   hasExistingXml: boolean;
   currentPlan?: PlanType;
   onSendMessage: (prompt: string) => void;
+  onReconstructDiagram?: (prompt: string, messageId?: string) => void;
   onNewChat: () => void;
   onSelectQuickPrompt: (prompt: string) => void;
   onRestoreXml: (xml: string) => void;
@@ -151,6 +153,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   hasExistingXml,
   currentPlan = 'TRIAL',
   onSendMessage,
+  onReconstructDiagram,
   onNewChat,
   onSelectQuickPrompt,
   onRestoreXml,
@@ -170,6 +173,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const lastUserPrompt = messages.slice().reverse().find((m) => m.role === 'user')?.content;
 
   const formatMessageTime = (timestamp?: number) => {
     if (!timestamp) return '';
@@ -465,159 +470,204 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             </div>
           </div>
         ) : (
-          messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={`flex flex-col space-y-1 group ${
-                msg.role === 'user' ? 'items-end' : 'items-start'
-              }`}
-            >
-              <div className="text-[10px] text-zinc-400 px-1 font-medium flex items-center gap-1">
-                {msg.role === 'user' ? (
-                  <span>You</span>
-                ) : (
-                  <div className="flex items-center gap-1 text-zinc-300">
-                    <Bot className="w-3 h-3 text-indigo-400" />
-                    <span>Diagram AI</span>
-                  </div>
-                )}
-              </div>
+          messages.map((msg, msgIdx) => {
+            const previousUserMsg = messages.slice(0, msgIdx).reverse().find((m) => m.role === 'user');
+            const associatedUserPrompt = previousUserMsg ? previousUserMsg.content : '';
 
+            return (
               <div
-                className={`max-w-[95%] rounded-2xl p-3 text-xs leading-relaxed shadow-xs ${
-                  msg.role === 'user'
-                    ? 'bg-zinc-800 text-zinc-100 border border-zinc-700/60 rounded-tr-xs'
-                    : msg.status === 'error'
-                    ? 'bg-red-950/40 border border-red-900 text-red-200 rounded-tl-xs'
-                    : 'bg-zinc-900/80 dark:bg-[#18181c] border border-zinc-800/80 text-zinc-200 rounded-tl-xs'
+                key={msg.id}
+                className={`flex flex-col space-y-1 group ${
+                  msg.role === 'user' ? 'items-end' : 'items-start'
                 }`}
               >
-                {msg.status === 'error' ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center space-x-1.5 font-medium text-red-400 text-xs">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      <span>Provider Error</span>
+                <div className="text-[10px] text-zinc-400 px-1 font-medium flex items-center gap-1">
+                  {msg.role === 'user' ? (
+                    <span>You</span>
+                  ) : (
+                    <div className="flex items-center gap-1 text-zinc-300">
+                      <Bot className="w-3 h-3 text-indigo-400" />
+                      <span>Diagram AI</span>
                     </div>
-                    <p className="text-xs text-red-300 leading-relaxed">
-                      {msg.errorMessage || 'Could not reach AI provider.'}
-                    </p>
+                  )}
+                </div>
 
-                    <div className="pt-2 border-t border-red-900/50 flex flex-wrap gap-1.5">
-                      <button
-                        onClick={onOpenSettings}
-                        className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
-                      >
-                        <Settings className="w-3 h-3" />
-                        <span>Settings</span>
-                      </button>
+                <div
+                  className={`max-w-[95%] rounded-2xl p-3 text-xs leading-relaxed shadow-xs ${
+                    msg.role === 'user'
+                      ? 'bg-zinc-800 text-zinc-100 border border-zinc-700/60 rounded-tr-xs'
+                      : msg.status === 'error'
+                      ? 'bg-red-950/40 border border-red-900 text-red-200 rounded-tl-xs'
+                      : 'bg-zinc-900/80 dark:bg-[#18181c] border border-zinc-800/80 text-zinc-200 rounded-tl-xs'
+                  }`}
+                >
+                  {msg.status === 'error' ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center space-x-1.5 font-medium text-red-400 text-xs">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>Provider Error</span>
+                      </div>
+                      <p className="text-xs text-red-300 leading-relaxed">
+                        {msg.errorMessage || 'Could not reach AI provider.'}
+                      </p>
 
-                      <button
-                        onClick={onSwitchToDemo}
-                        className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
-                      >
-                        <Zap className="w-3 h-3 text-amber-400" />
-                        <span>Switch to Demo Mode</span>
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    {msg.role === 'user' ? (
-                      <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
-                    ) : (
-                      formatMarkdownContent(cleanAssistantChatResponse(msg.content))
-                    )}
-
-                    {msg.xmlSnippet && (
-                      <div className="mt-2.5 p-2.5 rounded-xl bg-zinc-950/70 dark:bg-[#101014] border border-zinc-800 flex items-center justify-between gap-3 shadow-xs">
-                        <div className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          <div className="flex flex-col">
-                            <span className="text-[11px] font-semibold text-emerald-400 leading-none">
-                              Diagram Ready
-                            </span>
-                            <span className="text-[9.5px] font-mono text-zinc-500 mt-0.5">
-                              Draw.io XML Compiled
-                            </span>
-                          </div>
-                        </div>
+                      <div className="pt-2 border-t border-red-900/50 flex flex-wrap gap-1.5">
+                        {associatedUserPrompt && onReconstructDiagram && (
+                          <button
+                            onClick={() => onReconstructDiagram(associatedUserPrompt, msg.id)}
+                            disabled={isGenerating}
+                            className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-medium bg-indigo-900/60 hover:bg-indigo-800 text-indigo-200 border border-indigo-700/60 transition cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3 text-indigo-300" />
+                            <span>Retry Reconstruct</span>
+                          </button>
+                        )}
 
                         <button
-                          onClick={() => handleRestore(msg.id, msg.xmlSnippet!)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm ${
-                            restoredMsgId === msg.id
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white'
-                          }`}
-                          title="Load this diagram directly onto the Draw.io canvas"
+                          onClick={onOpenSettings}
+                          className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
                         >
-                          {restoredMsgId === msg.id ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-white" />
-                              <span>Loaded!</span>
-                            </>
-                          ) : (
-                            <>
-                              <History className="w-3.5 h-3.5 text-white/80" />
-                              <span>Load to Canvas</span>
-                            </>
-                          )}
+                          <Settings className="w-3 h-3" />
+                          <span>Settings</span>
+                        </button>
+
+                        <button
+                          onClick={onSwitchToDemo}
+                          className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
+                        >
+                          <Zap className="w-3 h-3 text-amber-400" />
+                          <span>Switch to Demo Mode</span>
                         </button>
                       </div>
+                    </div>
+                  ) : (
+                    <div>
+                      {msg.role === 'user' ? (
+                        <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                      ) : (
+                        formatMarkdownContent(cleanAssistantChatResponse(msg.content))
+                      )}
+
+                      {msg.xmlSnippet && (
+                        <div className="mt-2.5 p-2.5 rounded-xl bg-zinc-950/70 dark:bg-[#101014] border border-zinc-800 flex items-center justify-between gap-2 shadow-xs flex-wrap">
+                          <div className="flex items-center gap-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <div className="flex flex-col">
+                              <span className="text-[11px] font-semibold text-emerald-400 leading-none">
+                                Diagram Ready
+                              </span>
+                              <span className="text-[9.5px] font-mono text-zinc-500 mt-0.5">
+                                Draw.io XML Compiled
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 ml-auto">
+                            {associatedUserPrompt && onReconstructDiagram && (
+                              <button
+                                type="button"
+                                onClick={() => onReconstructDiagram(associatedUserPrompt, msg.id)}
+                                disabled={isGenerating}
+                                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-800/90 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700/80 transition shadow-xs active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                title="Reconstruct diagram from scratch using this prompt"
+                              >
+                                <RotateCcw className="w-3 h-3 text-indigo-400" />
+                                <span>Build Again</span>
+                              </button>
+                            )}
+
+                            <button
+                              onClick={() => handleRestore(msg.id, msg.xmlSnippet!)}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shadow-sm cursor-pointer ${
+                                restoredMsgId === msg.id
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white'
+                              }`}
+                              title="Load this diagram directly onto the Draw.io canvas"
+                            >
+                              {restoredMsgId === msg.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5 text-white" />
+                                  <span>Loaded!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <History className="w-3.5 h-3.5 text-white/80" />
+                                  <span>Load to Canvas</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Message Action Bar: Timestamp, Copy Button, Build Again & Undo */}
+                {msg.status !== 'error' && (
+                  <div
+                    className={`flex items-center gap-1.5 px-1 py-0.5 text-[10.5px] select-none ${
+                      msg.role === 'user' ? 'self-end justify-end' : 'self-start justify-start'
+                    }`}
+                  >
+                    <span className="font-mono text-zinc-400 dark:text-zinc-500 text-[10px]">
+                      {formatMessageTime(msg.timestamp)}
+                    </span>
+
+                    {/* Copy Button */}
+                    <button
+                      type="button"
+                      onClick={() => handleCopyMessage(msg.id, msg.role === 'user' ? msg.content : cleanAssistantChatResponse(msg.content))}
+                      className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition opacity-80 hover:opacity-100 cursor-pointer"
+                      title="Copy message"
+                    >
+                      {copiedMsgId === msg.id ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    {/* Reconstruct / Build Again Button for assistant message with diagram */}
+                    {msg.role === 'assistant' && associatedUserPrompt && onReconstructDiagram && (
+                      <button
+                        type="button"
+                        onClick={() => onReconstructDiagram(associatedUserPrompt, msg.id)}
+                        disabled={isGenerating}
+                        className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-indigo-300 transition flex items-center gap-1 opacity-80 hover:opacity-100 disabled:opacity-50 cursor-pointer"
+                        title="Reconstruct diagram from scratch using this prompt"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-indigo-400" />
+                        <span className="text-[10px] hidden sm:inline">Build Again</span>
+                      </button>
                     )}
+
+                    {/* Undo To This Point Button */}
+                    <button
+                      type="button"
+                      onClick={() => handleUndoToPoint(msg)}
+                      className={`p-1 rounded transition flex items-center gap-1 opacity-80 hover:opacity-100 cursor-pointer ${
+                        undoneMsgId === msg.id
+                          ? 'text-emerald-400 bg-emerald-950/50'
+                          : 'hover:bg-zinc-800 text-zinc-400 hover:text-indigo-300'
+                      }`}
+                      title="Undo to this point"
+                    >
+                      {undoneMsgId === msg.id ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="text-[9.5px] font-mono font-medium text-emerald-400">Undone!</span>
+                        </>
+                      ) : (
+                        <Undo2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                   </div>
                 )}
               </div>
-
-              {/* Message Action Bar: Timestamp, Copy Button & Undo To This Point */}
-              {msg.status !== 'error' && (
-                <div
-                  className={`flex items-center gap-1.5 px-1 py-0.5 text-[10.5px] select-none ${
-                    msg.role === 'user' ? 'self-end justify-end' : 'self-start justify-start'
-                  }`}
-                >
-                  <span className="font-mono text-zinc-400 dark:text-zinc-500 text-[10px]">
-                    {formatMessageTime(msg.timestamp)}
-                  </span>
-
-                  {/* Copy Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleCopyMessage(msg.id, msg.role === 'user' ? msg.content : cleanAssistantChatResponse(msg.content))}
-                    className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition opacity-80 hover:opacity-100"
-                    title="Copy message"
-                  >
-                    {copiedMsgId === msg.id ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-
-                  {/* Undo To This Point Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleUndoToPoint(msg)}
-                    className={`p-1 rounded transition flex items-center gap-1 opacity-80 hover:opacity-100 ${
-                      undoneMsgId === msg.id
-                        ? 'text-emerald-400 bg-emerald-950/50'
-                        : 'hover:bg-zinc-800 text-zinc-400 hover:text-indigo-300'
-                    }`}
-                    title="Undo to this point"
-                  >
-                    {undoneMsgId === msg.id ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-[9.5px] font-mono font-medium text-emerald-400">Undone!</span>
-                      </>
-                    ) : (
-                      <Undo2 className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
-          ))
+            );
+          })
         )}
 
         {/* Live Generation Progress Card */}
@@ -659,6 +709,21 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
       {/* Input Area */}
       <div className="p-3 border-t border-zinc-800 dark:border-[#27272a] bg-[#18181b] dark:bg-[#121214] shrink-0">
+        {/* Quick Reconstruct Banner (Allows 1-click re-run if not satisfied) */}
+        {lastUserPrompt && onReconstructDiagram && !isGenerating && messages.length > 0 && (
+          <div className="mb-2 flex items-center justify-between px-0.5">
+            <button
+              type="button"
+              onClick={() => onReconstructDiagram(lastUserPrompt)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-300 hover:text-white bg-zinc-800/80 hover:bg-indigo-950/70 border border-zinc-700/60 hover:border-indigo-500/50 px-2.5 py-1 rounded-full transition shadow-xs group cursor-pointer"
+              title={`Reconstruct diagram from scratch: "${lastUserPrompt.slice(0, 60)}..."`}
+            >
+              <RotateCcw className="w-3 h-3 text-indigo-400 group-hover:rotate-[-45deg] transition-transform" />
+              <span>Not satisfied? <strong className="text-indigo-300">Reconstruct diagram</strong></span>
+            </button>
+          </div>
+        )}
+
         {/* Floating Input Box */}
         <form
           onSubmit={handleSubmit}
