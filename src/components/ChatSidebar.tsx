@@ -16,7 +16,8 @@ import {
   Bot,
   Terminal,
   ArrowRight,
-  Key
+  Key,
+  Undo2
 } from 'lucide-react';
 import type { ChatMessage, PlanType, LLMConfig } from '../types';
 import { QUICK_PROMPTS } from '../services/promptTemplates';
@@ -34,6 +35,7 @@ interface ChatSidebarProps {
   onNewChat: () => void;
   onSelectQuickPrompt: (prompt: string) => void;
   onRestoreXml: (xml: string) => void;
+  onUndoToMessage?: (messageId: string) => void;
   onOpenSettings: () => void;
   onSwitchToDemo: () => void;
   onToggleCollapse?: () => void;
@@ -162,6 +164,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onNewChat,
   onSelectQuickPrompt,
   onRestoreXml,
+  onUndoToMessage,
   onOpenSettings,
   onSwitchToDemo,
   onToggleCollapse,
@@ -171,17 +174,39 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   const [input, setInput] = useState('');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [restoredMsgId, setRestoredMsgId] = useState<string | null>(null);
+  const [undoneMsgId, setUndoneMsgId] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const formatMessageTime = (timestamp?: number) => {
+    if (!timestamp) return '';
+    try {
+      const d = new Date(timestamp);
+      return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
+    } catch {
+      return '';
+    }
+  };
+
   const handleCopyMessage = async (msgId: string, content: string) => {
     const ok = await copyToClipboard(content);
     if (ok) {
       setCopiedMsgId(msgId);
       setTimeout(() => setCopiedMsgId(null), 2000);
+    }
+  };
+
+  const handleUndoToPoint = (msg: ChatMessage) => {
+    setUndoneMsgId(msg.id);
+    setTimeout(() => setUndoneMsgId(null), 2200);
+
+    if (onUndoToMessage) {
+      onUndoToMessage(msg.id);
+    } else if (msg.xmlSnippet) {
+      onRestoreXml(msg.xmlSnippet);
     }
   };
 
@@ -564,19 +589,52 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 )}
               </div>
 
-              {/* Copy button */}
-              {msg.role === 'assistant' && msg.status !== 'error' && (
-                <button
-                  onClick={() => handleCopyMessage(msg.id, cleanAssistantChatResponse(msg.content))}
-                  className="self-start opacity-0 group-hover:opacity-100 focus:opacity-100 transition p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200"
-                  title="Copy message"
+              {/* Message Action Bar: Timestamp, Copy Button & Undo To This Point */}
+              {msg.status !== 'error' && (
+                <div
+                  className={`flex items-center gap-1.5 px-1 py-0.5 text-[10.5px] select-none ${
+                    msg.role === 'user' ? 'self-end justify-end' : 'self-start justify-start'
+                  }`}
                 >
-                  {copiedMsgId === msg.id ? (
-                    <Check className="w-3 h-3 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3 h-3" />
-                  )}
-                </button>
+                  <span className="font-mono text-zinc-400 dark:text-zinc-500 text-[10px]">
+                    {formatMessageTime(msg.timestamp)}
+                  </span>
+
+                  {/* Copy Button */}
+                  <button
+                    type="button"
+                    onClick={() => handleCopyMessage(msg.id, msg.role === 'user' ? msg.content : cleanAssistantChatResponse(msg.content))}
+                    className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition opacity-80 hover:opacity-100"
+                    title="Copy message"
+                  >
+                    {copiedMsgId === msg.id ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+
+                  {/* Undo To This Point Button */}
+                  <button
+                    type="button"
+                    onClick={() => handleUndoToPoint(msg)}
+                    className={`p-1 rounded transition flex items-center gap-1 opacity-80 hover:opacity-100 ${
+                      undoneMsgId === msg.id
+                        ? 'text-emerald-400 bg-emerald-950/50'
+                        : 'hover:bg-zinc-800 text-zinc-400 hover:text-indigo-300'
+                    }`}
+                    title="Undo to this point"
+                  >
+                    {undoneMsgId === msg.id ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <span className="text-[9.5px] font-mono font-medium text-emerald-400">Undone!</span>
+                      </>
+                    ) : (
+                      <Undo2 className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
               )}
             </div>
           ))

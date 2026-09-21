@@ -762,6 +762,42 @@ export function App() {
     pushHistorySnapshot(repaired, 'Restored XML Diagram', diagramTitle);
   };
 
+  const handleUndoToMessage = (messageId: string) => {
+    const msgIndex = messages.findIndex((m) => m.id === messageId);
+    if (msgIndex === -1) return;
+
+    // Find the diagram XML corresponding to or preceding this message
+    let targetXml = '';
+    for (let i = msgIndex; i >= 0; i--) {
+      if (messages[i].xmlSnippet) {
+        targetXml = messages[i].xmlSnippet!;
+        break;
+      }
+    }
+
+    // Fallback to initial history snapshot if no earlier message had an xmlSnippet
+    if (!targetXml && historyStack.length > 0) {
+      targetXml = historyStack[0].xml;
+    }
+
+    if (targetXml) {
+      const repaired = repairAndValidateXml(targetXml);
+      setCurrentXml(repaired);
+      setLoadKey((k) => k + 1);
+      pushHistorySnapshot(repaired, `Reverted to message #${msgIndex + 1}`, diagramTitle);
+    }
+
+    // Rewind conversation history up to this exact message point
+    const truncatedMessages = messages.slice(0, msgIndex + 1);
+    setMessages(truncatedMessages);
+    try {
+      localStorage.setItem('diagramai_messages', JSON.stringify(truncatedMessages));
+    } catch {}
+    if (user) {
+      saveChatHistoryToCloud(user.uid, truncatedMessages);
+    }
+  };
+
   const handleSelectTemplate = (template: SampleTemplate) => {
     const repaired = repairAndValidateXml(template.xml);
     setCurrentXml(repaired);
@@ -1139,6 +1175,7 @@ export function App() {
               onNewChat={handleNewDiagram}
               onSelectQuickPrompt={handleSendMessage}
               onRestoreXml={handleRestoreXml}
+              onUndoToMessage={handleUndoToMessage}
               onOpenSettings={() => setIsSettingsOpen(true)}
               onSwitchToDemo={handleSwitchToDemo}
               onToggleCollapse={() => setIsSidebarCollapsed(true)}
