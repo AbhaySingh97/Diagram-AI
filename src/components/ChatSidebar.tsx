@@ -171,6 +171,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const isUserScrolledUpRef = useRef<boolean>(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -213,13 +215,23 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     }, 2000);
   };
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const handleScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isUserScrolledUpRef.current = distanceToBottom > 80;
   };
 
+  const scrollToBottom = (force = false) => {
+    if (force || !isUserScrolledUpRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  // Only scroll when new messages are added or generation starts/ends — NEVER on timer ticks (elapsedMs)
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, isGenerating, elapsedMs]);
+    scrollToBottom(false);
+  }, [messages.length, isGenerating]);
 
   // Live timer for elapsed time
   useEffect(() => {
@@ -239,8 +251,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   const handleSubmit = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!input.trim() || isGenerating) return;
+    isUserScrolledUpRef.current = false;
     onSendMessage(input.trim());
     setInput('');
+    setTimeout(() => scrollToBottom(true), 50);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -387,7 +401,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       </div>
 
       {/* Messages Stream */}
-      <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5 select-text bg-[#18181b] dark:bg-[#121214]">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto p-3.5 space-y-3.5 select-text bg-[#18181b] dark:bg-[#121214]"
+      >
         
         {/* Free API Key Connection Notice */}
         {!config?.apiKey && config?.provider !== 'mock' && config?.provider !== 'ollama' && config?.provider !== 'lmstudio' && (
