@@ -677,19 +677,24 @@ async function callOpenAICompatibleApi(
         }
       }
 
-      if ((response.status === 429 || response.status === 400 || response.status === 403 || response.status === 404 || response.status === 503) && isOpenRouter) {
+      // 413 = Payload Too Large → strip XML context from systemPrompt to shrink payload, then cascade
+      const trimmedSystemPrompt = response.status === 413
+        ? systemPrompt.replace(/\n\nCURRENT EXISTING DIAGRAM XML[\s\S]*$/i, '').trim()
+        : systemPrompt;
+
+      if ((response.status === 429 || response.status === 413 || response.status === 400 || response.status === 403 || response.status === 404 || response.status === 503) && isOpenRouter) {
         const nextModel = OPENROUTER_FALLBACK_MODELS.find((m) => !triedModels.has(m));
         if (nextModel) {
-          console.warn(`Model ${targetModel} returned HTTP ${response.status} on OpenRouter. Cascading to fallback model: ${nextModel}...`);
-          return await callOpenAICompatibleApi(prompt, history, { ...config, model: nextModel }, systemPrompt, triedModels);
+          console.warn(`Model ${targetModel} returned HTTP ${response.status} on OpenRouter. Auto-switching to: ${nextModel}...`);
+          return await callOpenAICompatibleApi(prompt, history, { ...config, model: nextModel }, trimmedSystemPrompt, triedModels);
         }
       }
 
-      if ((response.status === 429 || response.status === 400 || response.status === 403 || response.status === 404 || response.status === 503) && isGroq) {
+      if ((response.status === 429 || response.status === 413 || response.status === 400 || response.status === 403 || response.status === 404 || response.status === 503) && isGroq) {
         const nextModel = GROQ_FALLBACK_MODELS.find((m) => !triedModels.has(m));
         if (nextModel) {
-          console.warn(`Model ${targetModel} returned HTTP ${response.status} on Groq. Cascading to fallback model: ${nextModel}...`);
-          return await callOpenAICompatibleApi(prompt, history, { ...config, model: nextModel }, systemPrompt, triedModels);
+          console.warn(`Model ${targetModel} returned HTTP ${response.status} on Groq. Auto-switching to: ${nextModel}...`);
+          return await callOpenAICompatibleApi(prompt, history, { ...config, model: nextModel }, trimmedSystemPrompt, triedModels);
         }
       }
 
@@ -709,8 +714,8 @@ async function callOpenAICompatibleApi(
       if (isGroq || isOpenRouter) {
         const providerName = isGroq ? 'Groq' : 'OpenRouter';
         throw new Error(
-          `All available models on ${providerName} returned errors (HTTP ${response.status}). ` +
-          `Please check your API key in Settings, switch to a different provider, or try again shortly.`
+          `All available models on ${providerName} were tried and returned errors (HTTP ${response.status}). ` +
+          `Please check your API key in Settings or try again shortly.`
         );
       }
 
