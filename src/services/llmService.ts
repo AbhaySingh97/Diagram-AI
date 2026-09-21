@@ -93,11 +93,9 @@ export async function detectActiveLocalModel(): Promise<{
 
 export const GROQ_CURATED_MODELS: ModelOption[] = [
   { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile (Recommended)', description: 'Flagship Meta model • 128k context • Exceptional complex XML & architecture', isFree: true },
-  { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI open-weights 120B flagship • Ultra-fast reasoning on Groq LPUs', isFree: true },
-  { id: 'gpt-oss-120b', name: 'GPT OSS 120B', description: 'OpenAI open-weights 120B • High-capacity system design & code', isFree: true },
+  { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant (Ultra-Fast)', description: 'High-throughput 30,000 TPM limit • 128k context • Zero-latency generation', isFree: true },
   { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill 70B', description: 'Deep reasoning architecture model • Step-by-step thinking', isFree: true },
-  { id: 'qwen-qwq-32b', name: 'Qwen QwQ 32B Reasoning Preview', description: 'Specialized for system design, code & complex graphs', isFree: true },
-  { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant', description: 'Ultra-fast low-latency fallback • 128k context', isFree: true }
+  { id: 'qwen-qwq-32b', name: 'Qwen QwQ 32B Reasoning Preview', description: 'Specialized for system design, code & complex graphs', isFree: true }
 ];
 
 export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
@@ -136,12 +134,10 @@ export const ANTHROPIC_CURATED_MODELS: ModelOption[] = [
 ];
 
 export const GROQ_FALLBACK_MODELS: string[] = [
+  'llama-3.1-8b-instant',
   'llama-3.3-70b-versatile',
-  'openai/gpt-oss-120b',
-  'gpt-oss-120b',
   'deepseek-r1-distill-llama-70b',
-  'qwen-qwq-32b',
-  'llama-3.1-8b-instant'
+  'qwen-qwq-32b'
 ];
 
 export const OPENROUTER_FALLBACK_MODELS: string[] = [
@@ -472,6 +468,7 @@ export async function generateDiagramXml(
       activeConfig.model === 'mixtral-8x7b-32768' ||
       activeConfig.model === 'llama3-8b-8192' ||
       activeConfig.model === 'llama3-70b-8192' ||
+      activeConfig.model?.includes('gpt-oss') ||
       !activeConfig.model
     ) {
       activeConfig.model = 'llama-3.1-8b-instant';
@@ -520,14 +517,11 @@ export async function generateDiagramXml(
         break;
     }
 
-    // Zero-Failure Guarantee: If model output has no XML or fewer than 2 nodes, synthesize immediately from the planning breakdown and prompt!
+    // Validate that the model produced valid XML with at least 2 vertex nodes
     if (!result.xml || (result.xml.match(/vertex="1"/gi) || []).length < 2) {
-      console.warn('Model response lacked complete XML, synthesizing with Dynamic Architecture Compiler...');
-      const procedural = generateProceduralDiagram(prompt, result.textResponse || currentXml);
-      return {
-        textResponse: generateAgentDiagramWalkthrough(prompt, procedural.xml, result.textResponse),
-        xml: procedural.xml
-      };
+      throw new Error(
+        `The AI model (${activeConfig.model || activeConfig.provider}) responded, but did not return complete Draw.io XML with diagram nodes. Please try selecting a different model (e.g. Llama 3.1 8B Instant or Llama 3.3 70B) in Settings or click retry.`
+      );
     }
 
     return {
@@ -536,7 +530,6 @@ export async function generateDiagramXml(
     };
   } catch (err: any) {
     const msg = err.message || '';
-    // Do NOT swallow actual auth errors, missing keys, or local offline servers
     if (
       msg.includes('API Key is missing') ||
       msg.includes('401') ||
@@ -550,13 +543,19 @@ export async function generateDiagramXml(
       throw err;
     }
 
-    console.warn('Cloud LLM query was rate-limited or failed, synthesizing via Architecture Engine fallback...', err);
-    // Intelligent Zero-Failure Fallback: compile the diagram directly from prompt & existing context!
-    const procedural = generateProceduralDiagram(prompt, currentXml);
-    return {
-      textResponse: generateAgentDiagramWalkthrough(prompt, procedural.xml, procedural.description),
-      xml: procedural.xml
-    };
+    if (
+      msg.includes('429') ||
+      msg.toLowerCase().includes('rate limit') ||
+      msg.toLowerCase().includes('rate_limit') ||
+      msg.toLowerCase().includes('tpm') ||
+      msg.toLowerCase().includes('quota')
+    ) {
+      throw new Error(
+        `API Rate Limit reached (HTTP 429) for ${activeConfig.model || 'the selected model'}. Please wait a few moments or switch to a high-rate-limit model (such as Llama 3.1 8B Instant on Groq with 30,000 TPM limit) in Settings.`
+      );
+    }
+
+    throw err;
   }
 }
 

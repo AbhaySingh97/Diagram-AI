@@ -55,20 +55,43 @@ export function generateProceduralDiagram(prompt: string, reasoningContext?: str
   // Extract overall diagram title
   let diagramTitle = extractedTitle || 'System Architecture';
   if (!extractedTitle) {
-    const titleMatch = cleanPrompt.match(
-      /^(?:create|draw|design|build|generate|make)?\s*([A-Za-z0-9_\-\s]{3,40}?)(?::|--|\s+architecture|\s+diagram|\s+process|\s+flow|\s+pipeline)/i
+    const forMatch = cleanPrompt.match(
+      /\b(?:for|of)\s+(?:an?\s+)?([^.\n]+?)(?:\.|\s+Use\b|\s+Start\b|\s+containing\b|:|$)/i
     );
-    if (titleMatch && titleMatch[1].trim().length > 2) {
-      diagramTitle = titleMatch[1].trim();
-      if (!/diagram|process|flow|pipeline|architecture/i.test(diagramTitle)) {
-        diagramTitle += ' Architecture';
+    if (forMatch && forMatch[1].trim().length > 3) {
+      const rawTitle = forMatch[1].trim();
+      const firstClause = rawTitle.split(/[,;]|\band\b/)[0].trim();
+      if (firstClause.length >= 8 && firstClause.length <= 45) {
+        diagramTitle = firstClause;
+      } else if (rawTitle.length <= 45) {
+        diagramTitle = rawTitle;
+      } else {
+        const cut = rawTitle.slice(0, 45);
+        const lastSpace = cut.lastIndexOf(' ');
+        diagramTitle = cut.slice(0, lastSpace > 20 ? lastSpace : 45).trim();
+      }
+      if (!/diagram|process|flow|pipeline|architecture|system/i.test(diagramTitle)) {
+        diagramTitle += ' System';
       }
     } else {
-      const firstColon = cleanPrompt.indexOf(':');
-      if (firstColon > 3 && firstColon < 45) {
-        diagramTitle = cleanPrompt.slice(0, firstColon).replace(/^(create|draw|design|build)\s+/i, '').trim();
+      const titleMatch = cleanPrompt.match(
+        /^(?:create|draw|design|build|generate|make)?\s*([A-Za-z0-9_\-\s]{3,40}?)(?::|--|\s+architecture|\s+diagram|\s+process|\s+flow|\s+pipeline)/i
+      );
+      if (titleMatch && titleMatch[1].trim().length > 2 && !/^(?:a\s+professional|clean|an?\s+engineering)$/i.test(titleMatch[1].trim())) {
+        diagramTitle = titleMatch[1].trim();
+        if (!/diagram|process|flow|pipeline|architecture/i.test(diagramTitle)) {
+          diagramTitle += ' Architecture';
+        }
+      } else {
+        const firstColon = cleanPrompt.indexOf(':');
+        if (firstColon > 3 && firstColon < 45) {
+          diagramTitle = cleanPrompt.slice(0, firstColon).replace(/^(create|draw|design|build)\s+/i, '').trim();
+        }
       }
     }
+  }
+  if (diagramTitle.length > 50) {
+    diagramTitle = diagramTitle.slice(0, 50).replace(/\s+\S*$/, '');
   }
 
   // 0. Check for SQL DDL Schema (e.g. "CREATE TABLE users (...)")
@@ -358,12 +381,18 @@ function generateTieredArchitectureDiagram(
 interface ParsedStep {
   name: string;
   description?: string;
+  subItems?: string[];
   isDecision?: boolean;
+  isStart?: boolean;
+  isEnd?: boolean;
+  badge?: string;
+  shapeType?: 'rounded' | 'rhombus' | 'cylinder' | 'pill';
 }
 
 interface ParsedBranch {
   name: string;
   description?: string;
+  subItems?: string[];
   condition: string;
   type: 'success' | 'danger' | 'neutral';
 }
@@ -371,7 +400,96 @@ interface ParsedBranch {
 interface ParsedProcess {
   steps: ParsedStep[];
   branches: ParsedBranch[];
+  sinkNode?: ParsedStep;
   isHorizontal: boolean;
+}
+
+function cleanNodeTitle(text: string): string {
+  if (!text) return '';
+  let clean = text
+    .replace(/^(?:create|draw|design|build|start with|start from a|followed by|leading into)\s+/i, '')
+    .replace(/^(?:dark-blue|rounded|process boxes|main pipeline:?)\s+/i, '')
+    .replace(/^(?:Step|Stage|Phase)\s*\d+[:\s\-]*/i, '')
+    .replace(/^\d+[\.\)]\s*/, '')
+    .replace(/[,\s;:\-]+$/g, '')
+    .trim();
+
+  // If title is too long (> 35 chars), trim cleanly at word boundary
+  if (clean.length > 35) {
+    const cut = clean.slice(0, 35);
+    const lastSpace = cut.lastIndexOf(' ');
+    if (lastSpace > 12) {
+      clean = cut.slice(0, lastSpace);
+    } else {
+      clean = cut;
+    }
+  }
+
+  return clean;
+}
+
+function extractSubItems(text: string): string[] {
+  if (!text) return [];
+  const rawParts = text.split(/(?:[,;]|\band\s+)/);
+  const items: string[] = [];
+
+  for (const part of rawParts) {
+    let clean = part.replace(/^[-*•\s]+|[-*•\s]+$/g, '').trim();
+    clean = clean.replace(/^(?:containing|such as|category|categories|severity|estimated)\s+/i, '').trim();
+    if (clean.length > 1 && clean.length <= 30 && !/^(three|two|and|or|with|categories)$/i.test(clean)) {
+      items.push(clean);
+    }
+  }
+
+  return items.slice(0, 3);
+}
+
+function parseTitleAndSubItems(rawText: string): {
+  title: string;
+  subItems: string[];
+  isDecision: boolean;
+} {
+  let text = rawText
+    .replace(/^(?:Step|Stage|Phase)\s*\d+[:\s\-]*/i, '')
+    .replace(/^\d+[\.\)]\s*/, '')
+    .replace(/[.\s;:\-]+$/g, '')
+    .trim();
+
+  // Strip prompt layout instructions if present
+  text = text.replace(/(?:Use a clean 16:9|white background|rounded rectangular|thin dark-gray connector|consistent technical infographic)[\s\S]*/gi, '').trim();
+
+  let isDecision = /\?|decision|evaluat|required|check|if |whether/i.test(text);
+  let subItems: string[] = [];
+
+  // Check for parenthetical: e.g. "AI Decision Engine (Cleaning Required?)" or "AI Computer Vision Model (YOLO/CNN)"
+  const parenMatch = text.match(/^([^(]+)\(([^)]+)\)$/);
+  if (parenMatch) {
+    const mainTitle = parenMatch[1].trim();
+    const inside = parenMatch[2].trim();
+    if (inside.includes('?') || /required|check/i.test(inside)) {
+      isDecision = true;
+      if (inside.length <= 25) {
+        return {
+          title: cleanNodeTitle(inside),
+          subItems: [mainTitle.slice(0, 30)],
+          isDecision: true
+        };
+      }
+    }
+    subItems = extractSubItems(inside);
+    text = mainTitle;
+  }
+
+  // Check for keywords like "containing", "with", "showing", "categories:"
+  const splitMatch = text.match(/^([^:]+?)\s+(?:containing|with|showing|consisting of|including|includes|categories:)\s+([\s\S]+)$/i);
+  if (splitMatch) {
+    text = splitMatch[1].trim();
+    const rest = splitMatch[2].trim().replace(/^three categories:\s*/i, '');
+    subItems = extractSubItems(rest);
+  }
+
+  const title = cleanNodeTitle(text);
+  return { title, subItems, isDecision };
 }
 
 /**
@@ -379,118 +497,216 @@ interface ParsedProcess {
  */
 function parseSequentialProcess(prompt: string): ParsedProcess {
   const isHorizontal = !/vertical|top to bottom/i.test(prompt);
+  let mainPrompt = prompt;
   const steps: ParsedStep[] = [];
   const branches: ParsedBranch[] = [];
+  let sinkNode: ParsedStep | undefined;
 
-  // Check for branching condition at the end (e.g. "and finally branching into "Safe Drinking Water" if quality passes or "Reject Drain" if unsafe")
-  const branchMatch = prompt.match(/branching into ["']?([^"']+)["']?\s*(?:if|\(|when)\s*([^,;()]+?)(?:\)|,|\sor)\s*(?:into\s*)?["']?([^"']+)["']?\s*(?:if|\(|when)\s*([^,;.()]+)/i);
-  let mainPrompt = prompt;
-
-  if (branchMatch) {
-    const branch1Name = branchMatch[1].trim();
-    const branch1Cond = branchMatch[2].trim().replace(/^quality\s+/i, '');
-    const branch2Name = branchMatch[3].trim();
-    const branch2Cond = branchMatch[4].trim();
-
-    const isB1Success = /pass|safe|ok|success|valid|true|yes|clean/i.test(branch1Cond + ' ' + branch1Name);
-    const isB2Danger = /fail|unsafe|reject|error|invalid|false|no|drain/i.test(branch2Cond + ' ' + branch2Name);
-
-    branches.push({
-      name: branch1Name,
-      condition: branch1Cond.includes('pass') || isB1Success ? 'Quality Passes (Safe)' : branch1Cond,
-      type: isB1Success ? 'success' : 'neutral'
-    });
-
-    branches.push({
-      name: branch2Name,
-      condition: branch2Cond.includes('unsafe') || isB2Danger ? 'Unsafe (Reject)' : branch2Cond,
-      type: isB2Danger ? 'danger' : 'neutral'
-    });
-
-    // Remove branching clause from main step extraction
-    mainPrompt = prompt.slice(0, branchMatch.index);
-  }
-
-  // Extract quoted or parenthesized steps: e.g. "Stage 1: Sediment Filter" (removes dirt, sand, and rust)
-  const quotedStepRegex = /["']([^"']{3,60})["'](?:\s*\(([^)]+)\))?/g;
-  let match: RegExpExecArray | null;
-
-  while ((match = quotedStepRegex.exec(mainPrompt)) !== null) {
-    const rawName = match[1].trim();
-    const rawDesc = match[2]?.trim();
-
-    // Avoid adding diagram meta instructions as steps
-    if (/^(diagram|process|system|vitalis|pipeline|block diagram)$/i.test(rawName)) {
-      continue;
+  // 1. Extract Sink / Dashboard / Telemetry Console clause at the end
+  const sinkMatch = mainPrompt.match(/(?:Display|Show|Send|Stream|Log|Output)\s+(?:real-time\s+)?(?:status\s+)?(?:on|to|into)\s+(?:an?\s+)?([^,;.]+?)(?:\s+(?:showing|containing|with)\s+([^.]+?))?\.?$/i);
+  if (sinkMatch) {
+    const sinkName = cleanNodeTitle(sinkMatch[1]);
+    const rawSinkDetails = sinkMatch[2] ? extractSubItems(sinkMatch[2]) : [];
+    if (sinkName && sinkName.length > 2 && !/^(white background|16:9|layout)/i.test(sinkName)) {
+      sinkNode = {
+        name: sinkName,
+        subItems: rawSinkDetails,
+        badge: 'Telemetry / Dashboard'
+      };
+      mainPrompt = mainPrompt.slice(0, sinkMatch.index).trim();
     }
+  }
 
+  // 2. Extract Branching clauses: "branch YES to Cleaning Mechanism Trigger (Water Spray & Wiper Actuator) and NO to No Action Needed"
+  const yesNoMatch = mainPrompt.match(/(?:branch|branching|if)\s+(?:YES|TRUE|PASS)\s+(?:to|into)\s+([^,;.]+?)\s+and\s+(?:NO|FALSE|FAIL)\s+(?:to|into)\s+([^,;.]+)/i);
+  if (yesNoMatch) {
+    const yesPart = yesNoMatch[1].trim();
+    const noPart = yesNoMatch[2].trim();
+
+    const yesParsed = parseTitleAndSubItems(yesPart);
+    const noParsed = parseTitleAndSubItems(noPart);
+
+    branches.push({
+      name: yesParsed.title,
+      subItems: yesParsed.subItems,
+      condition: 'YES',
+      type: 'danger'
+    });
+
+    branches.push({
+      name: noParsed.title,
+      subItems: noParsed.subItems,
+      condition: 'NO',
+      type: 'neutral'
+    });
+
+    mainPrompt = mainPrompt.slice(0, yesNoMatch.index).trim();
+  } else {
+    const branchMatch = mainPrompt.match(/branching into ["']?([^"']+)["']?\s*(?:if|\(|when)\s*([^,;()]+?)(?:\)|,|\sor)\s*(?:into\s*)?["']?([^"']+)["']?\s*(?:if|\(|when)\s*([^,;.()]+)/i);
+    if (branchMatch) {
+      const b1Name = branchMatch[1].trim();
+      const b1Cond = branchMatch[2].trim();
+      const b2Name = branchMatch[3].trim();
+      const b2Cond = branchMatch[4].trim();
+
+      const isB1Success = /pass|safe|ok|success|valid|true|yes|clean/i.test(b1Cond + ' ' + b1Name);
+      const isB2Danger = /fail|unsafe|reject|error|invalid|false|no|drain/i.test(b2Cond + ' ' + b2Name);
+
+      branches.push({
+        name: cleanNodeTitle(b1Name),
+        condition: isB1Success ? 'Pass / OK' : b1Cond.slice(0, 20),
+        type: isB1Success ? 'success' : 'neutral'
+      });
+
+      branches.push({
+        name: cleanNodeTitle(b2Name),
+        condition: isB2Danger ? 'Fail / Unsafe' : b2Cond.slice(0, 20),
+        type: isB2Danger ? 'danger' : 'neutral'
+      });
+
+    mainPrompt = mainPrompt.slice(0, branchMatch.index).trim();
+    }
+  }
+
+  // Clean any trailing "From the decision engine," or branching leftovers
+  mainPrompt = mainPrompt.replace(/(?:From the decision engine|branch(?:ing)?|and finally)[,\s]*$/i, '').trim();
+
+  // 3. Check for explicit START node
+  const startMatch = mainPrompt.match(/\b(?:start|starting)\s+(?:from|with)\s+(?:an?\s+)?(?:[a-z0-9\-_]+\s+)*?(START|BEGIN|INPUT)\b/i);
+  if (startMatch) {
     steps.push({
-      name: rawName,
-      description: rawDesc
+      name: startMatch[1].toUpperCase(),
+      isStart: true,
+      shapeType: 'pill'
     });
   }
 
-  // If no quotes were used, split by standard sequence delimiters
+  // 4. Extract Numbered Stages: e.g. "1. Image Acquisition...; 2. Image Pre-processing...; 7. AI Decision Engine..."
+  const numberedRegex = /(?:(?:^|[:;\n\r]|(?:\band\s+))\s*(?:(?:Step|Stage|Phase)\s*\d+[:\s\-]*|\b\d+[\.\)]))\s*([^;]+?)(?=(?:[;\n\r]|\band\s+\d+[\.\)]|$))/gi;
+  let numMatch: RegExpExecArray | null;
+  const numMatches: string[] = [];
+
+  while ((numMatch = numberedRegex.exec(mainPrompt)) !== null) {
+    const rawChunk = numMatch[1].trim();
+    if (rawChunk.length > 2) {
+      numMatches.push(rawChunk);
+    }
+  }
+
+  if (numMatches.length >= 2) {
+    for (const chunk of numMatches) {
+      const parsed = parseTitleAndSubItems(chunk);
+      if (parsed.title) {
+        steps.push({
+          name: parsed.title,
+          subItems: parsed.subItems,
+          isDecision: parsed.isDecision
+        });
+      }
+    }
+  }
+
+  // 5. If no numbered stages, extract quoted steps: e.g. "Stage 1" (details) -> "Stage 2" (details)
   if (steps.length < 2) {
-    const arrowParts = mainPrompt.split(/(?:->|-->|==>|\b(?:then|followed by|leading into|proceeding into|flowing through|passing into|connecting with an arrow to)\b)/i);
-    arrowParts.forEach((part) => {
-      const clean = part
-        .replace(/^(create|draw|design|build|start with|showing|step-by-step)\s+/i, '')
+    const quotedStepRegex = /["']([^"']{3,45})["'](?:\s*\(([^)]+)\))?/g;
+    let qMatch: RegExpExecArray | null;
+    while ((qMatch = quotedStepRegex.exec(mainPrompt)) !== null) {
+      const rawName = qMatch[1].trim();
+      const rawDesc = qMatch[2]?.trim();
+      if (/^(diagram|process|system|pipeline|flowchart)$/i.test(rawName)) continue;
+      steps.push({
+        name: cleanNodeTitle(rawName),
+        subItems: rawDesc ? extractSubItems(rawDesc) : []
+      });
+    }
+  }
+
+  // 6. If still < 2 steps, split by arrows (-> or -->)
+  if (steps.length < 2 && (mainPrompt.includes('->') || mainPrompt.includes('-->'))) {
+    const arrowParts = mainPrompt.split(/(?:->|-->|==>)/);
+    for (const part of arrowParts) {
+      const parsed = parseTitleAndSubItems(part);
+      if (parsed.title && !/^(start|pipeline|flow|architecture|diagram)$/i.test(parsed.title)) {
+        steps.push({
+          name: parsed.title,
+          subItems: parsed.subItems,
+          isDecision: parsed.isDecision
+        });
+      }
+    }
+  }
+
+  // 7. Fallback: Sequential transition phrases ("followed by", "then", "leading into")
+  // Only extract concise titles, NEVER paragraph text!
+  if (steps.length < 2) {
+    const phrases = mainPrompt.split(/(?:\b(?:then|followed by|leading into|proceeding into|flowing through|passing into|connecting with an arrow to)\b)/i);
+    for (const phrase of phrases) {
+      const clean = phrase
+        .replace(/^(create|draw|design|build|start with|showing|step-by-step|a horizontal main pipeline:?)\s+/i, '')
         .replace(/^[,\s;:\-]+|[,\s;:\-]+$/g, '')
         .trim();
 
-      if (clean.length > 2 && !/^(horizontal|vertical|left to right|block diagram)$/i.test(clean)) {
-        // Check for parenthetical description
-        const parenMatch = clean.match(/^([^(]+)\(([^)]+)\)$/);
-        if (parenMatch) {
+      if (clean.length > 2) {
+        const parsed = parseTitleAndSubItems(clean);
+        if (parsed.title && parsed.title.length <= 40) {
           steps.push({
-            name: parenMatch[1].trim(),
-            description: parenMatch[2].trim()
+            name: parsed.title,
+            subItems: parsed.subItems,
+            isDecision: parsed.isDecision
           });
-        } else {
-          steps.push({ name: clean });
         }
       }
-    });
+    }
   }
 
-  return { steps, branches, isHorizontal };
+  return { steps, branches, sinkNode, isHorizontal };
 }
 
 function generateSequentialProcessDiagram(title: string, process: ParsedProcess): { xml: string; description: string } {
-  const { steps, branches } = process;
-  const nodeWidth = 190;
-  const nodeHeight = 75;
-  const pitchX = 240;
+  const { steps, branches, sinkNode } = process;
+  const nodeWidth = 185;
+  const nodeHeight = 85;
+  const pitchX = 230;
 
-  const totalCols = steps.length + (branches.length > 0 ? 1 : 0);
-  const totalWidth = Math.max(1200, totalCols * pitchX + 160);
-  const totalHeight = branches.length > 0 ? 440 : 360;
+  let totalCols = steps.length;
+  if (branches.length > 0) totalCols += 1;
+  if (sinkNode) totalCols += 1;
+
+  const totalWidth = Math.max(1400, totalCols * pitchX + 160);
+  const totalHeight = branches.length > 0 ? 520 : 380;
+  const centerY = branches.length > 0 ? 210 : 160;
 
   let nodesXml = '';
   let edgesXml = '';
   const nodeIds: string[] = [];
-
-  const startY = branches.length > 0 ? 170 : 140;
 
   steps.forEach((step, idx) => {
     const id = `node_step_${idx + 1}`;
     nodeIds.push(id);
 
     const x = 50 + idx * pitchX;
-    const y = startY;
-    const style = getProcessNodeStyle(step.name, idx);
+    const y = step.isDecision ? centerY - 10 : centerY;
+    const w = step.isDecision ? 140 : step.isStart ? 110 : nodeWidth;
+    const h = step.isDecision ? 95 : step.isStart ? 60 : nodeHeight;
+
+    let style = '';
+    if (step.isStart) {
+      style = 'rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#1e3a8a;strokeColor=#1d4ed8;strokeWidth=2;fontColor=#ffffff;fontSize=13;fontStyle=1;';
+    } else if (step.isDecision) {
+      style = 'rhombus;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;fontColor=#7c2d12;fontSize=11;fontStyle=1;';
+    } else {
+      style = getProcessNodeStyle(step.name, idx);
+    }
 
     let label = `&lt;b&gt;${escapeXml(step.name)}&lt;/b&gt;`;
-    if (step.description) {
-      label += `&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #64748b; font-weight: normal;&quot;&gt;${escapeXml(
-        step.description
-      )}&lt;/font&gt;`;
+    if (!step.isDecision && !step.isStart && step.subItems && step.subItems.length > 0) {
+      const bullets = step.subItems.map((s) => `• ${escapeXml(s)}`).join('&lt;br/&gt;');
+      label += `&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #475569; font-weight: normal;&quot;&gt;${bullets}&lt;/font&gt;`;
     }
 
     nodesXml += `
         <mxCell id="${id}" value="${label}" style="${style}" vertex="1" parent="1">
-          <mxGeometry x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+          <mxGeometry x="${x}" y="${y}" width="${w}" height="${h}" as="geometry" />
         </mxCell>`;
 
     if (idx > 0) {
@@ -503,34 +719,34 @@ function generateSequentialProcessDiagram(title: string, process: ParsedProcess)
   });
 
   // Render branching outcomes
+  const lastBranchIds: string[] = [];
   if (branches.length > 0 && nodeIds.length > 0) {
     const lastNodeId = nodeIds[nodeIds.length - 1];
-    const lastX = 50 + (steps.length - 1) * pitchX;
-    const branchX = lastX + pitchX;
+    const branchX = 50 + steps.length * pitchX;
 
     branches.forEach((b, bIdx) => {
       const branchId = `node_branch_${bIdx + 1}`;
-      const branchY = bIdx === 0 ? startY - 70 : startY + 70;
+      lastBranchIds.push(branchId);
+      const branchY = bIdx === 0 ? centerY - 90 : centerY + 90;
 
       let bStyle = '';
       let edgeStroke = '#475569';
       let fontColor = '#0f172a';
 
-      if (b.type === 'success') {
-        bStyle = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#22c55e;strokeWidth=2;fontColor=#14532d;fontSize=12;fontStyle=1;';
-        edgeStroke = '#16a34a';
-        fontColor = '#15803d';
-      } else if (b.type === 'danger') {
-        bStyle = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#fef2f2;strokeColor=#ef4444;strokeWidth=2;fontColor=#7f1d1d;fontSize=12;fontStyle=1;';
-        edgeStroke = '#dc2626';
-        fontColor = '#b91c1c';
+      if (b.condition === 'YES' || b.type === 'danger') {
+        bStyle = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=2;fontColor=#1e40af;fontSize=12;fontStyle=1;';
+        edgeStroke = '#2563eb';
+        fontColor = '#1e40af';
       } else {
-        bStyle = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=2;fontColor=#0f172a;fontSize=12;fontStyle=1;';
+        bStyle = 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=2;fontColor=#334155;fontSize=12;fontStyle=1;';
+        edgeStroke = '#64748b';
+        fontColor = '#334155';
       }
 
       let bLabel = `&lt;b&gt;${escapeXml(b.name)}&lt;/b&gt;`;
-      if (b.description) {
-        bLabel += `&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #64748b; font-weight: normal;&quot;&gt;${escapeXml(b.description)}&lt;/font&gt;`;
+      if (b.subItems && b.subItems.length > 0) {
+        const bullets = b.subItems.map((s) => `• ${escapeXml(s)}`).join('&lt;br/&gt;');
+        bLabel += `&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #475569; font-weight: normal;&quot;&gt;${bullets}&lt;/font&gt;`;
       }
 
       nodesXml += `
@@ -538,7 +754,7 @@ function generateSequentialProcessDiagram(title: string, process: ParsedProcess)
           <mxGeometry x="${branchX}" y="${branchY}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
         </mxCell>`;
 
-      const exitY = bIdx === 0 ? '0.3' : '0.7';
+      const exitY = bIdx === 0 ? '0.2' : '0.8';
 
       edgesXml += `
         <mxCell id="e_branch_${bIdx + 1}" value="${escapeXml(b.condition)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=${edgeStroke};strokeWidth=2;fontSize=11;fontStyle=1;fontColor=${fontColor};labelBackgroundColor=#ffffff;labelBorderColor=none;exitX=1;exitY=${exitY};exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="${lastNodeId}" target="${branchId}">
@@ -547,34 +763,67 @@ function generateSequentialProcessDiagram(title: string, process: ParsedProcess)
     });
   }
 
+  // Render sink / Dashboard node
+  if (sinkNode) {
+    const sinkX = 50 + (steps.length + (branches.length > 0 ? 1 : 0)) * pitchX;
+    const sinkY = centerY;
+    const sinkId = 'node_sink_dashboard';
+
+    let sinkLabel = `&lt;b&gt;${escapeXml(sinkNode.name)}&lt;/b&gt;`;
+    if (sinkNode.subItems && sinkNode.subItems.length > 0) {
+      const bullets = sinkNode.subItems.map((s) => `• ${escapeXml(s)}`).join('&lt;br/&gt;');
+      sinkLabel += `&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #0369a1; font-weight: normal;&quot;&gt;${bullets}&lt;/font&gt;`;
+    }
+
+    nodesXml += `
+        <mxCell id="${sinkId}" value="${sinkLabel}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0284c7;strokeWidth=2;fontColor=#0369a1;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="${sinkX}" y="${sinkY}" width="${nodeWidth + 20}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+
+    if (lastBranchIds.length > 0) {
+      lastBranchIds.forEach((bId, idx) => {
+        edgesXml += `
+        <mxCell id="e_sink_${idx + 1}" value="Telemetry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#0284c7;strokeWidth=1.5;fontSize=10;fontColor=#0369a1;dashed=1;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=${idx === 0 ? '0.3' : '0.7'};" edge="1" parent="1" source="${bId}" target="${sinkId}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+      });
+    } else if (nodeIds.length > 0) {
+      const lastId = nodeIds[nodeIds.length - 1];
+      edgesXml += `
+        <mxCell id="e_sink" value="Status" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#0284c7;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="${lastId}" target="${sinkId}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+    }
+  }
+
   const xml = wrapInMxfile(title, totalWidth, totalHeight, nodesXml, edgesXml);
   return {
     xml,
-    description: `Generated **${title}** with ${steps.length} sequential stages${branches.length > 0 ? ` and ${branches.length} conditional branches` : ''}.`
+    description: `Generated **${title}** with ${steps.length} sequential stages${branches.length > 0 ? `, ${branches.length} decision branches` : ''}${sinkNode ? `, and ${sinkNode.name}` : ''}.`
   };
 }
 
-function getProcessNodeStyle(name: string, index: number): string {
+function getProcessNodeStyle(name: string, _index = 0): string {
   const lower = name.toLowerCase();
 
-  // Inlet / Raw source
-  if (index === 0 || /inlet|source|raw water|intake|start|input|entry/i.test(lower)) {
+  // Sensors / Data Acquisition / Camera / Hardware
+  if (/sensor|camera|esp32|hardware|acquisition|data intake|input|ingress/i.test(lower)) {
     return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=2;fontColor=#1e3a8a;fontSize=12;fontStyle=1;';
   }
 
-  // Sensor / Safety Valve / Meter / Quality
-  if (/sensor|valve|meter|quality|safety|monitor|smart/i.test(lower)) {
-    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#f59e0b;strokeWidth=2;fontColor=#78350f;fontSize=12;fontStyle=1;';
+  // Pre-processing / Image processing / Transform / Filter
+  if (/pre-process|resize|filter|transform|normaliz|noise/i.test(lower)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdfa;strokeColor=#0d9488;strokeWidth=2;fontColor=#134e4a;fontSize=12;fontStyle=1;';
   }
 
-  // Disinfection / UV / RO Membrane / Specialized Filter
-  if (/uv|disinfection|ro membrane|reverse osmosis|radiation|laser|security/i.test(lower)) {
+  // AI / ML / Vision Model / Neural / YOLO / CNN
+  if (/ai|vision|model|yolo|cnn|neural|detect|infer/i.test(lower)) {
     return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#8b5cf6;strokeWidth=2;fontColor=#581c87;fontSize=12;fontStyle=1;';
   }
 
-  // Neutralization / Chemical / Calcite / Alumina / Arsenic Filter
-  if (/calcite|birm|alumina|arsenic|chemical|neutraliz|carbon|media/i.test(lower)) {
-    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#10b981;strokeWidth=2;fontColor=#064e3b;fontSize=12;fontStyle=1;';
+  // Classification / Categorization / Severity
+  if (/classif|severity|estimat|loss|evaluat/i.test(lower)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#f59e0b;strokeWidth=2;fontColor=#78350f;fontSize=12;fontStyle=1;';
   }
 
   // Standard Stage
