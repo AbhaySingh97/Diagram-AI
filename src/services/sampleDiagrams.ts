@@ -1,4 +1,4 @@
-﻿import type { SampleTemplate } from '../types';
+import type { SampleTemplate } from '../types';
 
 export const SAMPLE_TEMPLATES: SampleTemplate[] = [
   {
@@ -10,7 +10,7 @@ export const SAMPLE_TEMPLATES: SampleTemplate[] = [
     prompt: 'Design a scalable modern AWS serverless architecture with CloudFront CDN, API Gateway, Auth via Cognito, Lambda compute services, DynamoDB for fast data, and S3 for assets.',
     xml: `<mxfile host="app.diagrams.net">
   <diagram id="aws-arch" name="AWS Serverless">
-    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -104,7 +104,7 @@ export const SAMPLE_TEMPLATES: SampleTemplate[] = [
     prompt: 'Create an event-driven microservices architecture diagram with API Gateway, Order Service, Payment Service, Inventory Service, Apache Kafka Event Bus, Redis Cache, and PostgreSQL.',
     xml: `<mxfile host="app.diagrams.net">
   <diagram id="microservices" name="Microservices Architecture">
-    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -179,7 +179,7 @@ export const SAMPLE_TEMPLATES: SampleTemplate[] = [
     prompt: 'Draw an authentication flowchart for user login with Rate Limiting check, Argon2 password hash verification, issuing JWT Access & Refresh tokens, and error handling.',
     xml: `<mxfile host="app.diagrams.net">
   <diagram id="auth-flow" name="OAuth2 Authentication Flow">
-    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -261,7 +261,7 @@ export const SAMPLE_TEMPLATES: SampleTemplate[] = [
     prompt: 'Create an entity relationship diagram (ERD) for an e-commerce platform with Users, Orders, OrderItems, Products, and Categories tables with primary keys, foreign keys, and relationships.',
     xml: `<mxfile host="app.diagrams.net">
   <diagram id="erd-diagram" name="E-Commerce ERD">
-    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -315,7 +315,7 @@ export const SAMPLE_TEMPLATES: SampleTemplate[] = [
     prompt: 'Design an AI RAG (Retrieval-Augmented Generation) pipeline diagram: User Query -> Input Guardrails -> Embedding Model -> Vector DB (Qdrant) -> Context Re-ranker -> LLM Generator -> Output Validation -> Streamed Response.',
     xml: `<mxfile host="app.diagrams.net">
   <diagram id="rag-arch" name="AI RAG Architecture">
-    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />

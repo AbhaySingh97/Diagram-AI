@@ -12,7 +12,7 @@ interface DrawioViewerProps {
 
 const BLANK_DIAGRAM_XML = `<mxfile host="app.diagrams.net">
   <diagram id="blank_canvas" name="Page-1">
-    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -66,10 +66,21 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
       );
     };
 
+    const triggerFit = () => {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ action: 'fit' }),
+        '*'
+      );
+    };
+
     postLoad();
     setTimeout(postLoad, 80);
     setTimeout(postLoad, 250);
-    setTimeout(postLoad, 600);
+    setTimeout(() => {
+      postLoad();
+      triggerFit();
+    }, 600);
+    setTimeout(triggerFit, 1100);
     setTimeout(() => {
       loadingLockRef.current = false;
     }, 2200);
@@ -96,7 +107,9 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
               darkMode: isDarkRef.current,
               sidebar: true,
               format: true,
-              libraries: true
+              libraries: true,
+              pageVisible: false,
+              grid: true
             }
           }),
           '*'
@@ -143,8 +156,8 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
     sendXmlToIframe(xml || BLANK_DIAGRAM_XML);
   }, [xml, loadKey, sendXmlToIframe]);
 
-  // Draw.io embed URL: ui=atlas enables full editing tools, shapes library, and format panel
-  const embedUrl = `https://embed.diagrams.net/?embed=1&ui=atlas&spin=1&proto=json&configure=1&noSaveBtn=1&noExitBtn=1&libraries=1&format=1&sidebar=1&dark=${isDark ? '1' : '0'}`;
+  // Draw.io embed URL: ui=atlas enables full editing tools, pv=0 disables page tiling/blank pages, fit=1 centers diagram
+  const embedUrl = `https://embed.diagrams.net/?embed=1&ui=atlas&spin=1&proto=json&configure=1&noSaveBtn=1&noExitBtn=1&libraries=1&format=1&sidebar=1&pv=0&fit=1&dark=${isDark ? '1' : '0'}`;
 
   return (
     <div

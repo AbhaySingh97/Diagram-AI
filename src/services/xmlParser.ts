@@ -332,17 +332,44 @@ export function repairAndValidateXml(xml: string): string {
   );
 
   // Parse existing vertices & edges
-  const vertexRegex = /<mxCell([^>]*?id="([^"]+)"[^>]*?vertex="1"[^>]*?)>[\s\S]*?<mxGeometry([^>]*?x="([-\d.]+)"[^>]*?y="([-\d.]+)"[^>]*?width="([-\d.]+)"[^>]*?height="([-\d.]+)"[^>]*?)\/>/gi;
-  const vertices: Array<{ fullMatch: string; id: string; x: number; y: number; w: number; h: number; newX?: number }> = [];
+  interface ParsedVertex {
+    id: string;
+    parent: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    isContainer: boolean;
+  }
+
+  const vertices: ParsedVertex[] = [];
+  const vertexCellRegex = /<mxCell\b([^>]*?vertex="1"[^>]*?)>(?:([\s\S]*?)<\/mxCell>)?/gi;
   let vm: RegExpExecArray | null;
-  while ((vm = vertexRegex.exec(cleaned)) !== null) {
+  while ((vm = vertexCellRegex.exec(cleaned)) !== null) {
+    const attrs = vm[1];
+    const inner = vm[2] || '';
+    const idMatch = attrs.match(/\bid="([^"]+)"/i);
+    if (!idMatch) continue;
+    const id = idMatch[1];
+    const parentMatch = attrs.match(/\bparent="([^"]+)"/i);
+    const parent = parentMatch ? parentMatch[1] : '1';
+    const isContainer = /swimlane|shape=swimlane/i.test(attrs);
+
+    const geoMatch = inner.match(/<mxGeometry\b([^>]*?)\/?>/i);
+    const geoAttrs = geoMatch ? geoMatch[1] : '';
+    const xm = geoAttrs.match(/\bx="([-\d.]+)"/i);
+    const ym = geoAttrs.match(/\by="([-\d.]+)"/i);
+    const wm = geoAttrs.match(/\bwidth="([-\d.]+)"/i);
+    const hm = geoAttrs.match(/\bheight="([-\d.]+)"/i);
+
     vertices.push({
-      fullMatch: vm[0],
-      id: vm[2],
-      x: parseFloat(vm[4]),
-      y: parseFloat(vm[5]),
-      w: parseFloat(vm[6]),
-      h: parseFloat(vm[7])
+      id,
+      parent,
+      x: xm ? parseFloat(xm[1]) : 100,
+      y: ym ? parseFloat(ym[1]) : 100,
+      w: wm ? parseFloat(wm[1]) : 160,
+      h: hm ? parseFloat(hm[1]) : 60,
+      isContainer
     });
   }
 
@@ -379,47 +406,99 @@ export function repairAndValidateXml(xml: string): string {
     }
   }
 
-  // Automatic Horizontal Collision Resolver for Nodes in the Same Row
+  // Coordinate Normalization & De-Collision (prevents runaway coordinate offsets and huge blank canvas tiling)
   try {
-    const rows: Array<{ y: number; nodes: typeof vertices }> = [];
-    vertices.forEach((node) => {
-      let row = rows.find((r) => Math.abs(r.y - node.y) < 55);
-      if (!row) {
-        row = { y: node.y, nodes: [] };
-        rows.push(row);
-      }
-      row.nodes.push(node);
-    });
+    const topLevelNodes = vertices.filter((v) => v.parent === '1' || v.parent === '0' || v.parent === '');
+    if (topLevelNodes.length > 0) {
+      const minX = Math.min(...topLevelNodes.map((n) => n.x));
+      const minY = Math.min(...topLevelNodes.map((n) => n.y));
 
-    const replacements = new Map<string, string>();
-    rows.forEach((row) => {
-      row.nodes.sort((a, b) => a.x - b.x);
-      row.nodes.forEach((node, idx) => {
-        if (idx > 0) {
-          const prev = row.nodes[idx - 1];
-          const minX = (prev.newX !== undefined ? prev.newX : prev.x) + prev.w + 60;
-          if (node.x < minX) {
-            node.newX = minX;
-          } else {
-            node.newX = node.x;
+      // If diagram is pushed way out or has negative coordinates, normalize to standard canvas origin (60, 60)
+      const needShiftX = isFinite(minX) && (minX < 20 || minX > 160);
+      const needShiftY = isFinite(minY) && (minY < 20 || minY > 160);
+      const shiftX = needShiftX ? 60 - minX : 0;
+      const shiftY = needShiftY ? 60 - minY : 0;
+
+      // Check for exact duplicate positions (direct overlaps)
+      const updates = new Map<string, { newX?: number; newY?: number }>();
+      const occupiedCoords = new Set<string>();
+
+      topLevelNodes.forEach((node) => {
+        let curX = Math.round(node.x + shiftX);
+        let curY = Math.round(node.y + shiftY);
+
+        // De-collision for exact overlaps only (ignore containers/swimlanes which naturally share top-left)
+        if (!node.isContainer) {
+          let coordKey = `${curX},${curY}`;
+          while (occupiedCoords.has(coordKey)) {
+            curX += node.w + 40;
+            coordKey = `${curX},${curY}`;
           }
-        } else {
-          node.newX = node.x;
+          occupiedCoords.add(coordKey);
         }
 
-        if (node.newX !== undefined && node.newX !== node.x) {
-          const oldGeo = `x="${node.x}"`;
-          const newGeo = `x="${Math.round(node.newX)}"`;
-          replacements.set(node.fullMatch, node.fullMatch.replace(oldGeo, newGeo));
+        if (curX !== node.x || curY !== node.y) {
+          updates.set(node.id, { newX: curX, newY: curY });
         }
       });
-    });
 
-    replacements.forEach((newTag, oldTag) => {
-      cleaned = cleaned.replace(oldTag, newTag);
-    });
+      // Apply updates cleanly to each specific mxCell vertex
+      if (updates.size > 0) {
+        cleaned = cleaned.replace(/<mxCell\b([^>]*?vertex="1"[^>]*?)>([\s\S]*?)<\/mxCell>/gi, (fullMatch, cellAttrs, inner) => {
+          const idMatch = cellAttrs.match(/\bid="([^"]+)"/i);
+          if (!idMatch) return fullMatch;
+          const update = updates.get(idMatch[1]);
+          if (!update) return fullMatch;
+
+          const newInner = inner.replace(/<mxGeometry\b([^>]*?)\/?>/i, (_geoMatch: string, geoAttrs: string) => {
+            let updatedGeo = geoAttrs;
+            if (update.newX !== undefined) {
+              if (/\bx="[-\d.]+"/i.test(updatedGeo)) {
+                updatedGeo = updatedGeo.replace(/\bx="[-\d.]+"/i, `x="${update.newX}"`);
+              } else {
+                updatedGeo += ` x="${update.newX}"`;
+              }
+            }
+            if (update.newY !== undefined) {
+              if (/\by="[-\d.]+"/i.test(updatedGeo)) {
+                updatedGeo = updatedGeo.replace(/\by="[-\d.]+"/i, `y="${update.newY}"`);
+              } else {
+                updatedGeo += ` y="${update.newY}"`;
+              }
+            }
+            return `<mxGeometry${updatedGeo}/>`;
+          });
+          return `<mxCell${cellAttrs}>${newInner}</mxCell>`;
+        });
+
+        // Also shift explicit waypoints on top-level edges if canvas was shifted
+        if (Math.abs(shiftX) > 0 || Math.abs(shiftY) > 0) {
+          cleaned = cleaned.replace(/<mxCell\b([^>]*?edge="1"[^>]*?)>([\s\S]*?)<\/mxCell>/gi, (edgeMatch, edgeAttrs, inner) => {
+            const parentMatch = edgeAttrs.match(/\bparent="([^"]+)"/i);
+            const parentId = parentMatch ? parentMatch[1] : '1';
+            if (parentId !== '1' && parentId !== '0') return edgeMatch;
+
+            const newInner = inner.replace(/<mxPoint\b([^>]*?)\/?>/gi, (_ptMatch: string, ptAttrs: string) => {
+              const xm = ptAttrs.match(/\bx="([-\d.]+)"/i);
+              const ym = ptAttrs.match(/\by="([-\d.]+)"/i);
+              let res = ptAttrs;
+              if (xm) {
+                const nx = Math.round(parseFloat(xm[1]) + shiftX);
+                res = res.replace(/\bx="[-\d.]+"/i, `x="${nx}"`);
+              }
+              if (ym) {
+                const ny = Math.round(parseFloat(ym[1]) + shiftY);
+                res = res.replace(/\by="[-\d.]+"/i, `y="${ny}"`);
+              }
+              return `<mxPoint${res}/>`;
+            });
+            return `<mxCell${edgeAttrs}>${newInner}</mxCell>`;
+          });
+        }
+      }
+    }
   } catch (err) {
-    console.warn('Layout auto-spacing skipped:', err);
+    console.warn('Coordinate normalization skipped:', err);
   }
 
   // Ensure <root> has <mxCell id="0" /> and <mxCell id="1" parent="0" />
@@ -461,12 +540,16 @@ export function repairAndValidateXml(xml: string): string {
   if (cleaned.startsWith('<root>') && !cleaned.includes('<mxGraphModel')) {
     cleaned = `<mxfile host="app.diagrams.net">
   <diagram id="generated_diagram" name="Page-1">
-    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
       ${cleaned}
     </mxGraphModel>
   </diagram>
 </mxfile>`;
   }
+
+  // Strict enforcement: page="0" for infinite continuous canvas without 100 blank page tiling
+  cleaned = cleaned.replace(/<mxGraphModel([^>]*?)\bpage="1"/gi, '<mxGraphModel$1page="0"');
+  cleaned = cleaned.replace(/<mxGraphModel\b(?![^>]*\bpage=)/gi, '<mxGraphModel page="0"');
 
   return cleaned;
 }
@@ -631,8 +714,8 @@ export function cleanAssistantChatResponse(rawText: string): string {
   text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
   text = text.replace(/<thought>[\s\S]*?<\/thought>/gi, '');
 
-  // 2. Remove Draw.io XML headers and section labels
-  text = text.replace(/#{1,4}\s*(?:Part\s*2\s*:\s*)?(?:📐\s*)?(?:Draw\.io\s*XML\s*Block|Draw\.io\s*XML\s*Code|Draw\.io\s*Diagram\s*XML|Draw\.io\s*XML|XML\s*Block|XML\s*Output|XML\s*Diagram|Diagram\s*XML)[\s\S]*?$/gi, '');
+  // 2. Remove Draw.io XML headers and section labels (e.g. Phase 4 / Part 2)
+  text = text.replace(/#{1,4}\s*(?:[📐\s]*)?(?:Part\s*\d+\s*:\s*|Phase\s*\d+\s*:\s*)?(?:[📐\s]*)?(?:Production\s*)?(?:Draw\.io\s*XML\s*Canvas|Draw\.io\s*XML\s*Block|Draw\.io\s*XML\s*Code|Draw\.io\s*Diagram\s*XML|Draw\.io\s*XML|XML\s*Canvas|XML\s*Block|XML\s*Code|XML\s*Output|XML\s*Diagram|Diagram\s*XML)[\s\S]*?$/gi, '');
 
   // 3. Remove all code blocks with XML (closed or unclosed)
   text = text.replace(/```(?:xml|drawio|html)?[\s\S]*?(?:```|$)/gi, '');
@@ -646,8 +729,8 @@ export function cleanAssistantChatResponse(rawText: string): string {
   text = text.replace(/<\/?(?:mxfile|diagram|mxGraphModel|root|mxCell|mxGeometry)[^>]*>/gi, '');
 
   // 5. Clean up remaining headers or stray markers
-  text = text.replace(/\*\*(?:Draw\.io\s*XML\s*Block|XML\s*Block):\*\*[\s\S]*$/gi, '');
-  text = text.replace(/#{1,4}\s*(?:📐\s*)?(?:Draw\.io\s*XML\s*Block|XML\s*Block|XML\s*Code).*/gi, '');
+  text = text.replace(/\*\*(?:Draw\.io\s*XML\s*Block|XML\s*Block|Draw\.io\s*Canvas):\*\*[\s\S]*$/gi, '');
+  text = text.replace(/#{1,4}\s*(?:[📐\s]*)?(?:Part\s*\d+\s*:\s*|Phase\s*\d+\s*:\s*)?(?:[📐\s]*)?(?:Production\s*)?(?:Draw\.io\s*XML\s*Canvas|Draw\.io\s*XML\s*Block|XML\s*Block|XML\s*Code|XML\s*Canvas|XML).*/gi, '');
 
   // 6. Filter out model scratchpad / self-reasoning lines (e.g. from DeepSeek/Qwen on OpenRouter)
   const lines = text.split('\n');

@@ -2,6 +2,7 @@ import type { ChatMessage, LLMConfig, LLMProvider, ModelOption } from '../types'
 import { DRAWIO_SYSTEM_PROMPT } from './promptTemplates';
 import { extractXmlFromResponse } from './xmlParser';
 import { generateProceduralDiagram } from './proceduralGenerator';
+import { generateAgentDiagramWalkthrough } from './agentWalkthroughService';
 
 /**
  * Automatically discovers any running local models (from LM Studio on port 1234 or Ollama on port 11434)
@@ -491,25 +492,31 @@ export async function generateDiagramXml(
     cleanXmlContext = `\n\nCURRENT EXISTING DIAGRAM XML (modify/extend this diagram):\n\`\`\`xml\n${clean}\n\`\`\`${diffNotice}\nSURGICAL EDIT & EXTENSION INSTRUCTIONS:\n- You are updating an EXISTING Draw.io diagram.\n- PRESERVE existing node IDs, positions, and styles unless the user explicitly requested modifying or deleting them.\n- When adding new components, place them adjacent to their connected nodes and wire them with orthogonal protocol-labeled edges.\n- Return the complete updated Draw.io XML inside an \`\`\`xml block.`;
   }
 
-  const systemPrompt = cleanXmlContext
+  let effectiveSystemPrompt = cleanXmlContext
     ? `${DRAWIO_SYSTEM_PROMPT}${cleanXmlContext}`
     : DRAWIO_SYSTEM_PROMPT;
+  let effectiveUserPrompt = prompt;
+
+  if (prompt.includes('DOCUMENT CONTENT:') && prompt.includes('You are a Principal Enterprise Systems Architect')) {
+    effectiveSystemPrompt = cleanXmlContext ? `${prompt}${cleanXmlContext}` : prompt;
+    effectiveUserPrompt = 'Please analyze the document and compile the complete production-grade architecture diagram following the 4-phase protocol.';
+  }
 
   try {
     let result: { textResponse: string; xml: string | null };
     switch (activeConfig.provider) {
       case 'gemini':
-        result = await callGeminiApi(prompt, history, activeConfig, systemPrompt);
+        result = await callGeminiApi(effectiveUserPrompt, history, activeConfig, effectiveSystemPrompt);
         break;
       case 'anthropic':
-        result = await callAnthropicApi(prompt, history, activeConfig, systemPrompt);
+        result = await callAnthropicApi(effectiveUserPrompt, history, activeConfig, effectiveSystemPrompt);
         break;
       case 'lmstudio':
       case 'ollama':
       case 'openai':
       case 'groq':
       default:
-        result = await callOpenAICompatibleApi(prompt, history, activeConfig, systemPrompt);
+        result = await callOpenAICompatibleApi(effectiveUserPrompt, history, activeConfig, effectiveSystemPrompt);
         break;
     }
 
@@ -518,12 +525,15 @@ export async function generateDiagramXml(
       console.warn('Model response lacked complete XML, synthesizing with Dynamic Architecture Compiler...');
       const procedural = generateProceduralDiagram(prompt, result.textResponse || currentXml);
       return {
-        textResponse: result.textResponse || procedural.description,
+        textResponse: generateAgentDiagramWalkthrough(prompt, procedural.xml, result.textResponse),
         xml: procedural.xml
       };
     }
 
-    return result;
+    return {
+      textResponse: generateAgentDiagramWalkthrough(prompt, result.xml, result.textResponse),
+      xml: result.xml
+    };
   } catch (err: any) {
     const msg = err.message || '';
     // Do NOT swallow actual auth errors, missing keys, or local offline servers
@@ -544,7 +554,7 @@ export async function generateDiagramXml(
     // Intelligent Zero-Failure Fallback: compile the diagram directly from prompt & existing context!
     const procedural = generateProceduralDiagram(prompt, currentXml);
     return {
-      textResponse: `Updated diagram for: **${prompt.slice(0, 48)}${prompt.length > 48 ? '...' : ''}**\n\n*(Synthesized via built-in Architecture Engine).*`,
+      textResponse: generateAgentDiagramWalkthrough(prompt, procedural.xml, procedural.description),
       xml: procedural.xml
     };
   }

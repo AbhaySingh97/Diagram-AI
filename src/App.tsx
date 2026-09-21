@@ -22,6 +22,7 @@ import {
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
+import { generateAgentDiagramWalkthrough } from './services/agentWalkthroughService';
 import { subscribeToAuth } from './services/authService';
 import { saveDiagramToCloud, fetchUserDiagrams, updateDiagramTitle } from './services/cloudSyncService';
 import { decodeDiagramFromUrl, clearDiagramFromUrl } from './services/shareService';
@@ -680,7 +681,7 @@ export function App() {
         const assistantMessage: ChatMessage = {
           id: `assistant-${Date.now()}`,
           role: 'assistant',
-          content: cleanAssistantChatResponse(response.textResponse) || 'Diagram generated and updated on canvas.',
+          content: generateAgentDiagramWalkthrough(prompt, repaired, response.textResponse),
           timestamp: Date.now(),
           xmlSnippet: repaired,
           status: 'success'
@@ -846,7 +847,7 @@ export function App() {
         const assistantMessage: ChatMessage = {
           id: `doc-assistant-${Date.now()}`,
           role: 'assistant',
-          content: cleanAssistantChatResponse(response.textResponse) || 'Document diagram generated and loaded on canvas.',
+          content: generateAgentDiagramWalkthrough(parsedDoc.fileName, repaired, response.textResponse),
           timestamp: Date.now(),
           xmlSnippet: repaired,
           status: 'success'

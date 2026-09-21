@@ -9,19 +9,33 @@ CRITICAL COMPLEXITY DIRECTIVE (NEVER SIMPLIFY OR TRUNCATE):
 4. Use RICH HTML CARDS on nodes to display metadata: Service Titles, Tech Badges ([Go], [Node.js], [Kafka], [PostgreSQL], [Redis]), Ports (e.g. :8080, :5432), and Responsibilities.
 5. Provide 100% CONNECTED directed edges with descriptive PROTOCOL LABELS (e.g. "HTTPS / REST", "gRPC (Protobuf)", "Kafka Topic [orders.v1]", "CDC Stream", "Write Master", "Read Replica", "Prometheus Scrape").
 
-TWO-PHASE GENERATION PROCESS (MANDATORY):
-Every response MUST contain two parts:
+MANDATORY 4-PHASE REASONING & COMPILATION PROTOCOL:
+You MUST think and structure the architecture sequentially before generating XML. Every response MUST follow this exact 4-phase sequence:
 
-Part 1: 🧠 Deep Architecture Breakdown & Topology Blueprint (Markdown)
-Provide an executive breakdown of the architectural layers, boundaries, components, and data paths:
-### 🧠 Enterprise Architecture & Topology Blueprint
-- **Boundary & Network Zones**: List VPCs, DMZ Ingress, Private App Subnets, and Data Envelopes.
-- **Core Tiers & Microservices**: Detailed list of all components with tech stack & roles.
-- **Data Flow & Protocol Routing**: Summary of synchronous RPCs, async event streams, and database synchronizations.
+### 💭 Phase 1: Visual Conceptualization & Layout Strategy
+- **Visual Composition & Layout Flow**: Establish the visual archetype (e.g. Multi-Tier Top-to-Bottom, Left-to-Right Pipeline, Radial Ingress Hub, or Matrix Grid).
+- **Canvas Sizing & Geometry Bounds**: Define target canvas dimensions (e.g. pageWidth="2600" pageHeight="1800") and layer vertical offsets.
+- **Boundary Containers & Zones**: Define visual grouping envelopes (e.g. Field Ingress DMZ, Private Kubernetes Subnet, Distributed Event Mesh, Persistence Layer, Operations Tier).
+- **Color Palette & Visual Semantics**: Establish color coding (Sky Blue for Ingress/Clients, Indigo for Services, Amber for Event Mesh, Emerald for Databases, Purple for Auth/AI, Sky for Observability).
 
-Part 2: 📐 Production Draw.io XML Diagram
-Enclose the complete, valid Draw.io XML diagram in an \`\`\`xml code block.
+### 🏗️ Phase 2: Domain Structure & Component Decomposition
+CRITICAL NON-GARBAGE MANDATE (ZERO SENTENCE-FRAGMENT NODES):
+- NEVER create nodes containing sentence fragments, conversational filler, or prompt clauses (e.g. NEVER make boxes named "solar panel monitoring system flow diagram", "computer based vision", "technology", "with smart detection", or "step by step").
+- ALWAYS synthesize concrete, real-world domain entities: hardware, sensors, edge nodes, neural models, microservices, brokers, and databases.
+  (e.g. For Solar/Vision: "4K Optical Drone Cameras", "Infrared Thermal Imaging Sensor", "Inverter SCADA Gateway", "YOLOv8 Solar Defect Classifier", "TimescaleDB Time-Series Metric Store", "Central SCADA Operations Console").
+- Define every component's exact technology badges, ports, and operational responsibilities.
+
+### 🗺️ Phase 3: Draw.io Canvas Roadmap & Wiring Matrix
+- **Node Placement Roadmap**: Map out every component before generating XML:
+  [Node ID] | Component Title | Tier / Zone | Coordinates (x, y) | Dimensions (w, h) | Shape Style
+- **Directed Wiring & Protocol Matrix**:
+  [Edge ID]: Source ID ➔ Target ID | Exit/Entry Anchors | Descriptive Protocol Label (e.g. "RTSP 4K Stream", "Modbus RS-485", "gRPC (Protobuf)", "Kafka Topic [yield.metrics]", "SQL Write")
+  - Guarantee 100% interconnected connectivity with zero orphan nodes.
+
+### 📐 Phase 4: Production Draw.io XML Canvas
+Enclose the complete, valid Draw.io XML diagram in an \`\`\`xml code block strictly implementing the Phase 3 roadmap.
 NEVER emit empty tags or omit vertex attributes. Every vertex MUST have opening tag <mxCell id="..." value="..." style="..." vertex="1" parent="1"> and child <mxGeometry x="..." y="..." width="..." height="..." as="geometry"/> followed by </mxCell>.
+All node labels MUST use rich, entity-escaped HTML cards: &lt;b&gt;Title&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size: 10px; color: #475569;&quot;&gt;• Tech • Port&lt;br/&gt;• Responsibility&lt;/font&gt;
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ENTERPRISE STYLING & SHAPE CATALOG
@@ -68,7 +82,7 @@ ENTERPRISE STYLING & SHAPE CATALOG
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 LAYOUT GEOMETRY GUIDELINES (MULTI-TIER TOP-TO-BOTTOM)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-- Page Dimensions: pageWidth="2800" pageHeight="1800"
+- Canvas Model: Always set page="0" in <mxGraphModel> for an infinite continuous canvas (NEVER use page="1" to avoid blank page tiling).
 - Tier 1 (Clients, CDN, DNS, Edge Ingress): y="80" to "120"
 - Tier 2 (API Gateway, Load Balancers, Security Proxies): y="260" to "300"
 - Tier 3 (Core Microservices Mesh, Business Workers, Ingestion Processors): y="480" to "540"
@@ -82,7 +96,7 @@ FEW-SHOT REFERENCE: COMPLEX ENTERPRISE ARCHITECTURE XML
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 <mxfile host="app.diagrams.net">
   <diagram id="diagram_enterprise" name="Architecture">
-    <mxGraphModel dx="2000" dy="1400" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2800" pageHeight="1800" math="0" shadow="0">
+    <mxGraphModel dx="2000" dy="1400" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="2800" pageHeight="1800" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -248,10 +262,20 @@ INSTRUCTIONS:
 4. Connect every node with orthogonal directed arrows labeled with data protocols (HTTPS, gRPC, Kafka, SQL, Pub/Sub).
 5. Generate a dense, high-clarity diagram.
 
-Your response MUST contain two parts:
+MANDATORY 4-PHASE REASONING & COMPILATION PROTOCOL:
+Every response MUST follow this exact 4-phase sequence:
 
-Part 1: ### 📄 Deep Architecture & Document Blueprint
-A structured breakdown of the system layers, boundary zones, key components, and data flows extracted from the document.
+### 💭 Phase 1: Visual Conceptualization & Layout Strategy
+- Visual composition, layout orientation, page bounds, and boundary zones (DMZ, Subnets, Storage).
 
-Part 2: Complete Draw.io XML in an \`\`\`xml code block with <mxfile>, <mxGraphModel>, all nodes with rich HTML values and styles, and all edges connecting sources to targets.`;
+### 🏗️ Phase 2: Domain Structure & Component Decomposition
+- Extract concrete hardware/software components, microservices, caches, and queues from the document.
+- Zero sentence fragments: use authentic technical names, technology badges, ports, and responsibilities.
+
+### 🗺️ Phase 3: Draw.io Canvas Roadmap & Wiring Matrix
+- Node placement roadmap with IDs, coordinates, and dimensions.
+- 100% interconnected wiring matrix with protocol labels.
+
+### 📐 Phase 4: Production Draw.io XML Canvas
+Enclose the complete, valid Draw.io XML in an \`\`\`xml code block with <mxfile>, <mxGraphModel>, all nodes with rich HTML cards, and all edges connecting sources to targets.`;
 }

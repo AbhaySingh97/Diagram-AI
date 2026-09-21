@@ -15,24 +15,59 @@ export interface TierLayer {
   nodes: TierNode[];
 }
 
+export function sanitizePromptForCompilation(rawPrompt: string): { cleanPrompt: string; extractedTitle?: string } {
+  let text = (rawPrompt || '').trim();
+  let extractedTitle: string | undefined;
+
+  // 1. If prompt has DOCUMENT CONTENT: --- ... ---, extract it
+  const docContentMatch = text.match(/DOCUMENT CONTENT:\s*---+\s*([\s\S]*?)---+/i);
+  const docTitleMatch = text.match(/(?:specification document|document):\s*["']([^"']+)["']/i);
+  if (docTitleMatch) {
+    extractedTitle = docTitleMatch[1].replace(/\.[^/.]+$/, '').trim();
+  }
+  if (docContentMatch && docContentMatch[1].trim().length > 10) {
+    text = docContentMatch[1].trim();
+  }
+
+  // 2. Strip system prompt boilerplate and LLM directives if injected
+  text = text.replace(/You are a Principal Enterprise Systems Architect[\s\S]*?(?:Your task:|DOCUMENT CONTENT:|$)/gi, '');
+  text = text.replace(/The user has uploaded an architectural or technical specification document:[^\n]*/gi, '');
+  text = text.replace(/MANDATORY 4-PHASE REASONING & COMPILATION PROTOCOL:[\s\S]*?(?:Part 2|### 📐|$)/gi, '');
+  text = text.replace(/INSTRUCTIONS:[\s\S]*?(?:DOCUMENT CONTENT|###|$)/gi, '');
+  text = text.replace(/CRITICAL COMPLEXITY DIRECTIVE[\s\S]*?(?:TWO-PHASE|MANDATORY|$)/gi, '');
+  text = text.replace(/CRITICAL NON-GARBAGE MANDATE[\s\S]*?(?:### 🗺️|$)/gi, '');
+  text = text.replace(/```(?:xml|drawio|html)?[\s\S]*?```/gi, '');
+  text = text.replace(/#{1,4}\s*(?:Phase|Part)\s*\d+[:\s\S]*?(?=###|$)/gi, '');
+  text = text.replace(/\n{3,}/g, '\n\n').trim();
+
+  // 3. If empty after stripping, fall back to a safe summary
+  if (!text || text.length < 5) {
+    text = extractedTitle ? `${extractedTitle} System Architecture` : rawPrompt.trim();
+  }
+
+  return { cleanPrompt: text, extractedTitle };
+}
+
 export function generateProceduralDiagram(prompt: string, reasoningContext?: string): { xml: string; description: string } {
-  const cleanPrompt = prompt.trim();
+  const { cleanPrompt, extractedTitle } = sanitizePromptForCompilation(prompt);
   const fullText = reasoningContext ? `${cleanPrompt}\n\n${reasoningContext}` : cleanPrompt;
 
   // Extract overall diagram title
-  let diagramTitle = 'System Architecture';
-  const titleMatch = cleanPrompt.match(
-    /^(?:create|draw|design|build|generate|make)?\s*([A-Za-z0-9_\-\s]{3,40}?)(?::|--|\s+architecture|\s+diagram|\s+process|\s+flow|\s+pipeline)/i
-  );
-  if (titleMatch && titleMatch[1].trim().length > 2) {
-    diagramTitle = titleMatch[1].trim();
-    if (!/diagram|process|flow|pipeline|architecture/i.test(diagramTitle)) {
-      diagramTitle += ' Architecture';
-    }
-  } else {
-    const firstColon = cleanPrompt.indexOf(':');
-    if (firstColon > 3 && firstColon < 45) {
-      diagramTitle = cleanPrompt.slice(0, firstColon).replace(/^(create|draw|design|build)\s+/i, '').trim();
+  let diagramTitle = extractedTitle || 'System Architecture';
+  if (!extractedTitle) {
+    const titleMatch = cleanPrompt.match(
+      /^(?:create|draw|design|build|generate|make)?\s*([A-Za-z0-9_\-\s]{3,40}?)(?::|--|\s+architecture|\s+diagram|\s+process|\s+flow|\s+pipeline)/i
+    );
+    if (titleMatch && titleMatch[1].trim().length > 2) {
+      diagramTitle = titleMatch[1].trim();
+      if (!/diagram|process|flow|pipeline|architecture/i.test(diagramTitle)) {
+        diagramTitle += ' Architecture';
+      }
+    } else {
+      const firstColon = cleanPrompt.indexOf(':');
+      if (firstColon > 3 && firstColon < 45) {
+        diagramTitle = cleanPrompt.slice(0, firstColon).replace(/^(create|draw|design|build)\s+/i, '').trim();
+      }
     }
   }
 
@@ -634,192 +669,248 @@ function generateLayeredArchitectureDiagram(
   };
 }
 
+export interface DomainComponentDef {
+  name: string;
+  badge: string;
+  role: string;
+  tier: 1 | 2 | 3 | 4 | 5 | 6; // 1: Ingress/Client, 2: Gateway/Edge, 3: Services/Inference, 4: Events, 5: Storage, 6: Operations
+  shapeType?: 'rounded' | 'cylinder' | 'rhombus';
+}
+
+export interface DomainArchitectureBlueprint {
+  title: string;
+  visualComposition: string;
+  zones: {
+    dmzTitle: string;
+    meshTitle: string;
+    storageTitle: string;
+  };
+  components: DomainComponentDef[];
+  protocols: Array<{
+    sourceName: string;
+    targetName: string;
+    protocol: string;
+  }>;
+}
+
 function generateComponentArchitectureDiagram(mainTitle: string, cleanPrompt: string): { xml: string; description: string } {
-  let items = cleanPrompt
-    .split(/[,;\n]/)
-    .map((s) => s.replace(/^(and|with|then|create|draw|design|build|generate|make)\s+(an?|the)?\s*/i, '').trim())
-    .filter(Boolean);
+  const blueprint = resolveDomainArchitecture(cleanPrompt, mainTitle);
 
-  if (items.length < 3) {
-    items = cleanPrompt.split(/\s+(?:with|and|using|then)\s+/i).map((w) => w.trim()).filter(Boolean);
-  }
+  // Separate components into tiers
+  const t1_clients = blueprint.components.filter((c) => c.tier === 1);
+  const t2_gateways = blueprint.components.filter((c) => c.tier === 2);
+  const t3_services = blueprint.components.filter((c) => c.tier === 3);
+  const t4_events = blueprint.components.filter((c) => c.tier === 4);
+  const t5_storage = blueprint.components.filter((c) => c.tier === 5);
+  const t6_monitoring = blueprint.components.filter((c) => c.tier === 6);
 
-  if (items.length < 3) {
-    items = getDomainComponents(cleanPrompt, mainTitle);
-  }
-
-  // Deconstruct components into 4 Enterprise Architectural Tiers
-  const tier1_clients: string[] = [];
-  const tier2_gateways: string[] = [];
-  const tier3_services: string[] = [];
-  const tier4_events: string[] = [];
-  const tier5_storage: string[] = [];
-
-  items.forEach((item) => {
-    const lower = item.toLowerCase();
-    if (/client|user|browser|mobile|app|ui|frontend|portal|shopper|consumer|edge|cdn|waf|dns/i.test(lower)) {
-      tier1_clients.push(item);
-    } else if (/gateway|ingress|proxy|load balancer|alb|router|kong|envoy|nginx|auth|iam|sso/i.test(lower)) {
-      tier2_gateways.push(item);
-    } else if (/kafka|queue|sqs|event|bus|stream|broker|pubsub|rabbit/i.test(lower)) {
-      tier4_events.push(item);
-    } else if (/database|db|postgres|mysql|mongo|dynamo|sql|redis|cache|s3|storage|lakehouse|bucket/i.test(lower)) {
-      tier5_storage.push(item);
-    } else {
-      tier3_services.push(item);
-    }
-  });
-
-  // Ensure sensible distribution across tiers
-  if (tier1_clients.length === 0) tier1_clients.push('Web & Mobile Client (HTTPS)');
-  if (tier2_gateways.length === 0) tier2_gateways.push('API Gateway & Auth Proxy (Envoy)');
-  if (tier3_services.length === 0) tier3_services.push('Core Microservices Engine', 'Processing & Business Logic Service');
-  if (tier5_storage.length === 0) tier5_storage.push('Primary Transactional DB (PostgreSQL)', 'Distributed Cache (Redis)');
-
-  const nodeWidth = 220;
-  const nodeHeight = 80;
-  const nodePitchX = 260;
-  const maxInRow = Math.max(tier1_clients.length, tier2_gateways.length, tier3_services.length, tier4_events.length, tier5_storage.length, 3);
-  const totalWidth = Math.max(1400, maxInRow * nodePitchX + 160);
-  const totalHeight = 1100;
+  const nodeWidth = 230;
+  const nodeHeight = 85;
+  const nodePitchX = 270;
+  const maxInRow = Math.max(
+    t1_clients.length,
+    t2_gateways.length,
+    t3_services.length,
+    t4_events.length,
+    t5_storage.length,
+    t6_monitoring.length,
+    3
+  );
+  const totalWidth = Math.max(1600, maxInRow * nodePitchX + 160);
+  const totalHeight = t6_monitoring.length > 0 ? 1360 : 1120;
 
   let nodesXml = '';
   let edgesXml = '';
   let idCounter = 10;
+  const nameToId = new Map<string, string>();
 
-  // Boundary Container 1: DMZ & Public Ingress
+  // Boundary Container 1: DMZ & Public Ingress / Field Edge
   nodesXml += `
-        <mxCell id="zone_dmz" value="&lt;b&gt;DMZ &amp; Public Ingress Zone&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#0f172a;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
-          <mxGeometry x="60" y="80" width="${totalWidth - 120}" height="260" as="geometry" />
+        <mxCell id="zone_dmz" value="&lt;b&gt;${escapeXml(blueprint.zones.dmzTitle)}&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#0f172a;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="${totalWidth - 120}" height="270" as="geometry" />
         </mxCell>`;
 
   // Tier 1 Nodes (Inside Ingress)
-  const t1Ids: string[] = [];
-  const t1StartX = 100;
-  tier1_clients.forEach((c, idx) => {
+  const t1StartX = Math.max(100, Math.round((totalWidth - t1_clients.length * nodePitchX) / 2));
+  t1_clients.forEach((c, idx) => {
     const id = `node_t1_${idx + 1}`;
-    t1Ids.push(id);
+    nameToId.set(c.name, id);
     const x = t1StartX + idx * nodePitchX;
     nodesXml += `
-        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(c)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#475569;&quot;&gt;• Client / Edge Device&lt;br/&gt;• TLS 1.3 Encryption&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=2;fontColor=#1e3a8a;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="${x}" y="130" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(c.name)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#475569;&quot;&gt;• ${escapeXml(c.badge)}&lt;br/&gt;• ${escapeXml(c.role)}&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=2;fontColor=#1e3a8a;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="125" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
         </mxCell>`;
   });
 
-  // Tier 2 Nodes (Gateways)
-  const t2Ids: string[] = [];
-  const t2StartX = 100;
-  tier2_gateways.forEach((g, idx) => {
+  // Tier 2 Nodes (Gateways / Edge Processors)
+  const t2StartX = Math.max(100, Math.round((totalWidth - t2_gateways.length * nodePitchX) / 2));
+  t2_gateways.forEach((g, idx) => {
     const id = `node_t2_${idx + 1}`;
-    t2Ids.push(id);
+    nameToId.set(g.name, id);
     const x = t2StartX + idx * nodePitchX;
     nodesXml += `
-        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(g)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#475569;&quot;&gt;• Port 443 • Ingress Router&lt;br/&gt;• JWT / Rate Limiting&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef2ff;strokeColor=#6366f1;strokeWidth=2;fontColor=#312e81;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(g.name)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#475569;&quot;&gt;• ${escapeXml(g.badge)}&lt;br/&gt;• ${escapeXml(g.role)}&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef2ff;strokeColor=#6366f1;strokeWidth=2;fontColor=#312e81;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="${x}" y="240" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
         </mxCell>`;
   });
 
-  // Boundary Container 2: Private Kubernetes Microservices Mesh
+  // Boundary Container 2: Private Application / Compute Mesh
   nodesXml += `
-        <mxCell id="zone_mesh" value="&lt;b&gt;Private Application Subnet — Microservices Cluster (K8s / VPC)&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#c084fc;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#581c87;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
-          <mxGeometry x="60" y="380" width="${totalWidth - 120}" height="280" as="geometry" />
+        <mxCell id="zone_mesh" value="&lt;b&gt;${escapeXml(blueprint.zones.meshTitle)}&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#c084fc;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#581c87;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="60" y="390" width="${totalWidth - 120}" height="280" as="geometry" />
         </mxCell>`;
 
-  // Tier 3 Nodes (Microservices)
-  const t3Ids: string[] = [];
-  tier3_services.forEach((s, idx) => {
+  // Tier 3 Nodes (Microservices / Core Workers)
+  const t3StartX = Math.max(100, Math.round((totalWidth - t3_services.length * nodePitchX) / 2));
+  t3_services.forEach((s, idx) => {
     const id = `node_t3_${idx + 1}`;
-    t3Ids.push(id);
-    const x = 100 + idx * nodePitchX;
+    nameToId.set(s.name, id);
+    const x = t3StartX + idx * nodePitchX;
+    const isAiModel = /yolo|classifier|vision|cnn|neural|ai|model|inference/i.test(s.name);
+    const style = isAiModel
+      ? 'rounded=1;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#8b5cf6;strokeWidth=2;fontColor=#581c87;fontSize=12;'
+      : 'rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6366f1;strokeWidth=2;fontColor=#312e81;fontSize=12;';
+
     nodesXml += `
-        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(s)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#475569;&quot;&gt;• Go / TypeScript • Port ${8080 + idx}&lt;br/&gt;• Microservice Mesh Unit&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8b5cf6;strokeWidth=2;fontColor=#4c1d95;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="${x}" y="440" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(s.name)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#475569;&quot;&gt;• ${escapeXml(s.badge)}&lt;br/&gt;• ${escapeXml(s.role)}&lt;/font&gt;" style="${style}" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="450" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
         </mxCell>`;
   });
 
-  // Tier 4 Nodes (Event Mesh)
-  const t4Ids: string[] = [];
-  if (tier4_events.length > 0) {
-    tier4_events.forEach((ev, idx) => {
+  // Tier 4 Nodes (Event Mesh / Broker)
+  if (t4_events.length > 0) {
+    const t4StartX = Math.max(100, Math.round((totalWidth - t4_events.length * 420) / 2));
+    t4_events.forEach((ev, idx) => {
       const id = `node_t4_${idx + 1}`;
-      t4Ids.push(id);
-      const x = 100 + idx * (nodePitchX * 1.5);
+      nameToId.set(ev.name, id);
+      const x = t4StartX + idx * 440;
       nodesXml += `
-        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(ev)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#78350f;&quot;&gt;• Partitioned Event Mesh&lt;br/&gt;• Async Event Streaming&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#f59e0b;strokeWidth=2;fontColor=#78350f;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="${x}" y="560" width="${Math.max(nodeWidth, 320)}" height="70" as="geometry" />
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(ev.name)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#78350f;&quot;&gt;• ${escapeXml(ev.badge)}&lt;br/&gt;• ${escapeXml(ev.role)}&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#f59e0b;strokeWidth=2;fontColor=#78350f;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="570" width="${Math.max(nodeWidth + 60, 360)}" height="75" as="geometry" />
         </mxCell>`;
     });
   }
 
   // Boundary Container 3: Persistence & Storage Tier
   nodesXml += `
-        <mxCell id="zone_storage" value="&lt;b&gt;Data &amp; Persistence Storage Tier (Multi-AZ Encrypted)&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#86efac;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#064e3b;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
-          <mxGeometry x="60" y="700" width="${totalWidth - 120}" height="260" as="geometry" />
+        <mxCell id="zone_storage" value="&lt;b&gt;${escapeXml(blueprint.zones.storageTitle)}&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#86efac;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#064e3b;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="60" y="710" width="${totalWidth - 120}" height="260" as="geometry" />
         </mxCell>`;
 
-  // Tier 5 Nodes (Databases & Caches)
-  const t5Ids: string[] = [];
-  tier5_storage.forEach((db, idx) => {
+  // Tier 5 Nodes (Databases, Caches & Lakes)
+  const t5StartX = Math.max(100, Math.round((totalWidth - t5_storage.length * nodePitchX) / 2));
+  t5_storage.forEach((db, idx) => {
     const id = `node_t5_${idx + 1}`;
-    t5Ids.push(id);
-    const x = 100 + idx * nodePitchX;
-    const isRedis = /redis|cache|memcache/i.test(db);
+    nameToId.set(db.name, id);
+    const x = t5StartX + idx * nodePitchX;
+    const isRedis = /redis|cache|memcache/i.test(db.name);
+    const isS3 = /s3|lake|object|archive|minio/i.test(db.name);
     const style = isRedis
       ? 'shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#f0fdfa;strokeColor=#0d9488;strokeWidth=2;fontColor=#134e4a;fontSize=12;'
+      : isS3
+      ? 'shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=2;fontColor=#0f172a;fontSize=12;'
       : 'shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;fontColor=#064e3b;fontSize=12;';
 
     nodesXml += `
-        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(db)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#064e3b;&quot;&gt;• Encrypted at Rest (AES-256)&lt;br/&gt;• Automated Multi-AZ Failover&lt;/font&gt;" style="${style}" vertex="1" parent="1">
-          <mxGeometry x="${x}" y="760" width="${nodeWidth}" height="85" as="geometry" />
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(db.name)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#064e3b;&quot;&gt;• ${escapeXml(db.badge)}&lt;br/&gt;• ${escapeXml(db.role)}&lt;/font&gt;" style="${style}" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="770" width="${nodeWidth}" height="90" as="geometry" />
         </mxCell>`;
   });
 
-  // Wires: Clients -> Gateways
-  t1Ids.forEach((src) => {
-    t2Ids.forEach((tgt) => {
-      edgesXml += `
-        <mxCell id="e_${idCounter++}" value="HTTPS / REST" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#475569;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>`;
-    });
-  });
-
-  // Wires: Gateways -> Microservices
-  t2Ids.forEach((src) => {
-    t3Ids.forEach((tgt) => {
-      edgesXml += `
-        <mxCell id="e_${idCounter++}" value="gRPC / Protobuf" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#6366f1;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>`;
-    });
-  });
-
-  // Wires: Microservices -> Event Mesh (if exists)
-  if (t4Ids.length > 0) {
-    t3Ids.forEach((src, idx) => {
-      const tgt = t4Ids[idx % t4Ids.length];
-      edgesXml += `
-        <mxCell id="e_${idCounter++}" value="Publish Event" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#f59e0b;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
-          <mxGeometry relative="1" as="geometry" />
+  // Tier 6 Nodes (Operations & Monitoring)
+  if (t6_monitoring.length > 0) {
+    const t6StartX = Math.max(100, Math.round((totalWidth - t6_monitoring.length * (nodeWidth + 60)) / 2));
+    t6_monitoring.forEach((m, idx) => {
+      const id = `node_t6_${idx + 1}`;
+      nameToId.set(m.name, id);
+      const x = t6StartX + idx * (nodeWidth + 80);
+      nodesXml += `
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(m.name)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#0369a1;&quot;&gt;• ${escapeXml(m.badge)}&lt;br/&gt;• ${escapeXml(m.role)}&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0284c7;strokeWidth=2;fontColor=#0369a1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="1010" width="${nodeWidth + 40}" height="80" as="geometry" />
         </mxCell>`;
     });
   }
 
-  // Wires: Microservices -> Databases / Caches
-  t3Ids.forEach((src, idx) => {
-    const tgtDb = t5Ids[idx % t5Ids.length];
-    edgesXml += `
-        <mxCell id="e_${idCounter++}" value="SQL Read/Write" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#10b981;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgtDb}">
+  // Compile Blueprint Directed Protocols
+  blueprint.protocols.forEach((p) => {
+    const srcId = nameToId.get(p.sourceName);
+    const tgtId = nameToId.get(p.targetName);
+    if (srcId && tgtId) {
+      edgesXml += `
+        <mxCell id="e_${idCounter++}" value="${escapeXml(p.protocol)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#475569;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${srcId}" target="${tgtId}">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>`;
+    }
   });
 
-  const totalCount = t1Ids.length + t2Ids.length + t3Ids.length + t4Ids.length + t5Ids.length;
-  const xml = wrapInMxfile(mainTitle, totalWidth, totalHeight, nodesXml, edgesXml);
-  return {
-    xml,
-    description: `Synthesized **${mainTitle}** enterprise architecture diagram across 4 security tiers with boundary containers and ${totalCount} connected components.`
-  };
+  // Fallback wires if blueprint protocols were incomplete
+  if (edgesXml.length < 20) {
+    t1_clients.forEach((c) => {
+      const src = nameToId.get(c.name);
+      t2_gateways.forEach((g) => {
+        const tgt = nameToId.get(g.name);
+        if (src && tgt) {
+          edgesXml += `
+        <mxCell id="e_${idCounter++}" value="HTTPS / Stream" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#3b82f6;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+        }
+      });
+    });
+
+    t2_gateways.forEach((g) => {
+      const src = nameToId.get(g.name);
+      t3_services.forEach((s) => {
+        const tgt = nameToId.get(s.name);
+        if (src && tgt) {
+          edgesXml += `
+        <mxCell id="e_${idCounter++}" value="gRPC / Protobuf" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#6366f1;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+        }
+      });
+    });
+
+    t3_services.forEach((s, idx) => {
+      const src = nameToId.get(s.name);
+      if (t4_events.length > 0) {
+        const tgt = nameToId.get(t4_events[idx % t4_events.length].name);
+        if (src && tgt) {
+          edgesXml += `
+        <mxCell id="e_${idCounter++}" value="Publish Event" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#f59e0b;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+        }
+      }
+      if (t5_storage.length > 0) {
+        const tgt = nameToId.get(t5_storage[idx % t5_storage.length].name);
+        if (src && tgt) {
+          edgesXml += `
+        <mxCell id="e_${idCounter++}" value="SQL Read/Write" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#10b981;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+        }
+      }
+    });
+  }
+
+  const xml = wrapInMxfile(blueprint.title, totalWidth, totalHeight, nodesXml, edgesXml);
+
+  // Format rich 3-Phase Thinking & Roadmap description
+  const description = `### 💭 Phase 1: Visual Conceptualization & Layout Strategy
+- **Visual Composition**: ${blueprint.visualComposition}
+- **Boundary Containers**: Segregated into **${blueprint.zones.dmzTitle}**, **${blueprint.zones.meshTitle}**, and **${blueprint.zones.storageTitle}**
+- **Color Palette**: Semantic color coding with Sky Blue (Ingress/Field), Indigo/Purple (Services/AI), Amber (Event Mesh), Emerald (Databases), and Sky (Observability)
+
+### 🏗️ Phase 2: Domain Structure & Component Decomposition
+${blueprint.components.map((c) => `- **${c.name}** (\`${c.badge}\`): ${c.role}`).join('\n')}
+
+### 🗺️ Phase 3: Draw.io Canvas Roadmap & Wiring Matrix
+- **Node Matrix**: Total **${blueprint.components.length} production components** compiled with explicit geometries and boundary groupings.
+- **Protocol Flow**:
+${blueprint.protocols.map((p, i) => `  ${i + 1}. **${p.sourceName}** ➔ \`${p.protocol}\` ➔ **${p.targetName}**`).join('\n')}`;
+
+  return { xml, description };
 }
 
 function getNodeStyle(name: string, layerIndex = 0): string {
@@ -862,7 +953,7 @@ function getNodeStyle(name: string, layerIndex = 0): string {
 function wrapInMxfile(title: string, width: number, height: number, nodesXml: string, edgesXml: string): string {
   return `<mxfile host="app.diagrams.net">
   <diagram id="generated_diagram" name="Page-1">
-    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${width}" pageHeight="${height}" math="0" shadow="0">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="${width}" pageHeight="${height}" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -886,113 +977,361 @@ function escapeXml(unsafe: string): string {
     .replace(/'/g, '&apos;');
 }
 
-function getDomainComponents(prompt: string, title: string): string[] {
+export function resolveDomainArchitecture(prompt: string, title: string): DomainArchitectureBlueprint {
   const p = (prompt + ' ' + title).toLowerCase();
 
-  if (p.includes('librar') || p.includes('book')) {
-    return [
-      'Student & Faculty Web Portal',
-      'API Gateway & Auth Service',
-      'Catalog & Search Engine',
-      'Book Borrowing & Return Manager',
-      'Fines & Overdue Billing',
-      'Library Inventory Database (PostgreSQL)',
-      'Notification Service (Email/SMS)'
-    ];
+  // 1. Solar Panel & Renewable Energy Monitoring (with Computer Vision / Drones / SCADA)
+  if (/solar|photovoltaic|pv\b|panel|renewable|inverter/i.test(p)) {
+    const hasVision = /vision|camera|thermal|defect|yolo|image|drone|cctv|optical/i.test(p);
+    return {
+      title: hasVision
+        ? 'Solar Panel Monitoring & Computer Vision SCADA System'
+        : 'Solar Energy Plant Monitoring & SCADA Architecture',
+      visualComposition: 'Multi-Tier Field-to-Cloud Distributed Architecture (2400x1360)',
+      zones: {
+        dmzTitle: 'Solar Field Ingress & Optical/Thermal Sensor Zone',
+        meshTitle: 'Edge Computing, YOLOv8 Vision Inference & Analytics Mesh',
+        storageTitle: 'Time-Series Yield DB & Defect Evidence Lake (Multi-AZ)'
+      },
+      components: [
+        { name: '4K Optical Drone & CCTV Cameras', badge: '[Optical 4K] • RTSP/H.265', role: 'High-res surface inspection for panel soiling & micro-cracks', tier: 1 },
+        { name: 'FLIR Infrared Thermal Sensors', badge: '[Thermal IR] • Radiometric', role: 'Scans temperature differentials for hot-spots & bypass diode faults', tier: 1 },
+        { name: 'Inverter SCADA & Pyranometers', badge: '[Modbus RS-485] • SCADA Ingress', role: 'Monitors DC/AC string voltages, currents & solar irradiance', tier: 1 },
+        { name: 'Edge AI Vision Gateway', badge: '[NVIDIA Jetson AGX] • CUDA', role: 'RTSP video stream decoding, normalization & frame extraction', tier: 2 },
+        { name: 'Field Telemetry IoT Edge Hub', badge: '[MQTT / TLS 1.3] • Modbus Bridge', role: 'Edge telemetry aggregation, sensor buffering & health alerts', tier: 2 },
+        { name: 'YOLOv8 Solar Defect Classifier', badge: '[TensorRT / PyTorch] • Deep CNN', role: 'Automated detection of micro-cracks, dust soiling & snail trails', tier: 3 },
+        { name: 'Yield Anomaly & Degradation Engine', badge: '[Python / FastAPI] • Analytics Core', role: 'Thermal hotspot severity rating & power loss forecasting', tier: 3 },
+        { name: 'Autonomous Robotic Cleaning Controller', badge: '[Actuator Dispatch] • Modbus/TCP', role: 'Triggers dry-sweeper robotic cleaning bots for soiled panels', tier: 3 },
+        { name: 'Maintenance Work Order Dispatcher', badge: '[Work Orders] • GPS Tagging', role: 'Routes repair orders with exact panel GPS string coordinates', tier: 3 },
+        { name: 'Apache Kafka Solar Event Mesh', badge: '[Kafka] • Partitioned Event Log', role: 'Topics: solar.defects, thermal.alerts, yield.telemetry', tier: 4 },
+        { name: 'TimescaleDB Time-Series Metric Store', badge: '[TimescaleDB] • Hypertables', role: 'Sub-second electrical yield, ambient temp & irradiance logs', tier: 5 },
+        { name: 'PostgreSQL Asset Registry & Inventory', badge: '[PostgreSQL] • ACID DB', role: 'Panel serial IDs, string topology mappings & maintenance history', tier: 5 },
+        { name: 'S3 Defect Image & Thermal Archive', badge: '[AWS S3] • Defect Image Lake', role: 'Raw inspection frames, radiometric heatmaps & audit evidence', tier: 5 },
+        { name: 'Solar Plant SCADA & Operations Console', badge: '[Grafana / Web HUD] • Real-Time APM', role: 'Live array string heatmaps, defect triage & inverter status', tier: 6 }
+      ],
+      protocols: [
+        { sourceName: '4K Optical Drone & CCTV Cameras', targetName: 'Edge AI Vision Gateway', protocol: 'RTSP Video Stream' },
+        { sourceName: 'FLIR Infrared Thermal Sensors', targetName: 'Edge AI Vision Gateway', protocol: 'Radiometric IR Feed' },
+        { sourceName: 'Inverter SCADA & Pyranometers', targetName: 'Field Telemetry IoT Edge Hub', protocol: 'Modbus RS-485' },
+        { sourceName: 'Edge AI Vision Gateway', targetName: 'YOLOv8 Solar Defect Classifier', protocol: 'CUDA Shared Memory' },
+        { sourceName: 'Field Telemetry IoT Edge Hub', targetName: 'Yield Anomaly & Degradation Engine', protocol: 'MQTT Telemetry' },
+        { sourceName: 'YOLOv8 Solar Defect Classifier', targetName: 'Apache Kafka Solar Event Mesh', protocol: 'Publish Defect Event' },
+        { sourceName: 'Yield Anomaly & Degradation Engine', targetName: 'Autonomous Robotic Cleaning Controller', protocol: 'Cleaning Trigger' },
+        { sourceName: 'Yield Anomaly & Degradation Engine', targetName: 'Maintenance Work Order Dispatcher', protocol: 'Hot-Spot Alarm' },
+        { sourceName: 'Apache Kafka Solar Event Mesh', targetName: 'TimescaleDB Time-Series Metric Store', protocol: 'Stream Ingestion' },
+        { sourceName: 'Maintenance Work Order Dispatcher', targetName: 'PostgreSQL Asset Registry & Inventory', protocol: 'SQL Log Update' },
+        { sourceName: 'YOLOv8 Solar Defect Classifier', targetName: 'S3 Defect Image & Thermal Archive', protocol: 'S3 Image Put' },
+        { sourceName: 'TimescaleDB Time-Series Metric Store', targetName: 'Solar Plant SCADA & Operations Console', protocol: 'PromQL / SQL Query' }
+      ]
+    };
   }
 
-  if (p.includes('hospital') || p.includes('health') || p.includes('clinic') || p.includes('patient')) {
-    return [
-      'Patient & Doctor Portal / App',
-      'Healthcare API Gateway',
-      'Electronic Health Records (EHR)',
-      'Appointment Scheduling Service',
-      'Pharmacy & Lab Diagnostic Engine',
-      'HIPAA-Compliant Patient Database',
-      'Audit & Medical Compliance Logs'
-    ];
+  // 2. Computer Vision & Video Analytics AI Pipelines
+  if (/vision|computer vision|yolo|opencv|video analytic|object detection|image recognition/i.test(p)) {
+    return {
+      title: 'Computer Vision & Deep Learning Video Analytics Platform',
+      visualComposition: 'High-Throughput Vision Stream & Inference Architecture (2400x1360)',
+      zones: {
+        dmzTitle: 'Video Ingest & Edge Preprocessing DMZ',
+        meshTitle: 'Deep Neural Detection & Feature Extraction Cluster',
+        storageTitle: 'Visual Vector DB & Event Lake'
+      },
+      components: [
+        { name: '4K RTSP IP Cameras', badge: '[RTSP / ONVIF] • 4K Ingest', role: 'Continuous optical video feed capturing raw surveillance frames', tier: 1 },
+        { name: 'Video Ingest & Frame Jitter Buffer', badge: '[GStreamer / FFmpeg]', role: 'Hardware-accelerated stream demuxing & keyframe buffering', tier: 1 },
+        { name: 'Edge Frame Preprocessor & Normalizer', badge: '[OpenCV / CUDA]', role: 'Color space conversion, contrast stretching & ROI cropping', tier: 2 },
+        { name: 'Streaming Ingress Proxy & WebRTC', badge: '[WebRTC / Envoy]', role: 'Ultra low-latency video proxying & authenticated distribution', tier: 2 },
+        { name: 'YOLOv8 Real-Time Neural Detector', badge: '[TensorRT] • FP16 Inference', role: 'Sub-15ms object detection, bounding box localization & classification', tier: 3 },
+        { name: 'Visual Embedding Vectorizer', badge: '[CLIP / ResNet-50]', role: 'Generates 512-dimensional vector embeddings of detected entities', tier: 3 },
+        { name: 'Video Anomaly & Event Classifier', badge: '[FastAPI / PyTorch]', role: 'Temporal event modeling & perimeter boundary violation logic', tier: 3 },
+        { name: 'Apache Kafka Video Event Mesh', badge: '[Kafka] • Video Event Log', role: 'Topics: video.frames, detected.objects, security.alerts', tier: 4 },
+        { name: 'Qdrant / Milvus Vector Database', badge: '[HNSW Index] • Vector Store', role: 'Similarity matching across billions of visual embeddings', tier: 5 },
+        { name: 'PostgreSQL Frame Metadata DB', badge: '[PostgreSQL] • Relational Store', role: 'Bounding box coordinates, detection timestamps & labels', tier: 5 },
+        { name: 'S3 Video Clip & Snapshot Lake', badge: '[AWS S3] • Object Store', role: 'Archival of raw H.264 video clips & violation evidence snapshots', tier: 5 },
+        { name: 'Real-Time Video Analytics Console', badge: '[React / WebRTC HUD]', role: 'Live multi-camera grid, bounding box overlays & alert triage', tier: 6 }
+      ],
+      protocols: [
+        { sourceName: '4K RTSP IP Cameras', targetName: 'Video Ingest & Frame Jitter Buffer', protocol: 'RTSP Video Feed' },
+        { sourceName: 'Video Ingest & Frame Jitter Buffer', targetName: 'Edge Frame Preprocessor & Normalizer', protocol: 'Decoded Frames' },
+        { sourceName: 'Edge Frame Preprocessor & Normalizer', targetName: 'YOLOv8 Real-Time Neural Detector', protocol: 'CUDA Shared Mem' },
+        { sourceName: 'YOLOv8 Real-Time Neural Detector', targetName: 'Visual Embedding Vectorizer', protocol: 'Cropped Patches' },
+        { sourceName: 'YOLOv8 Real-Time Neural Detector', targetName: 'Video Anomaly & Event Classifier', protocol: 'Bounding Boxes' },
+        { sourceName: 'Video Anomaly & Event Classifier', targetName: 'Apache Kafka Video Event Mesh', protocol: 'Publish Alert Event' },
+        { sourceName: 'Visual Embedding Vectorizer', targetName: 'Qdrant / Milvus Vector Database', protocol: 'gRPC Insert Vector' },
+        { sourceName: 'Video Anomaly & Event Classifier', targetName: 'PostgreSQL Frame Metadata DB', protocol: 'SQL Write' },
+        { sourceName: 'Video Ingest & Frame Jitter Buffer', targetName: 'S3 Video Clip & Snapshot Lake', protocol: 'S3 Multipart Put' },
+        { sourceName: 'PostgreSQL Frame Metadata DB', targetName: 'Real-Time Video Analytics Console', protocol: 'WebSocket Push' }
+      ]
+    };
   }
 
-  if (p.includes('e-com') || p.includes('ecommerce') || p.includes('shop') || p.includes('store') || p.includes('retail')) {
-    return [
-      'Web / Mobile Shopper Storefront',
-      'Cloudflare CDN & API Gateway',
-      'Product Catalog & Search Engine',
-      'Shopping Cart & Checkout Service',
-      'Payment Gateway (Stripe/PayPal)',
-      'Order & Inventory Database',
-      'Order Tracking & Notification Engine'
-    ];
+  // 3. IoT, SCADA & Industrial Automation
+  if (/iot|sensor|scada|plc\b|telemetr|factory|industrial|modbus|mqtt/i.test(p)) {
+    return {
+      title: 'Industrial IoT & SCADA Telemetry Monitoring Platform',
+      visualComposition: 'Industrial Field Edge to Cloud Telemetry Topology (2400x1360)',
+      zones: {
+        dmzTitle: 'Field Instrumentation & PLC Controller Zone',
+        meshTitle: 'Industrial Edge Gateways & Stream Processing Subnet',
+        storageTitle: 'Time-Series Historian & Equipment Master DB'
+      },
+      components: [
+        { name: 'Industrial Multi-Sensor Array', badge: '[Sensors] • 4-20mA / I2C', role: 'Vibration, temperature, pressure & flow rate sensor probes', tier: 1 },
+        { name: 'Siemens / Allen-Bradley PLC', badge: '[PLC Core] • Ladder Logic', role: 'Real-time hardware machine safety interlocks & cycle control', tier: 1 },
+        { name: 'Industrial IoT Edge Gateway', badge: '[MQTT / Sparkplug B]', role: 'Modbus RS-485 / OPC-UA to MQTT protocol conversion', tier: 2 },
+        { name: 'Local Edge Buffer & Health Sentinel', badge: '[Edge Rule Engine]', role: 'Zero-latency threshold trip protection & offline store-and-forward', tier: 2 },
+        { name: 'Predictive Maintenance Engine', badge: '[Python / ML Worker]', role: 'FFT vibration spectrum analysis & remaining useful life (RUL) modeling', tier: 3 },
+        { name: 'SCADA Actuator & Relay Controller', badge: '[Actuator Driver]', role: 'Automated pneumatic valve regulation & variable speed drive throttling', tier: 3 },
+        { name: 'Alarm & Notification Dispatcher', badge: '[Alertmanager]', role: 'Instant SMS, radio pager & engineer push alert routing', tier: 3 },
+        { name: 'EMQX / Kafka Telemetry Mesh', badge: '[Kafka / EMQX] • MQTT Log', role: 'Partitioned industrial sensor telemetry & alarm stream', tier: 4 },
+        { name: 'TimescaleDB / InfluxDB Historian', badge: '[InfluxDB] • Time-Series', role: 'High-frequency compressed process historian metrics', tier: 5 },
+        { name: 'PostgreSQL Equipment Master Catalog', badge: '[PostgreSQL] • Asset DB', role: 'Equipment serial numbers, calibration schedules & schematics', tier: 5 },
+        { name: 'Factory SCADA Operations Dashboard', badge: '[Grafana / Web SCADA]', role: 'Interactive plant digital twin, OEE gauges & emergency cutoffs', tier: 6 }
+      ],
+      protocols: [
+        { sourceName: 'Industrial Multi-Sensor Array', targetName: 'Industrial IoT Edge Gateway', protocol: 'Modbus RS-485' },
+        { sourceName: 'Siemens / Allen-Bradley PLC', targetName: 'Industrial IoT Edge Gateway', protocol: 'OPC-UA TCP' },
+        { sourceName: 'Industrial IoT Edge Gateway', targetName: 'Local Edge Buffer & Health Sentinel', protocol: 'Internal IPC' },
+        { sourceName: 'Industrial IoT Edge Gateway', targetName: 'EMQX / Kafka Telemetry Mesh', protocol: 'MQTT / TLS 1.3' },
+        { sourceName: 'EMQX / Kafka Telemetry Mesh', targetName: 'Predictive Maintenance Engine', protocol: 'Consume Stream' },
+        { sourceName: 'Predictive Maintenance Engine', targetName: 'SCADA Actuator & Relay Controller', protocol: 'Safety Trigger' },
+        { sourceName: 'Predictive Maintenance Engine', targetName: 'Alarm & Notification Dispatcher', protocol: 'Critical Alarm' },
+        { sourceName: 'EMQX / Kafka Telemetry Mesh', targetName: 'TimescaleDB / InfluxDB Historian', protocol: 'Batch Bulk Insert' },
+        { sourceName: 'Alarm & Notification Dispatcher', targetName: 'PostgreSQL Equipment Master Catalog', protocol: 'SQL Audit Write' },
+        { sourceName: 'TimescaleDB / InfluxDB Historian', targetName: 'Factory SCADA Operations Dashboard', protocol: 'Live Telemetry Query' }
+      ]
+    };
   }
 
-  if (p.includes('bank') || p.includes('fintech') || p.includes('payment') || p.includes('wallet')) {
-    return [
-      'Mobile Banking App (iOS / Android)',
-      'Secure Gateway & 2FA Auth',
-      'Account & Ledger Service',
-      'Fraud Detection & Risk Engine',
-      'Payment & Fund Transfer Service',
-      'Core Banking SQL Database',
-      'Regulatory Compliance & Audit Log'
-    ];
+  // 4. Fintech & Banking
+  if (/fintech|bank|payment|wallet|stripe|ledger|fraud|transaction/i.test(p)) {
+    return {
+      title: 'High-Throughput Fintech Payment Engine & Banking Gateway',
+      visualComposition: 'PCI-DSS Compliant Multi-Tier Banking Architecture (2400x1360)',
+      zones: {
+        dmzTitle: 'Public Ingress DMZ & Tokenization Boundary',
+        meshTitle: 'Private Financial Core & ML Risk Scoring Subnet',
+        storageTitle: 'Immutable Distributed Ledger & Hardware HSM Vault'
+      },
+      components: [
+        { name: 'Mobile Banking App (iOS / Android)', badge: '[Native Client] • TLS 1.3', role: 'Biometric user authentication & fund transfer initiation', tier: 1 },
+        { name: 'Corporate Web Banking Portal', badge: '[Next.js] • HTTPS / WAF', role: 'Multi-signature transaction approvals & treasury management', tier: 1 },
+        { name: 'Kong Mutual-TLS API Gateway', badge: '[Kong / Envoy] • Port 443', role: 'mTLS handshake, rate limiting & OAuth2 token validation', tier: 2 },
+        { name: 'HSM Tokenization & Key Vault', badge: '[Vault / HSM] • FIPS 140-2', role: 'PCI-DSS tokenization & hardware key signing vault', tier: 2 },
+        { name: 'Payment Routing & Orchestrator', badge: '[Go / Fiber] • PCI Engine', role: 'Card network switching, ACH routing & idempotent payment state', tier: 3 },
+        { name: 'Real-Time ML Fraud Detection Engine', badge: '[Python / ONNX] • Sub-10ms', role: 'Velocity checks, behavioral anomaly scoring & IP geo analysis', tier: 3 },
+        { name: 'Double-Entry Ledger Service', badge: '[Rust / Actix] • ACID Core', role: 'Zero-loss immutable debit/credit financial accounting balances', tier: 3 },
+        { name: 'Apache Kafka Financial Event Log', badge: '[Kafka] • Exactly-Once', role: 'Topics: payment.authorized, payment.settled, fraud.flagged', tier: 4 },
+        { name: 'CockroachDB Distributed SQL', badge: '[CockroachDB] • Multi-AZ', role: 'Multi-region distributed SQL with strict serializable isolation', tier: 5 },
+        { name: 'Redis Secure Token Cache', badge: '[Redis Cluster]', role: 'Sub-millisecond token blacklists & payment idempotency keys', tier: 5 },
+        { name: 'Settlement & Audit Dashboard', badge: '[React / APM HUD]', role: 'Real-time financial reconciliation, volume telemetry & regulatory reports', tier: 6 }
+      ],
+      protocols: [
+        { sourceName: 'Mobile Banking App (iOS / Android)', targetName: 'Kong Mutual-TLS API Gateway', protocol: 'HTTPS / TLS 1.3' },
+        { sourceName: 'Corporate Web Banking Portal', targetName: 'Kong Mutual-TLS API Gateway', protocol: 'HTTPS / TLS 1.3' },
+        { sourceName: 'Kong Mutual-TLS API Gateway', targetName: 'HSM Tokenization & Key Vault', protocol: 'Token Decrypt' },
+        { sourceName: 'Kong Mutual-TLS API Gateway', targetName: 'Payment Routing & Orchestrator', protocol: 'gRPC / Protobuf' },
+        { sourceName: 'Payment Routing & Orchestrator', targetName: 'Real-Time ML Fraud Detection Engine', protocol: 'Risk Evaluation' },
+        { sourceName: 'Payment Routing & Orchestrator', targetName: 'Double-Entry Ledger Service', protocol: 'Post Transaction' },
+        { sourceName: 'Payment Routing & Orchestrator', targetName: 'Apache Kafka Financial Event Log', protocol: 'Publish Event' },
+        { sourceName: 'Double-Entry Ledger Service', targetName: 'CockroachDB Distributed SQL', protocol: 'ACID Write' },
+        { sourceName: 'Payment Routing & Orchestrator', targetName: 'Redis Secure Token Cache', protocol: 'Idempotency Check' },
+        { sourceName: 'CockroachDB Distributed SQL', targetName: 'Settlement & Audit Dashboard', protocol: 'Reconciliation Query' }
+      ]
+    };
   }
 
-  if (p.includes('food') || p.includes('restaurant') || p.includes('deliver')) {
-    return [
-      'Customer App & Restaurant Dashboard',
-      'Load Balancer & API Gateway',
-      'Menu & Restaurant Catalog',
-      'Order Dispatch & Routing Engine',
-      'Realtime Driver GPS Tracking (WebSockets)',
-      'Transactional Database (PostgreSQL)',
-      'Push Notification & SMS Alerts'
-    ];
+  // 5. E-Commerce & Retail Marketplace
+  if (/e-com|ecommerce|shop|store|cart|retail|order/i.test(p)) {
+    return {
+      title: 'Enterprise E-Commerce & Order Orchestration Architecture',
+      visualComposition: 'High-Availability Multi-Tier Cloud E-Commerce Mesh (2400x1360)',
+      zones: {
+        dmzTitle: 'Edge CDN Ingress & API Gateway Subnet',
+        meshTitle: 'Private Microservices Mesh (Kubernetes)',
+        storageTitle: 'Persistence & Distributed Caching Tier'
+      },
+      components: [
+        { name: 'Customer Web Storefront (Next.js)', badge: '[Web SPA] • HTTPS', role: 'Product search, catalog browsing, shopping cart & checkout', tier: 1 },
+        { name: 'Merchant Admin Portal', badge: '[React Admin] • HTTPS', role: 'Catalog management, price overrides & warehouse fulfillment', tier: 1 },
+        { name: 'CloudFront CDN & AWS WAF', badge: '[CDN / WAF] • Edge Shield', role: 'DDoS mitigation, TLS termination & static asset caching', tier: 2 },
+        { name: 'Kong API Gateway & Auth Proxy', badge: '[Kong] • Ingress Router', role: 'Path routing, JWT validation & dynamic rate limiting', tier: 2 },
+        { name: 'Product Catalog & Search Engine', badge: '[Elasticsearch / Go]', role: 'Faceted search, auto-complete & real-time inventory lookup', tier: 3 },
+        { name: 'Order Management & Checkout', badge: '[Node.js / TypeScript]', role: 'Saga checkout workflow, promo codes & order lifecycle state', tier: 3 },
+        { name: 'Payment & Stripe Gateway Service', badge: '[Go Microservice]', role: 'Payment intent processing, webhook handling & refund routing', tier: 3 },
+        { name: 'Inventory & Fulfillment Worker', badge: '[Rust / Actix]', role: 'Real-time stock reservation & shipping carrier label generation', tier: 3 },
+        { name: 'Apache Kafka Event Mesh', badge: '[Kafka] • Event Log', role: 'Topics: order.created, payment.success, stock.reserved', tier: 4 },
+        { name: 'Primary PostgreSQL Database', badge: '[PostgreSQL] • ACID Store', role: 'Users, orders, line items, payments & customer addresses', tier: 5 },
+        { name: 'Redis Cluster Cache', badge: '[Redis] • In-Memory Cache', role: 'Shopping carts, product page caching & flash sale counters', tier: 5 },
+        { name: 'Customer Notification Dispatcher', badge: '[Worker] • Twilio / SES', role: 'Transactional confirmation emails & SMS tracking updates', tier: 6 }
+      ],
+      protocols: [
+        { sourceName: 'Customer Web Storefront (Next.js)', targetName: 'CloudFront CDN & AWS WAF', protocol: 'HTTPS' },
+        { sourceName: 'CloudFront CDN & AWS WAF', targetName: 'Kong API Gateway & Auth Proxy', protocol: 'Forward Request' },
+        { sourceName: 'Kong API Gateway & Auth Proxy', targetName: 'Product Catalog & Search Engine', protocol: 'gRPC' },
+        { sourceName: 'Kong API Gateway & Auth Proxy', targetName: 'Order Management & Checkout', protocol: 'gRPC' },
+        { sourceName: 'Order Management & Checkout', targetName: 'Payment & Stripe Gateway Service', protocol: 'Process Charge' },
+        { sourceName: 'Order Management & Checkout', targetName: 'Inventory & Fulfillment Worker', protocol: 'Reserve Stock' },
+        { sourceName: 'Order Management & Checkout', targetName: 'Apache Kafka Event Mesh', protocol: 'Publish order.created' },
+        { sourceName: 'Order Management & Checkout', targetName: 'Primary PostgreSQL Database', protocol: 'SQL Write' },
+        { sourceName: 'Product Catalog & Search Engine', targetName: 'Redis Cluster Cache', protocol: 'Cache Lookup' },
+        { sourceName: 'Apache Kafka Event Mesh', targetName: 'Customer Notification Dispatcher', protocol: 'Consume order.created' }
+      ]
+    };
   }
 
-  if (p.includes('iot') || p.includes('water') || p.includes('sensor') || p.includes('smart') || p.includes('telemetr')) {
-    return [
-      'Raw Water Intake Probe',
-      'Filtration & Purification Core',
-      'Smart Sensor & Safety Valve',
-      'Quality Analysis Controller',
-      'Safe Drinking Water Output',
-      'Telemetry & Storage'
-    ];
+  // 6. Healthcare & Hospital Systems
+  if (/hospital|health|clinic|patient|doctor|ehr|emr|medical|telehealth/i.test(p)) {
+    return {
+      title: 'HIPAA-Compliant Healthcare & Hospital Management Architecture',
+      visualComposition: 'Secure Zero-Trust Clinical Enterprise Topology (2400x1360)',
+      zones: {
+        dmzTitle: 'Telehealth & Patient Portal Ingress DMZ',
+        meshTitle: 'Clinical Microservices & FHIR Diagnostics Mesh',
+        storageTitle: 'Encrypted Healthcare Records & PACS Imaging Lake'
+      },
+      components: [
+        { name: 'Patient Telehealth Mobile App', badge: '[Mobile Client] • HIPAA', role: 'Video doctor appointments, prescription refills & lab view', tier: 1 },
+        { name: 'Doctor & Clinical Workstation', badge: '[Clinical Web EMR]', role: 'Patient chart reviews, clinical diagnoses & treatment plans', tier: 1 },
+        { name: 'HIPAA Secure Ingress Gateway', badge: '[Envoy Proxy] • Port 443', role: 'End-to-end encryption, audit trail & client certificate verification', tier: 2 },
+        { name: 'Identity & Biometric SSO Vault', badge: '[OAuth2 / OIDC]', role: 'Multi-factor authentication & role-based clinical access control', tier: 2 },
+        { name: 'Electronic Health Records (EHR)', badge: '[HL7 / FHIR Standard]', role: 'Standardized clinical observations, encounters & vital histories', tier: 3 },
+        { name: 'Appointment & Bed Allocation Engine', badge: '[Go / Fiber]', role: 'Operating theatre scheduling & inpatient ICU bed allocation', tier: 3 },
+        { name: 'Pharmacy & Lab Diagnostic Engine', badge: '[Java / Spring]', role: 'Electronic prescription safety checks & pathology lab reporting', tier: 3 },
+        { name: 'Medical Billing & Insurance Claims', badge: '[FastAPI / Python]', role: 'ICD-10 code matching & real-time insurer claim adjudication', tier: 3 },
+        { name: 'Apache Kafka Clinical Event Bus', badge: '[Kafka] • Encrypted Bus', role: 'Topics: lab.ready, patient.admitted, vitals.critical', tier: 4 },
+        { name: 'Encrypted Patient PostgreSQL DB', badge: '[PostgreSQL] • AES-256', role: 'Encrypted patient records, demographic info & clinical logs', tier: 5 },
+        { name: 'DICOM Medical Imaging Lake (S3)', badge: '[AWS S3] • PACS Store', role: 'High-res X-Ray, MRI, and CT scan radiology storage', tier: 5 },
+        { name: 'ICU Vitals & Operations HUD', badge: '[React / WebSocket]', role: 'Real-time bedside cardiac telemetry & nurse station alerts', tier: 6 }
+      ],
+      protocols: [
+        { sourceName: 'Patient Telehealth Mobile App', targetName: 'HIPAA Secure Ingress Gateway', protocol: 'HTTPS / TLS 1.3' },
+        { sourceName: 'Doctor & Clinical Workstation', targetName: 'HIPAA Secure Ingress Gateway', protocol: 'mTLS' },
+        { sourceName: 'HIPAA Secure Ingress Gateway', targetName: 'Identity & Biometric SSO Vault', protocol: 'Verify Token' },
+        { sourceName: 'HIPAA Secure Ingress Gateway', targetName: 'Electronic Health Records (EHR)', protocol: 'FHIR JSON' },
+        { sourceName: 'Electronic Health Records (EHR)', targetName: 'Appointment & Bed Allocation Engine', protocol: 'Check Bed' },
+        { sourceName: 'Electronic Health Records (EHR)', targetName: 'Pharmacy & Lab Diagnostic Engine', protocol: 'Send e-Rx' },
+        { sourceName: 'Electronic Health Records (EHR)', targetName: 'Apache Kafka Clinical Event Bus', protocol: 'Publish Event' },
+        { sourceName: 'Electronic Health Records (EHR)', targetName: 'Encrypted Patient PostgreSQL DB', protocol: 'SQL Read/Write' },
+        { sourceName: 'Pharmacy & Lab Diagnostic Engine', targetName: 'DICOM Medical Imaging Lake (S3)', protocol: 'Store Image' },
+        { sourceName: 'Apache Kafka Clinical Event Bus', targetName: 'ICU Vitals & Operations HUD', protocol: 'WebSocket Push' }
+      ]
+    };
   }
 
-  if (p.includes('school') || p.includes('college') || p.includes('student') || p.includes('educat')) {
-    return [
-      'Student & Teacher Web Portal',
-      'Identity & Access Management (SSO)',
-      'Course & Attendance Management',
-      'Exam & Grading Evaluation Engine',
-      'Fee Collection & Payment System',
-      'Academic Records Database',
-      'Parent Alert & Communication Service'
-    ];
+  // 7. DevOps & CI/CD Pipelines
+  if (/devops|ci\/cd|pipeline|jenkins|github actions|argocd|deploy|build|kubernetes cluster/i.test(p)) {
+    return {
+      title: 'Enterprise DevOps Multi-Stage CI/CD & GitOps Pipeline',
+      visualComposition: 'Continuous Delivery & Automated Staging Pipeline (2400x1200)',
+      zones: {
+        dmzTitle: 'Source Control & Webhook Ingress Stage',
+        meshTitle: 'Continuous Integration, Testing & Container Build Runner',
+        storageTitle: 'Artifact Registry, GitOps Controller & K8s Cluster'
+      },
+      components: [
+        { name: 'Developer Git Push', badge: '[Git Client] • Commit', role: 'Feature branch commit and Pull Request trigger', tier: 1 },
+        { name: 'GitHub / GitLab Webhook Gateway', badge: '[Webhook API] • Ingress', role: 'Payload signature verification and build job triggering', tier: 2 },
+        { name: 'GitHub Actions CI Runner', badge: '[Runner Cluster]', role: 'Containerized ephemeral build environment orchestration', tier: 2 },
+        { name: 'SonarQube Static Code Quality', badge: '[SonarQube] • AST Audit', role: 'Linting, cyclomatic complexity & code smell evaluation', tier: 3 },
+        { name: 'Automated Unit & Integration Tests', badge: '[Jest / PyTest / Go]', role: 'Parallel test suite execution with code coverage gate', tier: 3 },
+        { name: 'Trivy & Snyk Vulnerability Scanner', badge: '[Trivy] • SBOM Audit', role: 'Container CVE inspection and secret leak detection', tier: 3 },
+        { name: 'Docker Multi-Arch Image Builder', badge: '[Docker Buildx]', role: 'Builds OCI-compliant container images for ARM64/AMD64', tier: 3 },
+        { name: 'Harbor / ECR Container Registry', badge: '[ECR] • Signed Images', role: 'Secure image repository with Cosign signature verification', tier: 5 },
+        { name: 'ArgoCD GitOps Synchronizer', badge: '[ArgoCD] • GitOps', role: 'Reconciles desired Git manifests with live Kubernetes cluster', tier: 5 },
+        { name: 'Kubernetes Production Cluster', badge: '[K8s Pods] • Multi-Node', role: 'Zero-downtime rolling canary release with health checks', tier: 5 },
+        { name: 'Prometheus Canary Rollback Controller', badge: '[Prometheus] • APM', role: 'Monitors HTTP 5xx error rate and triggers instant rollback', tier: 6 }
+      ],
+      protocols: [
+        { sourceName: 'Developer Git Push', targetName: 'GitHub / GitLab Webhook Gateway', protocol: 'git push (SSH)' },
+        { sourceName: 'GitHub / GitLab Webhook Gateway', targetName: 'GitHub Actions CI Runner', protocol: 'Trigger Webhook' },
+        { sourceName: 'GitHub Actions CI Runner', targetName: 'SonarQube Static Code Quality', protocol: 'Static Analysis' },
+        { sourceName: 'SonarQube Static Code Quality', targetName: 'Automated Unit & Integration Tests', protocol: 'Pass Gate' },
+        { sourceName: 'Automated Unit & Integration Tests', targetName: 'Trivy & Snyk Vulnerability Scanner', protocol: 'Security Gate' },
+        { sourceName: 'Trivy & Snyk Vulnerability Scanner', targetName: 'Docker Multi-Arch Image Builder', protocol: 'Build Container' },
+        { sourceName: 'Docker Multi-Arch Image Builder', targetName: 'Harbor / ECR Container Registry', protocol: 'Push Image' },
+        { sourceName: 'Harbor / ECR Container Registry', targetName: 'ArgoCD GitOps Synchronizer', protocol: 'Image Digest' },
+        { sourceName: 'ArgoCD GitOps Synchronizer', targetName: 'Kubernetes Production Cluster', protocol: 'kubectl apply' },
+        { sourceName: 'Kubernetes Production Cluster', targetName: 'Prometheus Canary Rollback Controller', protocol: 'Metrics Scrape' }
+      ]
+    };
   }
 
-  if (p.includes('chat') || p.includes('messag') || p.includes('social')) {
-    return [
-      'Mobile / Web Chat Client',
-      'WebSocket Realtime Gateway',
-      'Chat Session & Presence Service',
-      'Feed & Message Routing Engine',
-      'Message Archive & Media Store (S3)',
-      'NoSQL Chat History (Cassandra/Redis)',
-      'Push Notification Service'
-    ];
+  // 8. AI Agentic RAG Platform
+  if (/rag|llm|agent|embedding|vector|langchain|llamaindex|ai system/i.test(p)) {
+    return {
+      title: 'Production AI Agentic RAG & Multi-Modal LLM Architecture',
+      visualComposition: 'Dense Vector Ingestion & Context Compression Pipeline (2400x1360)',
+      zones: {
+        dmzTitle: 'Multi-Modal Ingestion & Streaming Client Layer',
+        meshTitle: 'Document Chunking, Reranking & LLM Reasoning Core',
+        storageTitle: 'HNSW Vector DB, Cache & Model Memory Tier'
+      },
+      components: [
+        { name: 'Multi-Modal Document Ingest', badge: '[PDF / Web / Audio]', role: 'Ingests documents, API specs, spreadsheets & web pages', tier: 1 },
+        { name: 'Streaming Client & Web UI', badge: '[Next.js / SSE]', role: 'Low-latency streaming response delivery to user interface', tier: 1 },
+        { name: 'Semantic Chunking & Parser Engine', badge: '[Unstructured.io]', role: 'Hierarchy-aware parsing & recursive character chunking', tier: 2 },
+        { name: 'Dense Embedding Generator', badge: '[OpenAI / text-3-large]', role: 'Generates 1536-dim semantic vector embeddings', tier: 2 },
+        { name: 'Cross-Encoder Hybrid Reranker', badge: '[Cohere Rerank / BGE]', role: 'Precision re-scoring of dense vector and BM25 search results', tier: 3 },
+        { name: 'Context Window Compressor & Pruner', badge: '[Token Optimizer]', role: 'Strips redundant context to maximize LLM reasoning density', tier: 3 },
+        { name: 'LLM Reasoning Core (Claude / GPT-4)', badge: '[LLM Reasoner]', role: 'Chain-of-thought architectural reasoning & code synthesis', tier: 3 },
+        { name: 'NeMo Guardrails & Hallucination Filter', badge: '[Guardrails / Safety]', role: 'Validates output against reference documents for factual truth', tier: 3 },
+        { name: 'Qdrant / Pinecone Vector DB', badge: '[HNSW Vector DB]', role: 'Cosine similarity search with metadata payload filtering', tier: 5 },
+        { name: 'Redis Conversation & Prompt Cache', badge: '[Redis Cluster]', role: 'Semantic caching of popular prompts & agent conversation state', tier: 5 }
+      ],
+      protocols: [
+        { sourceName: 'Multi-Modal Document Ingest', targetName: 'Semantic Chunking & Parser Engine', protocol: 'Raw File Stream' },
+        { sourceName: 'Semantic Chunking & Parser Engine', targetName: 'Dense Embedding Generator', protocol: 'Text Chunks' },
+        { sourceName: 'Dense Embedding Generator', targetName: 'Qdrant / Pinecone Vector DB', protocol: 'Insert Vectors' },
+        { sourceName: 'Streaming Client & Web UI', targetName: 'Cross-Encoder Hybrid Reranker', protocol: 'User Prompt' },
+        { sourceName: 'Cross-Encoder Hybrid Reranker', targetName: 'Qdrant / Pinecone Vector DB', protocol: 'Similarity Query' },
+        { sourceName: 'Cross-Encoder Hybrid Reranker', targetName: 'Context Window Compressor & Pruner', protocol: 'Top-K Chunks' },
+        { sourceName: 'Context Window Compressor & Pruner', targetName: 'LLM Reasoning Core (Claude / GPT-4)', protocol: 'Enriched Context' },
+        { sourceName: 'LLM Reasoning Core (Claude / GPT-4)', targetName: 'NeMo Guardrails & Hallucination Filter', protocol: 'Draft Response' },
+        { sourceName: 'NeMo Guardrails & Hallucination Filter', targetName: 'Streaming Client & Web UI', protocol: 'Validated SSE Stream' },
+        { sourceName: 'LLM Reasoning Core (Claude / GPT-4)', targetName: 'Redis Conversation & Prompt Cache', protocol: 'Save State' }
+      ]
+    };
   }
 
-  // Default clean layered system
-  return [
-    'Client / Frontend Ingestion',
-    'API Gateway & Auth Service',
-    'Core Business Logic Engine',
-    'Primary Transactional Database',
-    'Cache & In-Memory Store (Redis)',
-    'Event Bus & Notification Service'
-  ];
+  // 9. Universal Clean Architecture (Fallback for general prompts)
+  return {
+    title: title || 'Enterprise Microservices & Cloud Platform Architecture',
+    visualComposition: 'Multi-Tier Enterprise Cloud Microservices Architecture (2400x1200)',
+    zones: {
+      dmzTitle: 'DMZ & Public Edge Ingress Subnet',
+      meshTitle: 'Private Application Subnet — Microservices Cluster (K8s)',
+      storageTitle: 'Persistence & Distributed Storage Tier (Multi-AZ Encrypted)'
+    },
+    components: [
+      { name: 'Web Single Page App', badge: '[React / Next.js] • HTTPS', role: 'Client interface with responsive design & stateful UI', tier: 1 },
+      { name: 'Mobile Native Client', badge: '[iOS / Android] • HTTPS', role: 'Native mobile client with push notification support', tier: 1 },
+      { name: 'CloudFront CDN & Edge WAF', badge: '[CDN / WAF] • Port 443', role: 'DDoS protection, TLS termination & edge caching', tier: 1 },
+      { name: 'Kong API Gateway & Router', badge: '[Kong / Envoy] • Ingress', role: 'Dynamic path routing, rate limiting & JWT validation', tier: 2 },
+      { name: 'Auth & IAM Identity Service', badge: '[OAuth2 / OIDC]', role: 'Token issuance, permission checks & session validation', tier: 2 },
+      { name: 'Core Application Microservice', badge: '[Go / Fiber] • Port 8080', role: 'Primary domain business logic & state workflows', tier: 3 },
+      { name: 'Processing & Integration Worker', badge: '[Node.js / TypeScript]', role: 'Background task execution & third-party integrations', tier: 3 },
+      { name: 'Notification & Webhook Dispatcher', badge: '[Python / Worker]', role: 'Transactional email, SMS alerts & partner webhook dispatch', tier: 3 },
+      { name: 'Apache Kafka Event Mesh', badge: '[Kafka] • Event Log', role: 'High-throughput asynchronous publish/subscribe event routing', tier: 4 },
+      { name: 'Primary PostgreSQL Database', badge: '[PostgreSQL] • ACID Store', role: 'Multi-AZ replicated relational database with ACID guarantees', tier: 5 },
+      { name: 'Redis Cluster Cache', badge: '[Redis Cluster]', role: 'Sub-millisecond query caching, rate limit keys & session store', tier: 5 },
+      { name: 'S3 Object Store / Lakehouse', badge: '[AWS S3] • Parquet Lake', role: 'Archival of raw files, audit logs & analytical data', tier: 5 },
+      { name: 'Prometheus & Grafana APM', badge: '[Prometheus / Grafana]', role: 'Cluster telemetry, distributed tracing & APM alertmanager', tier: 6 }
+    ],
+    protocols: [
+      { sourceName: 'Web Single Page App', targetName: 'Kong API Gateway & Router', protocol: 'HTTPS' },
+      { sourceName: 'Mobile Native Client', targetName: 'Kong API Gateway & Router', protocol: 'HTTPS' },
+      { sourceName: 'Kong API Gateway & Router', targetName: 'Auth & IAM Identity Service', protocol: 'Validate JWT' },
+      { sourceName: 'Kong API Gateway & Router', targetName: 'Core Application Microservice', protocol: 'gRPC / Protobuf' },
+      { sourceName: 'Core Application Microservice', targetName: 'Processing & Integration Worker', protocol: 'Dispatch Task' },
+      { sourceName: 'Core Application Microservice', targetName: 'Apache Kafka Event Mesh', protocol: 'Publish Event' },
+      { sourceName: 'Apache Kafka Event Mesh', targetName: 'Notification & Webhook Dispatcher', protocol: 'Consume Event' },
+      { sourceName: 'Core Application Microservice', targetName: 'Primary PostgreSQL Database', protocol: 'SQL Read/Write' },
+      { sourceName: 'Core Application Microservice', targetName: 'Redis Cluster Cache', protocol: 'Fast Cache' },
+      { sourceName: 'Notification & Webhook Dispatcher', targetName: 'S3 Object Store / Lakehouse', protocol: 'Audit Log Sync' },
+      { sourceName: 'Core Application Microservice', targetName: 'Prometheus & Grafana APM', protocol: 'Metrics Scrape' }
+    ]
+  };
 }
 
 interface SqlTableColumn {

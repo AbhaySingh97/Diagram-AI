@@ -30,7 +30,7 @@ function escapeXml(str: string): string {
 function wrapInMxfile(title: string, width: number, height: number, nodesXml: string, edgesXml: string): string {
   return `<mxfile host="app.diagrams.net">
   <diagram id="codebase_diagram" name="Page-1">
-    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="${width}" pageHeight="${height}" math="0" shadow="0">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="${width}" pageHeight="${height}" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
