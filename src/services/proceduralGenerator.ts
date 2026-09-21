@@ -94,10 +94,19 @@ export function generateProceduralDiagram(prompt: string, reasoningContext?: str
     diagramTitle = diagramTitle.slice(0, 50).replace(/\s+\S*$/, '');
   }
 
-  // 0. Check for SQL DDL Schema (e.g. "CREATE TABLE users (...)")
+  // 0. Check for SQL DDL Schema (e.g. "CREATE TABLE users (...)\")\
   const sqlErd = parseSqlSchemaToDiagram(fullText);
   if (sqlErd) {
     return sqlErd;
+  }
+
+  // 0.5 NEW: Natural Language Graph Parser (comma + conjunction tokenizer)
+  // Fires for any prompt that has ≥3 comma/conjunction-separated concepts.
+  // This is the primary route for plain-language prompts like:
+  //   "water quality sensor, then data collector, and then AI processor, leading to alert system"
+  const nlGraph = parseNaturalLanguageToGraph(cleanPrompt, diagramTitle);
+  if (nlGraph) {
+    return nlGraph;
   }
 
   // 1. Check for Markdown Tiered Architecture in reasoning context or prompt (e.g. "Tier 1 – Clients", "Tier 2 – Microservices")
@@ -1197,6 +1206,296 @@ function getNodeStyle(name: string, layerIndex = 0): string {
 
   // Default clean Draw.io card
   return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=2;fontColor=#0f172a;fontSize=12;fontStyle=1;';
+}
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * NLP Comma + Conjunction Graph Parser
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Research basis: Breaking natural language into diagram elements uses the same
+ * chunking strategy as dependency parsing in NLP:
+ *   1. Comma-split → clause segmentation (coordination)
+ *   2. Conjunction/preposition split → edge creation (hypotaxis / parataxis)
+ *   3. Keyword matching → node type / shape annotation (lexical semantics)
+ *   4. Graph topology analysis → auto-layout (pipeline vs. hub-spoke vs. tiers)
+ *
+ * The "comma + conjunction" model is grounded in Rhetorical Structure Theory
+ * (RST) where connectives signal relational propositions between discourse units.
+ *
+ * Logic:
+ *   Input:  "sensor data, then pre-processing and feature extraction, leading to ML model"
+ *   Tokens: ["sensor data", "pre-processing", "feature extraction", "ML model"]
+ *   Edges:  [0→1, 1→2 (branch), 2→3]
+ *
+ * The parser returns null when it finds fewer than 3 meaningful nodes (defers
+ * to existing heuristics in that case).
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+// Conjunction / flow connective patterns that produce EDGES (ordered: most specific first)
+const EDGE_CONNECTIVES = [
+  // Explicit flow arrows
+  { re: /\s*(?:-->|->|→|⟶)\s*/g, label: '' },
+  // Sequential connectives
+  { re: /\s*,?\s*(?:and\s+)?then\s+/gi, label: '' },
+  { re: /\s*,?\s*followed\s+by\s+/gi, label: '' },
+  { re: /\s*,?\s*leading\s+to\s+/gi, label: '' },
+  { re: /\s*,?\s*leads?\s+to\s+/gi, label: '' },
+  { re: /\s*,?\s*proceeding\s+(?:to|into)\s+/gi, label: '' },
+  { re: /\s*,?\s*flowing\s+(?:to|into|through)\s+/gi, label: '' },
+  { re: /\s*,?\s*passing\s+(?:to|into|through)\s+/gi, label: '' },
+  { re: /\s*,?\s*sends?\s+(?:data\s+)?to\s+/gi, label: 'sends data' },
+  { re: /\s*,?\s*connect(?:s|ed|ing)?\s+to\s+/gi, label: 'connects' },
+  { re: /\s*,?\s*linked?\s+to\s+/gi, label: '' },
+  { re: /\s*,?\s*routes?\s+to\s+/gi, label: 'routes' },
+  { re: /\s*,?\s*forward(?:s|ed|ing)?\s+to\s+/gi, label: 'forwards' },
+  { re: /\s*,?\s*(?:which\s+)?triggers?\s+/gi, label: 'triggers' },
+  { re: /\s*,?\s*(?:which\s+)?activates?\s+/gi, label: 'activates' },
+  // "through / via / using"  → intermediate node connector
+  { re: /\s*,?\s*(?:through|via|using|with)\s+/gi, label: 'via' },
+  // "into"
+  { re: /\s*,?\s*into\s+/gi, label: '' },
+  // Generic "and" — only last resort (lowest priority)
+  { re: /\s*,\s+and\s+/gi, label: '' },
+];
+
+// Filler words to strip from raw segments before using as node labels
+const STRIP_PREFIXES = /^(?:the|a|an|its|their|this|that|which|each|every|some|any|all|both|either|another|new|existing|additional|following|above|below|next)\s+/gi;
+
+// Node type classifier → Draw.io style
+function classifyNlNode(label: string): string {
+  const l = label.toLowerCase();
+  if (/\bstart\b|\bbegin\b|\bentry\b|\binput\b/.test(l)) {
+    return 'rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;strokeWidth=2;fontColor=#14532d;fontSize=12;fontStyle=1;';
+  }
+  if (/\bend\b|\bstop\b|\bexit\b|\boutput\b|\bresult\b|\bresponse\b|\breturn\b/.test(l)) {
+    return 'rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#fee2e2;strokeColor=#dc2626;strokeWidth=2;fontColor=#7f1d1d;fontSize=12;fontStyle=1;';
+  }
+  if (/database|db|storage|store|redis|mongo|postgres|sql|s3|bucket|lake|cache|index/.test(l)) {
+    return 'shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;fontColor=#064e3b;fontSize=12;fontStyle=1;';
+  }
+  if (/decision|check|verify|validate|evaluat|condition|if |whether|test|inspect/.test(l)) {
+    return 'rhombus;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=2;fontColor=#7c2d12;fontSize=12;fontStyle=1;';
+  }
+  if (/sensor|iot|device|hardware|camera|gps|beacon|scanner|rfid|actuator|meter/.test(l)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#f59e0b;strokeWidth=2;fontColor=#78350f;fontSize=12;fontStyle=1;';
+  }
+  if (/ai|ml|model|neural|predict|classi|detect|train|infer|llm|gpt|bert/.test(l)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f3ff;strokeColor=#7c3aed;strokeWidth=2;fontColor=#4c1d95;fontSize=12;fontStyle=1;';
+  }
+  if (/api|gateway|proxy|router|load.?balanc|cdn|nginx|ingress/.test(l)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=2;fontColor=#1e3a8a;fontSize=12;fontStyle=1;';
+  }
+  if (/alert|notif|email|sms|push|webhook|slack|telegram/.test(l)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#fdf2f8;strokeColor=#db2777;strokeWidth=2;fontColor=#831843;fontSize=12;fontStyle=1;';
+  }
+  if (/user|client|browser|mobile|app|frontend|dashboard|portal|ui/.test(l)) {
+    return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f0f9ff;strokeColor=#0284c7;strokeWidth=2;fontColor=#0369a1;fontSize=12;fontStyle=1;';
+  }
+  // Default
+  return 'rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#475569;strokeWidth=2;fontColor=#0f172a;fontSize=12;fontStyle=1;';
+}
+
+interface NlNode {
+  id: string;
+  label: string;
+  style: string;
+}
+interface NlEdge {
+  srcId: string;
+  tgtId: string;
+  label: string;
+}
+
+function parseNaturalLanguageToGraph(prompt: string, title: string): { xml: string; description: string } | null {
+  // ── PHASE 1: Tokenize on commas (primary clause boundary) ──────────────────
+  // First normalise arrow-like notation to commas so the comma split catches them
+  let normalised = prompt
+    .replace(/\s*(?:-->|->|→|⟶)\s*/g, ', ')
+    // remove "create/draw/design/build/make a/an <X> diagram/system" prefix instructions
+    .replace(/^(?:create|draw|design|build|generate|make)\s+(?:an?\s+)?(?:[a-z0-9 \-]+?\s+)?(?:diagram|system|architecture|flowchart|chart)\s+(?:for|of|showing|with|that|which)?\s*/i, '')
+    .replace(/^(?:create|draw|design|build|generate|make)\s+(?:an?\s+)?\s*/i, '')
+    .trim();
+
+  // Split on commas (the primary natural-language separator)
+  const rawSegments = normalised.split(/\s*,\s*/);
+
+  // ── PHASE 2: Within each segment, detect conjunction / connective phrases ──
+  // Each segment may itself contain "and then", "leading to", "through", etc.
+  // We split on those to get sub-segments and record the edge labels.
+  interface RawSegment { text: string; edgeLabel: string }
+  const allSegments: RawSegment[] = [];
+
+  for (const seg of rawSegments) {
+    let remainder = seg.trim();
+    let lastLabel = '';
+    let found = true;
+
+    while (found && remainder.length > 0) {
+      found = false;
+      for (const { re, label } of EDGE_CONNECTIVES) {
+        re.lastIndex = 0;
+        const m = re.exec(remainder);
+        if (m && m.index > 0) {
+          const before = remainder.slice(0, m.index).trim();
+          if (before.length >= 2) {
+            allSegments.push({ text: before, edgeLabel: lastLabel });
+            lastLabel = label;
+            remainder = remainder.slice(m.index + m[0].length).trim();
+            found = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (remainder.length >= 2) {
+      allSegments.push({ text: remainder, edgeLabel: lastLabel });
+    }
+  }
+
+  // ── PHASE 3: Normalise and deduplicate node labels ─────────────────────────
+  function normaliseLabel(raw: string): string {
+    return raw
+      .replace(STRIP_PREFIXES, '')
+      .replace(/[.!?]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\b\w/g, (c) => c.toUpperCase()); // Title Case
+  }
+
+  const seen = new Map<string, string>(); // normalised label → id
+  const nodes: NlNode[] = [];
+  const edges: NlEdge[] = [];
+  const segNodeIds: string[] = [];
+
+  for (let i = 0; i < allSegments.length; i++) {
+    const label = normaliseLabel(allSegments[i].text);
+    if (!label || label.length < 2 || label.length > 80) {
+      segNodeIds.push('');
+      continue;
+    }
+
+    // Deduplicate
+    const existing = seen.get(label.toLowerCase());
+    if (existing) {
+      segNodeIds.push(existing);
+      continue;
+    }
+
+    const id = `nl_node_${nodes.length + 1}`;
+    const style = classifyNlNode(label);
+    nodes.push({ id, label, style });
+    seen.set(label.toLowerCase(), id);
+    segNodeIds.push(id);
+  }
+
+  // Need at least 3 meaningful nodes to use this path (otherwise defer)
+  const uniqueNodeCount = nodes.length;
+  if (uniqueNodeCount < 3) return null;
+
+  // ── PHASE 4: Build edge list from sequential adjacency ─────────────────────
+  for (let i = 1; i < segNodeIds.length; i++) {
+    const src = segNodeIds[i - 1];
+    const tgt = segNodeIds[i];
+    if (src && tgt && src !== tgt) {
+      // Avoid duplicate edges
+      const already = edges.some((e) => e.srcId === src && e.tgtId === tgt);
+      if (!already) {
+        edges.push({ srcId: src, tgtId: tgt, label: allSegments[i].edgeLabel || '' });
+      }
+    }
+  }
+
+  // ── PHASE 5: Auto-layout ──────────────────────────────────────────────────
+  // Detect topology:
+  //   • Pipeline  → each node connects to the next (chain)
+  //   • Hub-spoke → one central node connects to many
+  //   • Tiers     → nodes explicitly named with "tier/layer/level"
+  const inDegree = new Map<string, number>();
+  const outDegree = new Map<string, number>();
+  nodes.forEach((n) => { inDegree.set(n.id, 0); outDegree.set(n.id, 0); });
+  edges.forEach((e) => {
+    outDegree.set(e.srcId, (outDegree.get(e.srcId) || 0) + 1);
+    inDegree.set(e.tgtId, (inDegree.get(e.tgtId) || 0) + 1);
+  });
+
+  const maxOut = Math.max(...outDegree.values());
+  const isHubSpoke = maxOut >= Math.floor(uniqueNodeCount * 0.5) && uniqueNodeCount >= 4;
+  const isTiered = /tier|layer|level/i.test(prompt) && uniqueNodeCount >= 4;
+
+  const nodeWidth = 180;
+  const nodeHeight = 70;
+
+  let nodesXml = '';
+  let edgesXml = '';
+
+  if (isHubSpoke) {
+    // Star layout: hub in centre, spokes arranged around it
+    const hubId = [...outDegree.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    const hub = nodes.find((n) => n.id === hubId)!;
+    const spokes = nodes.filter((n) => n.id !== hubId);
+    const cx = 500, cy = 400;
+    const radius = Math.max(280, spokes.length * 55);
+
+    nodesXml += `\n        <mxCell id="${hub.id}" value="&lt;b&gt;${escapeXml(hub.label)}&lt;/b&gt;" style="${hub.style}" vertex="1" parent="1">
+          <mxGeometry x="${cx - nodeWidth / 2}" y="${cy - nodeHeight / 2}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+
+    spokes.forEach((n, idx) => {
+      const angle = (2 * Math.PI * idx) / spokes.length - Math.PI / 2;
+      const x = Math.round(cx + radius * Math.cos(angle) - nodeWidth / 2);
+      const y = Math.round(cy + radius * Math.sin(angle) - nodeHeight / 2);
+      nodesXml += `\n        <mxCell id="${n.id}" value="&lt;b&gt;${escapeXml(n.label)}&lt;/b&gt;" style="${n.style}" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+    });
+
+  } else if (isTiered && uniqueNodeCount >= 4) {
+    // Vertical tiers: distribute evenly by row
+    const cols = Math.ceil(Math.sqrt(uniqueNodeCount));
+    const pitchX = nodeWidth + 80;
+    const pitchY = nodeHeight + 100;
+    const totalW = cols * pitchX + 60;
+    nodes.forEach((n, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const x = Math.round((totalW - cols * pitchX) / 2) + col * pitchX + 60;
+      const y = 80 + row * pitchY;
+      nodesXml += `\n        <mxCell id="${n.id}" value="&lt;b&gt;${escapeXml(n.label)}&lt;/b&gt;" style="${n.style}" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+    });
+
+  } else {
+    // Default: horizontal pipeline (left → right)
+    const pitchX = nodeWidth + 100;
+    const centerY = 200;
+
+    nodes.forEach((n, idx) => {
+      const x = 60 + idx * pitchX;
+      nodesXml += `\n        <mxCell id="${n.id}" value="&lt;b&gt;${escapeXml(n.label)}&lt;/b&gt;" style="${n.style}" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="${centerY}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+    });
+  }
+
+  // ── PHASE 6: Render edges ──────────────────────────────────────────────────
+  edges.forEach((e, idx) => {
+    const edgeLabel = e.label ? escapeXml(e.label) : '';
+    edgesXml += `\n        <mxCell id="nl_edge_${idx + 1}" value="${edgeLabel}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="${e.srcId}" target="${e.tgtId}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+  });
+
+  const totalW = isHubSpoke ? 1000 : Math.max(900, uniqueNodeCount * (nodeWidth + 100) + 60);
+  const totalH = isHubSpoke ? 800 : (isTiered ? Math.ceil(uniqueNodeCount / Math.ceil(Math.sqrt(uniqueNodeCount))) * (nodeHeight + 100) + 120 : 450);
+
+  const xml = wrapInMxfile(title, totalW, totalH, nodesXml, edgesXml);
+  return {
+    xml,
+    description: `Generated **${title}** diagram with **${uniqueNodeCount} nodes** and **${edges.length} connections** parsed from natural language using comma + conjunction tokenization.`
+  };
 }
 
 function wrapInMxfile(title: string, width: number, height: number, nodesXml: string, edgesXml: string): string {

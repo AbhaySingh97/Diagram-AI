@@ -707,12 +707,11 @@ async function callOpenAICompatibleApi(
       }
 
       if (isGroq || isOpenRouter) {
-        console.warn(`All cloud models returned errors on ${config.provider}. Generating diagram via universal visual engine.`);
-        const proc = generateProceduralDiagram(prompt);
-        return {
-          textResponse: generateAgentDiagramWalkthrough(prompt, proc.xml),
-          xml: proc.xml
-        };
+        const providerName = isGroq ? 'Groq' : 'OpenRouter';
+        throw new Error(
+          `All available models on ${providerName} returned errors (HTTP ${response.status}). ` +
+          `Please check your API key in Settings, switch to a different provider, or try again shortly.`
+        );
       }
 
       throw new Error(`Server returned HTTP ${response.status}: ${parsedMsg || response.statusText}`);

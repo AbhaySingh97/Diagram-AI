@@ -40,6 +40,8 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
   const onXmlUpdatedRef = useRef(onXmlUpdated);
   const onCanvasEditedRef = useRef(onCanvasEdited);
   const isDarkRef = useRef<boolean>(isDark);
+  // Queue a pending load so it fires as soon as iframe emits 'init'
+  const pendingLoadRef = useRef<{ xmlData: string; autoFit: boolean } | null>(null);
 
   // Keep refs in sync with props on every render
   useEffect(() => {
@@ -111,7 +113,14 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
 
       if (msg.event === 'init') {
         isReadyRef.current = true;
-        sendXmlToIframe(xmlRef.current || BLANK_DIAGRAM_XML, true);
+        // Flush any pending load queued before iframe was ready
+        if (pendingLoadRef.current) {
+          const { xmlData, autoFit } = pendingLoadRef.current;
+          pendingLoadRef.current = null;
+          sendXmlToIframe(xmlData, autoFit);
+        } else {
+          sendXmlToIframe(xmlRef.current || BLANK_DIAGRAM_XML, true);
+        }
       }
 
       if ((msg.event === 'autosave' || msg.event === 'save') && msg.xml) {
@@ -145,21 +154,31 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({
 
   // React ONLY to external xml / loadKey changes after iframe init
   useEffect(() => {
-    if (!isReadyRef.current) return;
-
     const isExplicitKeyChange = loadKey !== prevLoadKeyRef.current;
     prevLoadKeyRef.current = loadKey;
 
     const currentClean = (xml || BLANK_DIAGRAM_XML).trim();
     const lastClean = (lastLoadedXmlRef.current || '').trim();
 
-    // If change came from the user canvas interaction, do not reload or reset viewport
+    // No-op: content unchanged and not an explicit key change
     if (!isExplicitKeyChange && currentClean === lastClean) {
+      return;
+    }
+
+    if (!isReadyRef.current) {
+      // Queue the load — it will be flushed once iframe emits 'init'
+      pendingLoadRef.current = { xmlData: xml || BLANK_DIAGRAM_XML, autoFit: isExplicitKeyChange };
       return;
     }
 
     sendXmlToIframe(xml || BLANK_DIAGRAM_XML, isExplicitKeyChange);
   }, [xml, loadKey, sendXmlToIframe]);
+
+  // Reset readiness flag whenever the iframe key changes (e.g. dark/light theme switch)
+  // so the pending-queue mechanism works correctly on remount
+  useEffect(() => {
+    isReadyRef.current = false;
+  }, [isDark]);
 
   // Draw.io embed URL: ui=atlas enables full editing tools, pv=0 disables page tiling/blank pages
   const embedUrl = `https://embed.diagrams.net/?embed=1&ui=atlas&spin=1&proto=json&configure=1&noSaveBtn=1&noExitBtn=1&libraries=1&format=1&sidebar=1&pv=0&dark=${isDark ? '1' : '0'}`;
