@@ -439,6 +439,36 @@ export async function fetchAvailableModels(baseUrl: string): Promise<string[]> {
 }
 
 
+/**
+ * Determines whether a user prompt is an iterative modification of the existing diagram
+ * (e.g. "Add Redis cache", "Change color to green") versus a brand-new diagram request
+ * (e.g. "Draw water monitoring embedded system", "Create an AI solar panel architecture").
+ */
+export function isRefinementPrompt(prompt: string): boolean {
+  if (!prompt || typeof prompt !== 'string') return false;
+  const p = prompt.trim().toLowerCase();
+
+  // If prompt explicitly requests creating/drawing a new diagram or architecture from scratch
+  if (
+    /^(?:create|draw|design|build|generate|make)\s+(?:an?|the)?\s*(?:new|fresh|complete|full|entire|professional)?\s*(?:architecture|diagram|system|flowchart|erd|pipeline|topology|schema|network)\b/i.test(p) ||
+    /^(?:draw|create|design|build)\s+[a-z0-9]/i.test(p)
+  ) {
+    return false;
+  }
+
+  // Refinement keywords
+  const refinementPatterns = [
+    /^(?:add|insert|attach|append|include)\b/i,
+    /^(?:remove|delete|drop|strip|prune)\b/i,
+    /^(?:change|modify|update|edit|rename|replace|reorganize|restyle|recolor|color|align|fix|convert|switch)\b/i,
+    /^(?:connect|link|wire|route)\b/i,
+    /^(?:make|set)\s+(?:it|the|this|all|nodes|boxes|background|layout|arrows)\b/i,
+    /\b(?:in between|between|next to|above|below|to the existing|into the existing|in the existing)\b/i
+  ];
+
+  return refinementPatterns.some((pattern) => pattern.test(p));
+}
+
 export async function generateDiagramXml(
   prompt: string,
   history: ChatMessage[],
@@ -477,9 +507,10 @@ export async function generateDiagramXml(
     }
   }
 
-  // Full un-truncated existing diagram XML context (up to 15,000 characters)
+  // Full un-truncated existing diagram XML context ONLY for refinement requests
   let cleanXmlContext = '';
-  if (currentXml && currentXml.trim()) {
+  const isRefinement = isRefinementPrompt(prompt);
+  if (isRefinement && currentXml && currentXml.trim()) {
     let clean = currentXml.trim();
     if (clean.length > 15000) {
       clean = clean.slice(0, 15000) + '\n<!-- [remaining diagram elements preserved on canvas] -->';

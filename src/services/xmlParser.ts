@@ -623,6 +623,56 @@ export function repairAndValidateXml(xml: string): string {
     console.warn('Coordinate normalization skipped:', err);
   }
 
+  // Prune Empty / Ghost Containers (e.g. leftover swimlanes from previous diagrams with no children or edges)
+  try {
+    const containerNodes = vertices.filter((v) => v.isContainer);
+    if (containerNodes.length > 0) {
+      const nonContainerNodes = vertices.filter((v) => !v.isContainer && v.id !== '0' && v.id !== '1');
+      const edgeMatches = [...cleaned.matchAll(/<mxCell\b[^>]*?edge="1"[^>]*?(?:source="([^"]+)"|target="([^"]+)")/gi)];
+      const connectedNodeIds = new Set<string>();
+      edgeMatches.forEach((m) => {
+        if (m[1]) connectedNodeIds.add(m[1]);
+        if (m[2]) connectedNodeIds.add(m[2]);
+      });
+
+      const emptyContainerIds = new Set<string>();
+
+      containerNodes.forEach((c) => {
+        // Check if any node is a child of this container by parent ID
+        const hasParentChild = nonContainerNodes.some((n) => n.parent === c.id);
+        
+        // Check if any node is visually contained inside this container's bounds
+        const hasContainedChild = nonContainerNodes.some((n) => {
+          return (
+            n.x >= c.x - 30 &&
+            n.x + n.w <= c.x + c.w + 30 &&
+            n.y >= c.y - 10 &&
+            n.y + n.h <= c.y + c.h + 30
+          );
+        });
+
+        // Check if any edge connects to the container itself
+        const hasEdge = connectedNodeIds.has(c.id);
+
+        if (!hasParentChild && !hasContainedChild && !hasEdge) {
+          emptyContainerIds.add(c.id);
+        }
+      });
+
+      if (emptyContainerIds.size > 0) {
+        cleaned = cleaned.replace(/<mxCell\b([^>]*?vertex="1"[^>]*?)>(?:[\s\S]*?<\/mxCell>)?/gi, (fullMatch, attrs) => {
+          const idMatch = attrs.match(/\bid="([^"]+)"/i);
+          if (idMatch && emptyContainerIds.has(idMatch[1])) {
+            return '';
+          }
+          return fullMatch;
+        });
+      }
+    }
+  } catch (err) {
+    console.warn('Ghost container pruning skipped:', err);
+  }
+
   // Ensure <root> has <mxCell id="0" /> and <mxCell id="1" parent="0" />
   if (cleaned.includes('<root>')) {
     if (!/<mxCell\s+id="0"\s*\/?>/i.test(cleaned)) {
