@@ -446,7 +446,8 @@ export async function generateDiagramXml(
   prompt: string,
   history: ChatMessage[],
   config: LLMConfig,
-  currentXml?: string
+  currentXml?: string,
+  diffSummary?: string
 ): Promise<{ textResponse: string; xml: string | null }> {
   if (config.provider === 'mock') {
     const procedural = generateProceduralDiagram(prompt);
@@ -476,14 +477,18 @@ export async function generateDiagramXml(
     }
   }
 
-  // Sanitize currentXml for prompt injection to prevent hitting TPM limits on follow-ups
+  // Full un-truncated existing diagram XML context (up to 15,000 characters)
   let cleanXmlContext = '';
   if (currentXml && currentXml.trim()) {
     let clean = currentXml.trim();
-    if (clean.length > 2500) {
-      clean = clean.slice(0, 2500) + '\n<!-- [remaining diagram elements preserved on canvas] -->';
+    if (clean.length > 15000) {
+      clean = clean.slice(0, 15000) + '\n<!-- [remaining diagram elements preserved on canvas] -->';
     }
-    cleanXmlContext = `\n\nCURRENT EXISTING DIAGRAM XML (modify/extend this diagram):\n\`\`\`xml\n${clean}\n\`\`\`\nUpdate and extend this diagram cleanly. Preserve existing node IDs where appropriate and add requested connections.`;
+    const diffNotice = diffSummary && !diffSummary.includes('No visual changes')
+      ? `\nRECENT USER MANUAL CANVAS CHANGES:\n• ${diffSummary}\n`
+      : '';
+
+    cleanXmlContext = `\n\nCURRENT EXISTING DIAGRAM XML (modify/extend this diagram):\n\`\`\`xml\n${clean}\n\`\`\`${diffNotice}\nSURGICAL EDIT & EXTENSION INSTRUCTIONS:\n- You are updating an EXISTING Draw.io diagram.\n- PRESERVE existing node IDs, positions, and styles unless the user explicitly requested modifying or deleting them.\n- When adding new components, place them adjacent to their connected nodes and wire them with orthogonal protocol-labeled edges.\n- Return the complete updated Draw.io XML inside an \`\`\`xml block.`;
   }
 
   const systemPrompt = cleanXmlContext

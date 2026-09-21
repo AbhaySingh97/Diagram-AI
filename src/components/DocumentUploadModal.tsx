@@ -9,7 +9,12 @@ interface DocumentUploadModalProps {
 }
 
 export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({ file, onClose, onGenerate }) => {
-  const [intent, setIntent] = useState<DiagramIntent>('flowchart');
+  const isCodebase = /docker-compose|compose\.ya?ml|prisma|k8s|deployment|service\.ya?ml|dockerfile/i.test(file.name);
+  const defaultIntent: DiagramIntent =
+    /prisma|\.sql/i.test(file.name) ? 'erd' :
+    isCodebase ? 'architecture' : 'flowchart';
+
+  const [intent, setIntent] = useState<DiagramIntent>(defaultIntent);
   const [isParsing, setIsParsing] = useState(false);
   const [parsed, setParsed] = useState<ParsedDocument | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
@@ -23,6 +28,8 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({ file, 
       setParseError(result.error || 'Could not extract text from this file.');
     } else {
       setParsed(result);
+      if (result.codebaseResult?.category === 'prisma') setIntent('erd');
+      else if (result.codebaseResult?.category === 'docker-compose' || result.codebaseResult?.category === 'kubernetes') setIntent('architecture');
     }
   };
 
@@ -33,7 +40,7 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({ file, 
     }
   };
 
-  const fileExt = file.name.split('.').pop()?.toUpperCase() || 'FILE';
+  const fileExt = file.name.split('.').pop()?.toUpperCase() || (isCodebase ? 'CODE' : 'FILE');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -98,18 +105,31 @@ export const DocumentUploadModal: React.FC<DocumentUploadModalProps> = ({ file, 
 
           {/* Parsed success info */}
           {parsed && !parseError && (
-            <div className="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800/40">
-              <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-xs font-medium text-green-700 dark:text-green-400">
-                  Text extracted successfully
-                </p>
-                <p className="text-[11px] text-green-600 dark:text-green-500 mt-0.5">
-                  {parsed.wordCount.toLocaleString()} words
-                  {parsed.pageCount ? ` · ${parsed.pageCount} page${parsed.pageCount !== 1 ? 's' : ''}` : ''}
-                  {' '}· Ready to generate
-                </p>
+            <div className="space-y-2">
+              <div className="flex items-start gap-2 px-3 py-2.5 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800/40">
+                <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-medium text-green-700 dark:text-green-400">
+                    {parsed.codebaseResult ? 'Codebase configuration analyzed' : 'Text extracted successfully'}
+                  </p>
+                  <p className="text-[11px] text-green-600 dark:text-green-500 mt-0.5">
+                    {parsed.wordCount.toLocaleString()} words
+                    {parsed.pageCount ? ` · ${parsed.pageCount} page${parsed.pageCount !== 1 ? 's' : ''}` : ''}
+                    {' '}· Ready to synthesize diagram
+                  </p>
+                </div>
               </div>
+
+              {parsed.codebaseResult && (
+                <div className="p-3 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 text-xs">
+                  <span className="font-semibold text-indigo-900 dark:text-indigo-300 block mb-1">
+                    ⚡ {parsed.codebaseResult.title}
+                  </span>
+                  <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
+                    {parsed.codebaseResult.summary}
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>

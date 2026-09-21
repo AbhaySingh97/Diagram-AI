@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useCallback } from 'react';
 import { repairAndValidateXml } from '../services/xmlParser';
+import { computeDiagramDiff } from '../services/diagramDiffService';
 
 interface DrawioViewerProps {
   xml: string;
   loadKey?: number;
   isDark?: boolean;
   onXmlUpdated?: (newXml: string) => void;
+  onCanvasEdited?: (newXml: string, diffSummary: string) => void;
 }
 
 const BLANK_DIAGRAM_XML = `<mxfile host="app.diagrams.net">
@@ -19,7 +21,13 @@ const BLANK_DIAGRAM_XML = `<mxfile host="app.diagrams.net">
   </diagram>
 </mxfile>`;
 
-export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, isDark = false, onXmlUpdated }) => {
+export const DrawioViewer: React.FC<DrawioViewerProps> = ({
+  xml,
+  loadKey = 0,
+  isDark = false,
+  onXmlUpdated,
+  onCanvasEdited
+}) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -29,12 +37,14 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
   const loadingLockRef = useRef<boolean>(false);
   const isReadyRef = useRef<boolean>(false);
   const onXmlUpdatedRef = useRef(onXmlUpdated);
+  const onCanvasEditedRef = useRef(onCanvasEdited);
   const isDarkRef = useRef<boolean>(isDark);
 
   // Keep refs in sync with props on every render
   useEffect(() => {
     xmlRef.current = xml;
     onXmlUpdatedRef.current = onXmlUpdated;
+    onCanvasEditedRef.current = onCanvasEdited;
     isDarkRef.current = isDark;
   });
 
@@ -105,8 +115,20 @@ export const DrawioViewer: React.FC<DrawioViewerProps> = ({ xml, loadKey = 0, is
         if (vertexCount === 0 && xmlRef.current) return;
 
         if (msg.xml !== lastLoadedXmlRef.current) {
+          const oldXml = lastLoadedXmlRef.current;
           lastLoadedXmlRef.current = msg.xml;
           onXmlUpdatedRef.current?.(msg.xml);
+
+          if (oldXml && onCanvasEditedRef.current) {
+            try {
+              const diff = computeDiagramDiff(oldXml, msg.xml);
+              if (diff.hasChanges) {
+                onCanvasEditedRef.current(msg.xml, diff.summaryText);
+              }
+            } catch (err) {
+              console.warn('[DrawioViewer] Failed to compute canvas diff:', err);
+            }
+          }
         }
       }
     };

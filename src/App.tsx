@@ -149,6 +149,7 @@ export function App() {
   const [diagramTitle, setDiagramTitle] = useState<string>('Untitled Diagram');
   const [historyStack, setHistoryStack] = useState<DiagramHistoryItem[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
+  const lastCanvasDiffRef = useRef<string>('');
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -649,11 +650,15 @@ export function App() {
     setIsGenerating(true);
 
     try {
+      const diffForLlm = lastCanvasDiffRef.current;
+      lastCanvasDiffRef.current = '';
+
       const response = await generateDiagramXml(
         prompt,
         messages,
         config,
-        currentXml || undefined
+        currentXml || undefined,
+        diffForLlm || undefined
       );
 
       if (response.xml) {
@@ -770,6 +775,36 @@ export function App() {
         featureName: 'PDF & Document AI Summarizer',
         requiredPlan: 'PREMIUM'
       });
+      return;
+    }
+
+    // Direct Codebase Ingestion Engine (Docker Compose, Kubernetes, Prisma ERD, OpenAPI)
+    if (parsedDoc.codebaseResult?.xml) {
+      const codeResult = parsedDoc.codebaseResult;
+      const repaired = repairAndValidateXml(codeResult.xml);
+      setCurrentXml(repaired);
+      setLoadKey((k) => k + 1);
+      const newTitle = `${parsedDoc.fileName.replace(/\.[^/.]+$/, '')} (${codeResult.category.toUpperCase()})`;
+      setDiagramTitle(newTitle);
+      pushHistorySnapshot(repaired, `Ingested ${parsedDoc.fileName}`, newTitle);
+
+      const userMessage: ChatMessage = {
+        id: `doc-user-${Date.now()}`,
+        role: 'user',
+        content: `📁 Ingested codebase configuration **${parsedDoc.fileName}** (${codeResult.category.toUpperCase()}) into live architecture diagram.`,
+        timestamp: Date.now()
+      };
+
+      const assistantMessage: ChatMessage = {
+        id: `doc-assistant-${Date.now() + 1}`,
+        role: 'assistant',
+        content: `✨ **Codebase Ingestion Complete!**\n\n${codeResult.summary}\n\n• **Components Mapped:** ${codeResult.nodesCount} nodes\n• **Connections / Dependencies:** ${codeResult.edgesCount} links\n\nThe diagram is now loaded on your canvas. You can manually drag or re-color components, or instruct me in chat to add services, scale tiers, or adjust routing!`,
+        timestamp: Date.now() + 1,
+        xmlSnippet: repaired,
+        status: 'success'
+      };
+
+      setMessages((prev) => [...prev, userMessage, assistantMessage]);
       return;
     }
 
@@ -998,6 +1033,10 @@ export function App() {
             isDark={isDark}
             onXmlUpdated={(updatedXml) => {
               setCurrentXml(updatedXml);
+            }}
+            onCanvasEdited={(newXml, diffSummary) => {
+              setCurrentXml(newXml);
+              lastCanvasDiffRef.current = diffSummary;
             }}
           />
         </div>

@@ -1,11 +1,26 @@
-﻿/**
+/**
  * documentParser.ts
  * Client-side text extraction from PDF, DOCX, TXT, and MD files.
  * Uses pdf.js (from CDN) for PDF and mammoth.js (from CDN) for DOCX.
  * No server required.
  */
 
-export type SupportedDocType = 'pdf' | 'docx' | 'txt' | 'md' | 'unknown';
+import { analyzeCodebaseFile, type CodebaseAnalysisResult } from './codebaseParser';
+
+export type SupportedDocType =
+  | 'pdf'
+  | 'docx'
+  | 'txt'
+  | 'md'
+  | 'docker-compose'
+  | 'k8s'
+  | 'prisma'
+  | 'openapi'
+  | 'dockerfile'
+  | 'yaml'
+  | 'json'
+  | 'sql'
+  | 'unknown';
 
 export interface ParsedDocument {
   text: string;
@@ -13,10 +28,12 @@ export interface ParsedDocument {
   fileType: SupportedDocType;
   pageCount?: number;
   wordCount: number;
+  codebaseResult?: CodebaseAnalysisResult;
   error?: string;
 }
 
 export type DiagramIntent =
+  | 'architecture'
   | 'flowchart'
   | 'mindmap'
   | 'process'
@@ -25,20 +42,28 @@ export type DiagramIntent =
   | 'sequence';
 
 export const DIAGRAM_INTENT_LABELS: Record<DiagramIntent, string> = {
-  flowchart: 'Flowchart — step-by-step process',
-  mindmap: 'Mind Map — key topics & branches',
+  architecture: 'Cloud / Container Architecture — multi-tier topology',
+  erd: 'Entity-Relationship Diagram (ERD) — tables & keys',
+  flowchart: 'Flowchart — step-by-step process & decisions',
   process: 'Process Map — swimlane workflow',
-  summary: 'Summary Diagram — overview boxes',
-  erd: 'Entity Diagram — relationships & entities',
-  sequence: 'Sequence Diagram — interactions over time',
+  summary: 'Summary Diagram — component overview',
+  mindmap: 'Mind Map — key topics & branches',
+  sequence: 'Sequence Diagram — interactions over time'
 };
 
 export function getDocType(file: File): SupportedDocType {
   const name = file.name.toLowerCase();
+  if (name.includes('docker-compose') || name.includes('compose.yml') || name.includes('compose.yaml')) return 'docker-compose';
+  if (name.endsWith('.prisma')) return 'prisma';
+  if (name === 'dockerfile' || name.startsWith('dockerfile.')) return 'dockerfile';
+  if (name.includes('k8s') || name.includes('deployment') || name.includes('service.yaml')) return 'k8s';
+  if (name.endsWith('.sql')) return 'sql';
   if (name.endsWith('.pdf')) return 'pdf';
   if (name.endsWith('.docx')) return 'docx';
   if (name.endsWith('.txt')) return 'txt';
   if (name.endsWith('.md') || name.endsWith('.markdown')) return 'md';
+  if (name.endsWith('.yaml') || name.endsWith('.yml')) return 'yaml';
+  if (name.endsWith('.json')) return 'json';
   return 'unknown';
 }
 
@@ -134,7 +159,7 @@ export async function parseDocument(file: File): Promise<ParsedDocument> {
       fileName,
       fileType,
       wordCount: 0,
-      error: 'Unsupported file type. Please upload a PDF, DOCX, TXT, or MD file.',
+      error: 'Unsupported file type. Supported: PDF, DOCX, TXT, MD, YAML, JSON, Prisma, SQL, and Dockerfile.',
     };
   }
 
@@ -152,11 +177,22 @@ export async function parseDocument(file: File): Promise<ParsedDocument> {
       text = await extractPlainText(file);
     }
 
-    // Trim to ~12000 chars to keep within LLM context limits
-    const trimmed = text.trim().slice(0, 12000);
+    const trimmed = text.trim().slice(0, 15000);
     const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
 
-    return { text: trimmed, fileName, fileType, pageCount, wordCount };
+    let codebaseResult: CodebaseAnalysisResult | undefined;
+    if (
+      fileType === 'docker-compose' ||
+      fileType === 'k8s' ||
+      fileType === 'prisma' ||
+      fileType === 'dockerfile' ||
+      fileType === 'yaml' ||
+      fileType === 'sql'
+    ) {
+      codebaseResult = analyzeCodebaseFile(trimmed, fileName);
+    }
+
+    return { text: trimmed, fileName, fileType, pageCount, wordCount, codebaseResult };
   } catch (err: any) {
     return {
       text: '',
