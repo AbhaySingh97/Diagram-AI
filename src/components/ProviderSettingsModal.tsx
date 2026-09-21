@@ -666,31 +666,32 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
               {(() => {
                 const currentFontSizePx = typeof prefsForm.fontSize === 'number'
                   ? prefsForm.fontSize
-                  : prefsForm.fontSize === 'small' ? 12
-                  : prefsForm.fontSize === 'large' ? 16
-                  : prefsForm.fontSize === 'xlarge' ? 24
-                  : typeof prefsForm.fontSize === 'string' && !isNaN(parseInt(prefsForm.fontSize, 10))
-                  ? parseInt(prefsForm.fontSize, 10)
-                  : 14;
+                  : prefsForm.fontSize === 'small' ? 11
+                  : prefsForm.fontSize === 'medium' ? 12.5
+                  : prefsForm.fontSize === 'large' ? 14
+                  : prefsForm.fontSize === 'xlarge' ? 16
+                  : typeof prefsForm.fontSize === 'string' && !isNaN(parseFloat(prefsForm.fontSize))
+                  ? parseFloat(prefsForm.fontSize)
+                  : 12.5;
 
                 return (
                   <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] space-y-3">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7] flex items-center space-x-1.5">
                         <Type className="w-3.5 h-3.5 text-blue-500" />
-                        <span>Site Text Size (Pixel-by-Pixel)</span>
+                        <span>Workspace Scale &amp; Text Size (80% Vast Compact View)</span>
                       </label>
                       <div className="flex items-center space-x-2">
                         <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                           {currentFontSizePx}px
                         </span>
-                        {currentFontSizePx !== 14 && (
+                        {currentFontSizePx !== 12.5 && (
                           <button
                             type="button"
-                            onClick={() => handleFontSizeChange(14)}
+                            onClick={() => handleFontSizeChange(12.5)}
                             className="text-[10px] text-slate-500 dark:text-[#a1a1aa] hover:text-blue-600 dark:hover:text-blue-400 underline transition"
                           >
-                            Reset (14px)
+                            Reset (12.5px • 80% Vast)
                           </button>
                         )}
                       </div>
@@ -701,10 +702,10 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       <div className="flex items-center space-x-3">
                         <button
                           type="button"
-                          onClick={() => handleFontSizeChange(Math.max(10, currentFontSizePx - 1))}
+                          onClick={() => handleFontSizeChange(Math.max(10, currentFontSizePx - 0.5))}
                           disabled={currentFontSizePx <= 10}
                           className="w-7 h-7 rounded-md bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] disabled:opacity-40 disabled:cursor-not-allowed border border-slate-300 dark:border-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] text-sm font-bold flex items-center justify-center transition"
-                          title="Decrease by 1px"
+                          title="Decrease by 0.5px"
                         >
                           -
                         </button>
@@ -713,20 +714,20 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                           <input
                             type="range"
                             min="10"
-                            max="30"
-                            step="1"
+                            max="22"
+                            step="0.5"
                             value={currentFontSizePx}
-                            onChange={(e) => handleFontSizeChange(parseInt(e.target.value, 10))}
+                            onChange={(e) => handleFontSizeChange(parseFloat(e.target.value))}
                             className="w-full h-2 bg-slate-200 dark:bg-[#27272a] rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                           />
                         </div>
 
                         <button
                           type="button"
-                          onClick={() => handleFontSizeChange(Math.min(30, currentFontSizePx + 1))}
-                          disabled={currentFontSizePx >= 30}
+                          onClick={() => handleFontSizeChange(Math.min(22, currentFontSizePx + 0.5))}
+                          disabled={currentFontSizePx >= 22}
                           className="w-7 h-7 rounded-md bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] disabled:opacity-40 disabled:cursor-not-allowed border border-slate-300 dark:border-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] text-sm font-bold flex items-center justify-center transition"
-                          title="Increase by 1px"
+                          title="Increase by 0.5px"
                         >
                           +
                         </button>
@@ -735,12 +736,11 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       {/* Tick Markers Along Line */}
                       <div className="flex justify-between text-[10px] text-slate-400 dark:text-[#71717a] px-1 select-none font-mono">
                         <span onClick={() => handleFontSizeChange(10)} className="cursor-pointer hover:text-blue-500">10px</span>
-                        <span onClick={() => handleFontSizeChange(12)} className="cursor-pointer hover:text-blue-500">12px</span>
-                        <span onClick={() => handleFontSizeChange(14)} className="cursor-pointer hover:text-blue-500 font-semibold text-blue-600 dark:text-blue-400">14px (Default)</span>
+                        <span onClick={() => handleFontSizeChange(11)} className="cursor-pointer hover:text-blue-500">11px</span>
+                        <span onClick={() => handleFontSizeChange(12.5)} className="cursor-pointer hover:text-blue-500 font-semibold text-blue-600 dark:text-blue-400">12.5px (80% Vast)</span>
+                        <span onClick={() => handleFontSizeChange(14)} className="cursor-pointer hover:text-blue-500">14px (100%)</span>
                         <span onClick={() => handleFontSizeChange(16)} className="cursor-pointer hover:text-blue-500">16px</span>
                         <span onClick={() => handleFontSizeChange(20)} className="cursor-pointer hover:text-blue-500">20px</span>
-                        <span onClick={() => handleFontSizeChange(24)} className="cursor-pointer hover:text-blue-500">24px</span>
-                        <span onClick={() => handleFontSizeChange(30)} className="cursor-pointer hover:text-blue-500">30px</span>
                       </div>
                     </div>
 

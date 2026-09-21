@@ -102,19 +102,21 @@ export function App() {
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
-  // Apply Theme & Font Size Scaling dynamically in real-time
+  // Apply Theme & Font Size Scaling dynamically in real-time (Default: 12.5px compact vast 80% view)
   useEffect(() => {
-    let px = 14;
+    let px = 12.5;
     if (typeof preferences.fontSize === 'number') {
       px = preferences.fontSize;
     } else if (preferences.fontSize === 'small') {
-      px = 12;
+      px = 11;
+    } else if (preferences.fontSize === 'medium') {
+      px = 12.5;
     } else if (preferences.fontSize === 'large') {
-      px = 16;
+      px = 14;
     } else if (preferences.fontSize === 'xlarge') {
-      px = 24;
+      px = 16;
     } else if (typeof preferences.fontSize === 'string') {
-      const parsed = parseInt(preferences.fontSize, 10);
+      const parsed = parseFloat(preferences.fontSize);
       if (!isNaN(parsed) && parsed >= 8 && parsed <= 40) px = parsed;
     }
     document.documentElement.style.fontSize = `${px}px`;
@@ -278,9 +280,9 @@ export function App() {
         const val = parseInt(saved, 10);
         if (!isNaN(val) && val >= 260 && val <= 1200) return val;
       }
-      return 380;
+      return 350;
     } catch {
-      return 380;
+      return 350;
     }
   });
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);

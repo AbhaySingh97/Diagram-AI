@@ -150,6 +150,167 @@ export function escapeXmlAttribute(val: string): string {
 }
 
 /**
+ * Scans XML string character-by-character with full quote awareness.
+ * 1. Safely escapes unescaped '<', '>', '&', and quotes inside XML attribute values (e.g. value="<b>text</b>").
+ * 2. Removes invalid orphan/bare attribute tokens without '=' that would break XML parsers.
+ * 3. Prevents any '>' inside attribute values from being misinterpreted as the end of the XML element tag.
+ */
+export function sanitizeXmlAttributes(xml: string): string {
+  if (!xml) return '';
+  let result = '';
+  let i = 0;
+  const len = xml.length;
+
+  while (i < len) {
+    if (xml[i] === '<') {
+      // Check for comments <!-- ... -->
+      if (xml.startsWith('<!--', i)) {
+        const commentEnd = xml.indexOf('-->', i + 4);
+        if (commentEnd === -1) {
+          result += xml.slice(i);
+          break;
+        } else {
+          result += xml.slice(i, commentEnd + 3);
+          i = commentEnd + 3;
+          continue;
+        }
+      }
+
+      // Check for CDATA <![CDATA[ ... ]]>
+      if (xml.startsWith('<![CDATA[', i)) {
+        const cdataEnd = xml.indexOf(']]>', i + 9);
+        if (cdataEnd === -1) {
+          result += xml.slice(i);
+          break;
+        } else {
+          result += xml.slice(i, cdataEnd + 3);
+          i = cdataEnd + 3;
+          continue;
+        }
+      }
+
+      // Check for closing tags </tagName>
+      if (xml[i + 1] === '/') {
+        const closeEnd = xml.indexOf('>', i + 2);
+        if (closeEnd === -1) {
+          result += xml.slice(i);
+          break;
+        } else {
+          result += xml.slice(i, closeEnd + 1);
+          i = closeEnd + 1;
+          continue;
+        }
+      }
+
+      // Check for XML declarations <?xml ... ?>
+      if (xml[i + 1] === '?') {
+        const declEnd = xml.indexOf('?>', i + 2);
+        if (declEnd === -1) {
+          result += xml.slice(i);
+          break;
+        } else {
+          result += xml.slice(i, declEnd + 2);
+          i = declEnd + 2;
+          continue;
+        }
+      }
+
+      // Opening or self-closing tag: <tag ... > or <tag ... />
+      let tagStart = i + 1;
+      while (tagStart < len && /\s/.test(xml[tagStart])) tagStart++;
+      let tagEnd = tagStart;
+      while (tagEnd < len && /[a-zA-Z0-9_:-]/.test(xml[tagEnd])) tagEnd++;
+      const tagName = xml.slice(tagStart, tagEnd);
+
+      if (!tagName) {
+        result += '&lt;';
+        i++;
+        continue;
+      }
+
+      let attrPos = tagEnd;
+      let isSelfClosing = false;
+      const attributes: { name: string; value: string }[] = [];
+
+      while (attrPos < len) {
+        while (attrPos < len && /\s/.test(xml[attrPos])) attrPos++;
+
+        if (attrPos >= len) break;
+
+        if (xml[attrPos] === '/') {
+          if (attrPos + 1 < len && xml[attrPos + 1] === '>') {
+            isSelfClosing = true;
+            attrPos += 2;
+            break;
+          }
+        }
+        if (xml[attrPos] === '>') {
+          attrPos++;
+          break;
+        }
+
+        let attrNameStart = attrPos;
+        while (attrPos < len && /[a-zA-Z0-9_:-]/.test(xml[attrPos])) attrPos++;
+        const attrName = xml.slice(attrNameStart, attrPos);
+
+        if (!attrName) {
+          attrPos++;
+          continue;
+        }
+
+        while (attrPos < len && /\s/.test(xml[attrPos])) attrPos++;
+
+        if (attrPos < len && xml[attrPos] === '=') {
+          attrPos++;
+          while (attrPos < len && /\s/.test(xml[attrPos])) attrPos++;
+
+          let attrVal = '';
+          if (attrPos < len && (xml[attrPos] === '"' || xml[attrPos] === "'")) {
+            const quoteChar = xml[attrPos];
+            attrPos++;
+            const valStart = attrPos;
+            while (attrPos < len && xml[attrPos] !== quoteChar) {
+              attrPos++;
+            }
+            attrVal = xml.slice(valStart, attrPos);
+            if (attrPos < len && xml[attrPos] === quoteChar) {
+              attrPos++;
+            }
+          } else {
+            const valStart = attrPos;
+            while (attrPos < len && !/[\s>\/]/.test(xml[attrPos])) {
+              attrPos++;
+            }
+            attrVal = xml.slice(valStart, attrPos);
+          }
+
+          attributes.push({ name: attrName, value: attrVal });
+        }
+      }
+
+      const formattedAttrs = attributes.map((a) => {
+        const escaped = a.name === 'value'
+          ? escapeXmlAttribute(a.value)
+          : a.value
+              .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;');
+        return `${a.name}="${escaped}"`;
+      }).join(' ');
+
+      result += `<${tagName}${formattedAttrs ? ' ' + formattedAttrs : ''}${isSelfClosing ? '/>' : '>'}`;
+      i = attrPos;
+    } else {
+      result += xml[i];
+      i++;
+    }
+  }
+
+  return result;
+}
+
+/**
  * Ensures standard mxfile wrapper, cell 0 & 1 roots, parent attributes, directional arrows, collision-free layout, and valid XML structure
  */
 export function repairAndValidateXml(xml: string): string {
@@ -173,50 +334,11 @@ export function repairAndValidateXml(xml: string): string {
     }
   }
 
-  // Pre-sanitize all mxCell value attributes so raw HTML tags (e.g. <b>, <font>, <br>) are converted to XML entities
-  cleaned = cleaned.replace(/<mxCell\s+([\s\S]*?)(\/?>)/gi, (fullMatch, body, closing) => {
-    const valIndex = body.search(/\bvalue=(["'])/i);
-    if (valIndex === -1) return fullMatch;
-
-    const afterValStart = body.slice(valIndex + 7);
-    const nextAttrMatch = afterValStart.search(/\s+(?:style|vertex|edge|parent|source|target|id|connectable|as)\s*=/i);
-
-    let rawVal = '';
-    let restOfBody = '';
-
-    if (nextAttrMatch !== -1) {
-      const chunkBeforeNextAttr = afterValStart.slice(0, nextAttrMatch);
-      rawVal = chunkBeforeNextAttr.replace(/["']\s*$/, '');
-      restOfBody = afterValStart.slice(nextAttrMatch);
-    } else {
-      rawVal = afterValStart.replace(/["']\s*$/, '');
-      restOfBody = '';
-    }
-
-    const cleanVal = escapeXmlAttribute(rawVal);
-    const prefix = body.slice(0, valIndex);
-    return `<mxCell ${prefix}value="${cleanVal}"${restOfBody}${closing}`;
-  });
+  // Quote-aware XML attribute sanitization
+  cleaned = sanitizeXmlAttributes(cleaned);
 
   // Handle bare & inside attribute values and text
   cleaned = cleaned.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
-
-  // Sanitize orphan/bare attributes (e.g., <mxCell value="..." We id="..."> -> strips orphan "We" to comply with XML specification)
-  cleaned = cleaned.replace(/<(mxCell|mxGeometry|mxPoint|Array|mxGraphModel|root)\s+([^>]*?)(\/?>)/gi, (match, tag, attrString, closing) => {
-    const validAttrRegex = /([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-    const validAttrs: string[] = [];
-    let m: RegExpExecArray | null;
-    while ((m = validAttrRegex.exec(attrString)) !== null) {
-      const name = m[1];
-      const val = m[2] !== undefined ? m[2] : m[3];
-      const escapedVal = name === 'value' ? escapeXmlAttribute(val) : val.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      validAttrs.push(`${name}="${escapedVal}"`);
-    }
-    if (validAttrs.length > 0) {
-      return `<${tag} ${validAttrs.join(' ')}${closing}`;
-    }
-    return match;
-  });
 
   // If attributes x,y,width,height are directly on mxCell without mxGeometry, convert them
   cleaned = cleaned.replace(

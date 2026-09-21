@@ -4,7 +4,7 @@
 
 @layer base {
   html {
-    font-size: 14px; /* default base */
+    font-size: 12.5px; /* Sleek, compact 80% vast workspace default */
     transition: font-size 0.15s ease-in-out;
   }
 
