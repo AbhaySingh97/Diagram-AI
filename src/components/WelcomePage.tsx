@@ -414,7 +414,7 @@ export function WelcomePage() {
           {/* Top Announcement Badge */}
           <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#0d1322]/90 border border-indigo-500/30 backdrop-blur-xl w-fit mb-6 hover:border-indigo-400/60 transition cursor-pointer shadow-lg shadow-indigo-950/40">
             <span className="px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-300 text-[11px] font-mono font-bold">
-              v1.2.0
+              v1.3.0
             </span>
             <div className="flex items-center gap-1.5 text-xs text-cyan-300 font-medium">
               <Sparkles className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
