@@ -1199,9 +1199,30 @@ export function App() {
         config={config}
         preferences={preferences}
         activePlan={currentPlan}
+        cloudDiagramCount={cloudDiagramCount}
         onClose={() => setIsSettingsOpen(false)}
         onSaveConfig={saveConfig}
         onSavePreferences={savePreferences}
+        onOpenXmlEditor={() => {
+          setIsSettingsOpen(false);
+          setIsXmlEditorOpen(true);
+        }}
+        onImportFile={(file) => {
+          setIsSettingsOpen(false);
+          handleImportFile(file);
+        }}
+        onOpenSupport={() => {
+          setIsSettingsOpen(false);
+          setIsSupportOpen(true);
+        }}
+        onOpenCloudDiagrams={() => {
+          setIsSettingsOpen(false);
+          setIsCloudModalOpen(true);
+        }}
+        onOpenPricing={() => {
+          setIsSettingsOpen(false);
+          setIsPricingOpen(true);
+        }}
         onUpgradeRequired={(featureName, requiredPlan) => {
           setIsSettingsOpen(false);
           setLockedFeatureModal({

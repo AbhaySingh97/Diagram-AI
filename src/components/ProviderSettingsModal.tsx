@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   Settings,
@@ -18,7 +18,15 @@ import {
   Search,
   Check,
   Zap,
-  Cpu
+  Cpu,
+  Wrench,
+  Code2,
+  Upload,
+  FolderKanban,
+  Headphones,
+  Crown,
+  Keyboard,
+  ShieldCheck
 } from 'lucide-react';
 import type { LLMConfig, LLMProvider, UserPreferences, AppTheme, FontSizeSetting, AppUpdateInfo, ModelOption } from '../types';
 import { testLLMConnection, detectActiveLocalModel, fetchProviderModels } from '../services/llmService';
@@ -33,6 +41,12 @@ interface ProviderSettingsModalProps {
   onSaveConfig: (newConfig: LLMConfig) => void;
   onSavePreferences: (newPrefs: UserPreferences) => void;
   activePlan?: PlanType;
+  cloudDiagramCount?: number;
+  onOpenXmlEditor?: () => void;
+  onImportFile?: (file: File) => void;
+  onOpenSupport?: () => void;
+  onOpenCloudDiagrams?: () => void;
+  onOpenPricing?: () => void;
   onUpgradeRequired?: (featureName: string, requiredPlan: 'BASIC' | 'ENGINEER' | 'PREMIUM') => void;
 }
 
@@ -110,11 +124,19 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   isOpen,
   config,
   preferences,
+  activePlan = 'TRIAL',
+  cloudDiagramCount = 0,
   onClose,
   onSaveConfig,
-  onSavePreferences
+  onSavePreferences,
+  onOpenXmlEditor,
+  onImportFile,
+  onOpenSupport,
+  onOpenCloudDiagrams,
+  onOpenPricing,
+  onUpgradeRequired
 }) => {
-  const [activeTab, setActiveTab] = useState<'ai' | 'appearance'>('ai');
+  const [activeTab, setActiveTab] = useState<'ai' | 'appearance' | 'tools'>('ai');
   const [form, setForm] = useState<LLMConfig>({ ...config });
   const [prefsForm, setPrefsForm] = useState<UserPreferences>({ ...preferences });
   const [testing, setTesting] = useState(false);
@@ -127,6 +149,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatusText, setUpdateStatusText] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setForm({ ...config });
@@ -286,6 +309,21 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 select-none">
       <div className="w-full max-w-2xl bg-white dark:bg-[#121212] border border-slate-200 dark:border-[#27272a] rounded-xl flex flex-col shadow-2xl overflow-hidden transition-colors max-h-[92vh]">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".drawio,.xml,.sql,.pdf,.docx,.txt,.md"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file && onImportFile) {
+              onImportFile(file);
+              onClose();
+            }
+            e.target.value = '';
+          }}
+        />
+
         {/* Header */}
         <div className="h-12 px-4 border-b border-slate-200 dark:border-[#27272a] flex items-center justify-between bg-slate-50 dark:bg-[#18181b] shrink-0">
           <div className="flex items-center space-x-2">
@@ -330,6 +368,19 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
           >
             <Palette className="w-3.5 h-3.5" />
             <span>Appearance &amp; Updates</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('tools')}
+            className={`flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition ${
+              activeTab === 'tools'
+                ? 'border-[#0071e3] text-[#0071e3] dark:text-[#0a84ff] bg-white dark:bg-[#18181b] rounded-t'
+                : 'border-transparent text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7]'
+            }`}
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span>Tools &amp; Cloud Sync</span>
           </button>
         </div>
 
@@ -823,6 +874,231 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                     )}
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'tools' && (
+            <div className="space-y-4">
+              {/* Diagram & Project Utilities */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7] flex items-center space-x-1.5">
+                  <Wrench className="w-3.5 h-3.5 text-[#0071e3]" />
+                  <span>Diagram &amp; Project Utilities</span>
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {/* XML Code Editor */}
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] flex flex-col justify-between space-y-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-2 text-xs font-semibold text-slate-800 dark:text-[#f5f5f7]">
+                        <Code2 className="w-4 h-4 text-indigo-500" />
+                        <span>Raw XML Inspector</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">
+                        View, edit, and validate raw Draw.io mxGraph XML tags and structure directly.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        if (activePlan === 'TRIAL') {
+                          onUpgradeRequired?.('Raw XML Inspector & Editor', 'BASIC');
+                          return;
+                        }
+                        onOpenXmlEditor?.();
+                      }}
+                      className="w-full py-1.5 px-2.5 rounded text-xs font-medium bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition flex items-center justify-center space-x-1.5"
+                    >
+                      <Code2 className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Launch XML Editor</span>
+                      {activePlan === 'TRIAL' && <span className="text-[9px] px-1 py-0.2 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">🔒 Paid</span>}
+                    </button>
+                  </div>
+
+                  {/* Project & File Import */}
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] flex flex-col justify-between space-y-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-2 text-xs font-semibold text-slate-800 dark:text-[#f5f5f7]">
+                        <Upload className="w-4 h-4 text-emerald-500" />
+                        <span>Project &amp; File Import</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">
+                        Import diagrams and specifications (.drawio, .xml, .pdf, .docx, .sql, .txt).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activePlan === 'TRIAL') {
+                          onClose();
+                          onUpgradeRequired?.('Project & File Import', 'BASIC');
+                          return;
+                        }
+                        fileInputRef.current?.click();
+                      }}
+                      className="w-full py-1.5 px-2.5 rounded text-xs font-medium bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition flex items-center justify-center space-x-1.5"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Choose File to Import</span>
+                      {activePlan === 'TRIAL' && <span className="text-[9px] px-1 py-0.2 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">🔒 Paid</span>}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Cloud Storage & Sync */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7] flex items-center space-x-1.5">
+                  <FolderKanban className="w-3.5 h-3.5 text-[#0071e3]" />
+                  <span>Cloud Vault &amp; Synchronization</span>
+                </label>
+
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7]">Cloud Diagrams Vault</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-bold">
+                        {cloudDiagramCount} Saved
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">
+                      Automatic real-time cloud backup with version history and cross-device sync.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      if (activePlan === 'TRIAL') {
+                        onUpgradeRequired?.('My Cloud Diagrams Vault & Cloud Sync', 'PREMIUM');
+                        return;
+                      }
+                      onOpenCloudDiagrams?.();
+                    }}
+                    className="px-3 py-1.5 rounded text-xs font-medium bg-[#0071e3] hover:bg-[#0077ed] text-white transition shrink-0 flex items-center space-x-1.5"
+                  >
+                    <FolderKanban className="w-3.5 h-3.5" />
+                    <span>Open Cloud Vault</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Account, Plan & Customer Support */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7] flex items-center space-x-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Subscription &amp; Support</span>
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {/* Subscription Plan */}
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] flex flex-col justify-between space-y-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7]">Current Plan</span>
+                        <span className={`text-[9.5px] font-bold px-1.5 py-0.2 rounded uppercase ${
+                          activePlan === 'PREMIUM'
+                            ? 'bg-amber-500 text-white'
+                            : activePlan === 'ENGINEER'
+                            ? 'bg-indigo-600 text-white'
+                            : activePlan === 'BASIC'
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-200 dark:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7]'
+                        }`}>
+                          {activePlan}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">
+                        {activePlan === 'PREMIUM'
+                          ? 'Unlimited cloud storage, multi-model AI, priority support.'
+                          : activePlan === 'ENGINEER'
+                          ? 'Advanced exports, cloud backup, all AI providers.'
+                          : activePlan === 'BASIC'
+                          ? 'Diagram export, XML editing, cloud features.'
+                          : 'Trial tier with basic diagram generation.'}
+                      </p>
+                    </div>
+                    {onOpenPricing && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenPricing();
+                        }}
+                        className="w-full py-1.5 px-2.5 rounded text-xs font-medium bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition flex items-center justify-center space-x-1.5"
+                      >
+                        <Crown className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Manage Subscription &amp; Plans</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Dedicated Customer Support */}
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] flex flex-col justify-between space-y-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-2 text-xs font-semibold text-slate-800 dark:text-[#f5f5f7]">
+                        <Headphones className="w-4 h-4 text-indigo-500" />
+                        <span>Dedicated Helpdesk</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-[#a1a1aa]">
+                        Fast customer support and diagram troubleshooting via priority Gmail helpdesk.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        if (activePlan === 'TRIAL') {
+                          onUpgradeRequired?.('Dedicated Customer Support & Helpdesk', 'BASIC');
+                          return;
+                        }
+                        onOpenSupport?.();
+                      }}
+                      className="w-full py-1.5 px-2.5 rounded text-xs font-medium bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] border border-slate-300 dark:border-[#3f3f46] transition flex items-center justify-center space-x-1.5"
+                    >
+                      <Headphones className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>Contact Support</span>
+                      {activePlan === 'TRIAL' && <span className="text-[9px] px-1 py-0.2 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">🔒 Paid</span>}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Keyboard Shortcuts Cheat Sheet */}
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] space-y-2">
+                <div className="flex items-center space-x-1.5 text-xs font-semibold text-slate-800 dark:text-[#f5f5f7]">
+                  <Keyboard className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Keyboard Shortcuts</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                  <div className="flex items-center justify-between bg-white dark:bg-[#121214] p-1.5 rounded border border-slate-200 dark:border-[#27272a]">
+                    <span className="text-slate-600 dark:text-[#a1a1aa]">Search &amp; Palette</span>
+                    <kbd className="font-mono text-[9.5px] px-1 py-0.2 bg-slate-100 dark:bg-[#27272a] rounded">Ctrl+K</kbd>
+                  </div>
+                  <div className="flex items-center justify-between bg-white dark:bg-[#121214] p-1.5 rounded border border-slate-200 dark:border-[#27272a]">
+                    <span className="text-slate-600 dark:text-[#a1a1aa]">Download .drawio</span>
+                    <kbd className="font-mono text-[9.5px] px-1 py-0.2 bg-slate-100 dark:bg-[#27272a] rounded">Ctrl+S</kbd>
+                  </div>
+                  <div className="flex items-center justify-between bg-white dark:bg-[#121214] p-1.5 rounded border border-slate-200 dark:border-[#27272a]">
+                    <span className="text-slate-600 dark:text-[#a1a1aa]">Undo / Redo</span>
+                    <kbd className="font-mono text-[9.5px] px-1 py-0.2 bg-slate-100 dark:bg-[#27272a] rounded">Ctrl+Z / Y</kbd>
+                  </div>
+                  <div className="flex items-center justify-between bg-white dark:bg-[#121214] p-1.5 rounded border border-slate-200 dark:border-[#27272a]">
+                    <span className="text-slate-600 dark:text-[#a1a1aa]">Toggle Assistant</span>
+                    <kbd className="font-mono text-[9.5px] px-1 py-0.2 bg-slate-100 dark:bg-[#27272a] rounded">Ctrl+B</kbd>
+                  </div>
+                  <div className="flex items-center justify-between bg-white dark:bg-[#121214] p-1.5 rounded border border-slate-200 dark:border-[#27272a]">
+                    <span className="text-slate-600 dark:text-[#a1a1aa]">Open Settings</span>
+                    <kbd className="font-mono text-[9.5px] px-1 py-0.2 bg-slate-100 dark:bg-[#27272a] rounded">Ctrl+,</kbd>
+                  </div>
+                  <div className="flex items-center justify-between bg-white dark:bg-[#121214] p-1.5 rounded border border-slate-200 dark:border-[#27272a]">
+                    <span className="text-slate-600 dark:text-[#a1a1aa]">New Diagram</span>
+                    <kbd className="font-mono text-[9.5px] px-1 py-0.2 bg-slate-100 dark:bg-[#27272a] rounded">Alt+N</kbd>
+                  </div>
+                </div>
               </div>
             </div>
           )}

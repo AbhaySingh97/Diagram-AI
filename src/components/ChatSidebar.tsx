@@ -5,7 +5,6 @@ import {
   AlertCircle,
   CheckCircle2,
   History,
-  Layers,
   Settings,
   Zap,
   Loader2,
@@ -43,15 +42,6 @@ interface ChatSidebarProps {
   onDocumentUpload?: (file: File) => void;
   onLockTrigger?: (featureName: string, requiredPlan: 'BASIC' | 'ENGINEER' | 'PREMIUM') => void;
 }
-
-const REFINEMENT_CHIPS = [
-  { label: '+ Redis Cache', text: 'Add Redis in-memory cache layer between API and database' },
-  { label: '+ Auth & JWT', text: 'Add OAuth2 / JWT Authentication Gateway and identity provider' },
-  { label: '+ PostgreSQL DB', text: 'Add PostgreSQL relational database with read replicas' },
-  { label: '+ K8s Cluster', text: 'Deploy as Kubernetes container cluster with ingress controller' },
-  { label: '+ Decision Diamond', text: 'Add conditional branching decision check diamond' },
-  { label: '+ Top-to-Bottom', text: 'Reorganize into a clean top-to-bottom flowchart layout' }
-];
 
 function renderInlineMarkdown(str: string): React.ReactNode[] {
   const parts: React.ReactNode[] = [];
@@ -207,16 +197,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
       onUndoToMessage(msg.id);
     } else if (msg.xmlSnippet) {
       onRestoreXml(msg.xmlSnippet);
-    }
-  };
-
-  const handleChipClick = (chipText: string) => {
-    if (hasExistingXml) {
-      setInput(chipText);
-      textareaRef.current?.focus();
-    } else {
-      setInput((prev) => (prev ? `${prev}, and ${chipText.toLowerCase()}` : chipText));
-      textareaRef.current?.focus();
     }
   };
 
@@ -677,33 +657,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input & Quick Chips Area */}
+      {/* Input Area */}
       <div className="p-3 border-t border-zinc-800 dark:border-[#27272a] bg-[#18181b] dark:bg-[#121214] shrink-0">
-        {/* Quick Refinement Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none">
-          {REFINEMENT_CHIPS.map((chip, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => handleChipClick(chip.text)}
-              className="text-[11px] px-2.5 py-1 rounded-full whitespace-nowrap bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700/50 hover:border-indigo-500/50 transition shrink-0 shadow-xs active:scale-95"
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-
-        {hasExistingXml && (
-          <div className="mb-2 flex items-center justify-between text-[10.5px] px-1 text-zinc-400 font-mono">
-            <span className="flex items-center gap-1.5 text-zinc-300">
-              <Layers className="w-3.5 h-3.5 text-indigo-400" /> Iterative Mode
-            </span>
-            <span className="text-zinc-500">
-              Modifies active diagram
-            </span>
-          </div>
-        )}
-
         {/* Floating Input Box */}
         <form
           onSubmit={handleSubmit}

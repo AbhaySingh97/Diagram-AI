@@ -12,8 +12,7 @@ import {
   Pencil,
   Check,
   X,
-  Cloud,
-  Headphones
+  ChevronDown
 } from 'lucide-react';
 import type { LLMConfig, AppUpdateInfo, PlanType } from '../types';
 import type { User } from 'firebase/auth';
@@ -70,8 +69,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(diagramTitle);
   const [pngExporting, setPngExporting] = useState(false);
+  const [isExportOpen, setIsExportOpen] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const exportDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     checkForAppUpdate(CURRENT_APP_VERSION).then((info) => {
@@ -91,11 +93,23 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   }, [isEditingTitle]);
 
+  // Close export dropdown on click outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (exportDropdownRef.current && !exportDropdownRef.current.contains(e.target as Node)) {
+        setIsExportOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const isExportAllowed = currentPlan !== 'TRIAL';
   const isDrawioAllowed = currentPlan !== 'TRIAL';
   const isImportAllowed = currentPlan !== 'TRIAL';
 
   const handleDownloadDrawio = () => {
+    setIsExportOpen(false);
     if (!isExportAllowed) {
       onLockTrigger?.('Export .drawio Diagrams', 'BASIC');
       return;
@@ -104,6 +118,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const handleDownloadXml = () => {
+    setIsExportOpen(false);
     if (!isExportAllowed) {
       onLockTrigger?.('Export XML Diagrams', 'BASIC');
       return;
@@ -121,6 +136,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const handleImportClick = () => {
+    setIsExportOpen(false);
     if (!isImportAllowed) {
       onLockTrigger?.('Project & File Import', 'BASIC');
       return;
@@ -139,7 +155,17 @@ export const Navbar: React.FC<NavbarProps> = ({
     e.target.value = '';
   };
 
+  const handleXmlClick = () => {
+    setIsExportOpen(false);
+    if (currentPlan === 'TRIAL') {
+      onLockTrigger?.('Raw XML Inspector & Editor', 'BASIC');
+      return;
+    }
+    onOpenXmlEditor();
+  };
+
   const handleExportPng = () => {
+    setIsExportOpen(false);
     if (!currentXml || pngExporting) return;
     if (!isExportAllowed) {
       onLockTrigger?.('Export PNG Diagrams', 'BASIC');
@@ -225,16 +251,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  const handleXmlClick = () => {
-    if (currentPlan === 'TRIAL') {
-      onLockTrigger?.('Raw XML Inspector & Editor', 'BASIC');
-      return;
-    }
-    onOpenXmlEditor();
-  };
-
   return (
-    <header className="h-11 w-full max-w-full border-b border-slate-200 dark:border-[#27272a] bg-white dark:bg-black px-2.5 sm:px-3.5 flex items-center justify-between gap-1.5 z-30 select-none transition-colors shrink-0 overflow-hidden whitespace-nowrap">
+    <header className="h-11 w-full max-w-full border-b border-slate-200 dark:border-[#27272a] bg-white dark:bg-black px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30 select-none transition-colors shrink-0">
       <input
         ref={fileInputRef}
         type="file"
@@ -275,7 +293,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           ) : (
             <button
               onClick={() => { setTitleDraft(diagramTitle); setIsEditingTitle(true); }}
-              className="flex items-center gap-1 text-xs text-slate-700 dark:text-[#f5f5f7] font-normal hover:text-[#0071e3] transition group max-w-[120px] md:max-w-[180px]"
+              className="flex items-center gap-1 text-xs text-slate-700 dark:text-[#f5f5f7] font-normal hover:text-[#0071e3] transition group max-w-[130px] md:max-w-[200px]"
               title="Click to rename diagram"
             >
               <span className="truncate">{diagramTitle}</span>
@@ -285,8 +303,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Center: Command Search & Model Selector */}
-      <div className="hidden lg:flex items-center gap-1.5 min-w-0 shrink">
+      {/* Center: Command Search & Active Model Selector */}
+      <div className="hidden md:flex items-center gap-2 min-w-0 shrink">
         {onOpenCommandPalette && (
           <button
             onClick={onOpenCommandPalette}
@@ -294,7 +312,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             title="Open Command Palette (Ctrl+K)"
           >
             <Search className="w-3 h-3 shrink-0" />
-            <span className="text-[11px] truncate max-w-[130px] xl:max-w-[190px]">Search commands...</span>
+            <span className="text-[11px] truncate max-w-[110px] lg:max-w-[150px]">Search commands...</span>
             <kbd className="text-[9px] font-mono px-1 py-0.2 rounded bg-white dark:bg-black border border-slate-300 dark:border-[#3f3f46] text-slate-500 dark:text-[#a1a1aa] shrink-0">
               Ctrl+K
             </kbd>
@@ -308,14 +326,14 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
           <span className="font-medium text-slate-800 dark:text-[#f5f5f7] text-[11px]">{getProviderName()}</span>
-          <span className="text-[10px] text-slate-500 dark:text-[#a1a1aa] font-mono max-w-[80px] xl:max-w-[130px] truncate hidden sm:inline" title={config.model}>
+          <span className="text-[10px] text-slate-500 dark:text-[#a1a1aa] font-mono max-w-[90px] xl:max-w-[140px] truncate hidden sm:inline" title={config.model}>
             ({config.model})
           </span>
         </button>
       </div>
 
-      {/* Right: Action Buttons */}
-      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap">
+      {/* Right: Streamlined Action Controls */}
+      <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
         {/* Version History */}
         {onOpenHistory && (
           <button
@@ -326,76 +344,105 @@ export const Navbar: React.FC<NavbarProps> = ({
             <History className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
             <span className="hidden xl:inline text-[11px]">History</span>
             {historyCount > 0 && (
-              <span className="text-[9.5px] px-1 rounded-full bg-slate-100 dark:bg-[#27272a] text-slate-600 dark:text-[#f5f5f7] font-mono">
+              <span className="text-[9.5px] px-1 rounded-full bg-slate-100 dark:bg-[#27272a] text-slate-600 dark:text-[#f5f5f7] font-mono font-bold">
                 {historyCount}
               </span>
             )}
           </button>
         )}
 
-        {/* Export PNG */}
-        {currentXml && (
+        {/* Unified Export / File Menu Dropdown */}
+        <div className="relative" ref={exportDropdownRef}>
           <button
-            onClick={handleExportPng}
-            disabled={pngExporting}
-            className="flex items-center gap-1 px-2 py-1 h-7 rounded-md text-xs bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition disabled:opacity-50 whitespace-nowrap"
-            title="Export as PNG image"
+            onClick={() => setIsExportOpen(!isExportOpen)}
+            className="flex items-center gap-1.5 px-2.5 py-1 h-7 rounded-md text-xs font-medium bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition whitespace-nowrap"
+            title="Export or Import Diagrams"
           >
-            <Image className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
-            <span className="hidden sm:inline text-[11px]">{pngExporting ? 'PNG…' : 'PNG'}</span>
+            <Download className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
+            <span className="text-[11px]">{pngExporting ? 'Exporting…' : 'Export'}</span>
+            <ChevronDown className="w-3 h-3 text-slate-400" />
           </button>
-        )}
 
-        {/* XML Editor */}
-        <button
-          onClick={handleXmlClick}
-          className="flex items-center gap-1 px-2 py-1 h-7 rounded-md text-xs bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition whitespace-nowrap"
-          title="View and edit raw Draw.io XML"
-        >
-          <Code2 className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
-          <span className="hidden sm:inline text-[11px]">XML</span>
-        </button>
+          {isExportOpen && (
+            <div className="absolute right-0 mt-1.5 w-56 bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-xl shadow-2xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95">
+              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-[#71717a]">
+                Export Formats
+              </div>
 
-        {/* Import File */}
-        {onImportFile && (
-          <button
-            onClick={handleImportClick}
-            className="p-1.5 h-7 w-7 rounded-md text-slate-600 dark:text-[#a1a1aa] hover:bg-slate-100 dark:hover:bg-[#27272a] border border-slate-200 dark:border-[#27272a] transition flex items-center justify-center"
-            title="Import file (.drawio, .xml, .pdf, .docx, .txt)"
-          >
-            <Upload className="w-3.5 h-3.5" />
-          </button>
-        )}
+              {/* Download .drawio */}
+              <button
+                onClick={handleDownloadDrawio}
+                className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left"
+              >
+                <div className="flex items-center space-x-2">
+                  <Download className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Download .drawio</span>
+                </div>
+                <kbd className="text-[9px] font-mono text-slate-400">Ctrl+S</kbd>
+              </button>
 
-        {/* Download Group (.drawio + .xml) */}
-        <div className="flex items-center rounded-md bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] p-0.5 h-7">
-          <button
-            onClick={handleDownloadDrawio}
-            className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-slate-700 dark:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition whitespace-nowrap"
-            title="Download .drawio file (Ctrl+S)"
-          >
-            <Download className="w-3 h-3 text-slate-600 dark:text-[#a1a1aa]" />
-            <span className="hidden md:inline">.drawio</span>
-          </button>
-          <button
-            onClick={handleDownloadXml}
-            className="flex items-center px-1 py-0.5 rounded text-[11px] text-slate-500 dark:text-[#a1a1aa] hover:bg-slate-100 dark:hover:bg-[#27272a] hover:text-slate-800 dark:hover:text-[#f5f5f7] transition"
-            title="Download .xml file"
-          >
-            <FileDown className="w-3 h-3" />
-          </button>
+              {/* Export PNG */}
+              <button
+                onClick={handleExportPng}
+                disabled={!currentXml || pngExporting}
+                className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left disabled:opacity-50"
+              >
+                <div className="flex items-center space-x-2">
+                  <Image className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Export PNG Image</span>
+                </div>
+                <span className="text-[9px] font-mono text-slate-400">High-Res</span>
+              </button>
+
+              {/* Download XML */}
+              <button
+                onClick={handleDownloadXml}
+                className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left"
+              >
+                <FileDown className="w-3.5 h-3.5 text-slate-500" />
+                <span>Download .xml File</span>
+              </button>
+
+              <div className="h-px bg-slate-100 dark:bg-[#27272a] my-1" />
+
+              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-[#71717a]">
+                Advanced Tools
+              </div>
+
+              {/* XML Editor */}
+              <button
+                onClick={handleXmlClick}
+                className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left"
+              >
+                <Code2 className="w-3.5 h-3.5 text-indigo-500" />
+                <span>Raw XML Inspector</span>
+              </button>
+
+              {/* Import File */}
+              {onImportFile && (
+                <button
+                  onClick={handleImportClick}
+                  className="w-full flex items-center space-x-2 px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <Upload className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Import Diagram File</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Open in Draw.io */}
         <button
           onClick={handleOpenExternal}
-          className="flex items-center gap-1 px-2.5 py-1 h-7 rounded-md text-xs font-medium bg-[#0071e3] hover:bg-[#0077ed] text-white transition whitespace-nowrap"
+          className="flex items-center gap-1.5 px-2.5 py-1 h-7 rounded-md text-xs font-medium bg-[#0071e3] hover:bg-[#0077ed] text-white transition whitespace-nowrap shadow-xs"
           title="Open directly in official diagrams.net web app"
         >
           <ExternalLink className="w-3 h-3" />
           <span className="hidden sm:inline text-[11px]">Open in Draw.io</span>
         </button>
 
+        {/* Update available badge */}
         {updateInfo?.hasUpdate && (
           <button
             onClick={onOpenSettings}
@@ -407,77 +454,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
         )}
 
-        {/* Subscription Plan Badge */}
-        {onOpenPricing && (
-          <button
-            onClick={onOpenPricing}
-            className={`flex items-center gap-1 px-2 py-0.5 h-7 rounded-md text-[10px] font-bold transition shadow-xs whitespace-nowrap ${
-              currentPlan === 'PREMIUM'
-                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
-                : currentPlan === 'ENGINEER'
-                ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white'
-                : currentPlan === 'BASIC'
-                ? 'bg-indigo-600 text-white'
-                : 'bg-slate-100 dark:bg-[#18181b] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a]'
-            }`}
-            title="Manage Subscription & Billing"
-          >
-            <span className="uppercase tracking-wider">{currentPlan}</span>
-          </button>
-        )}
-
-        {/* Customer Support */}
-        {onOpenSupport && (
-          <button
-            onClick={() => {
-              if (currentPlan === 'TRIAL') {
-                onLockTrigger?.('Dedicated Customer Support & Helpdesk', 'BASIC');
-                return;
-              }
-              onOpenSupport();
-            }}
-            className="p-1.5 h-7 w-7 rounded-md text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition relative flex items-center justify-center"
-            title={
-              currentPlan === 'TRIAL'
-                ? 'Customer Support via Gmail (Paid Users Only - Locked)'
-                : 'Customer Support via Gmail'
-            }
-          >
-            <Headphones className="w-3.5 h-3.5" />
-            {currentPlan === 'TRIAL' && (
-              <span className="absolute -top-0.5 -right-0.5 text-[7px] bg-amber-500 text-white rounded-full px-0.5 font-bold leading-none">
-                🔒
-              </span>
-            )}
-          </button>
-        )}
-
-        {/* Settings */}
+        {/* Settings Gear */}
         <button
           onClick={onOpenSettings}
-          className="p-1.5 h-7 w-7 rounded-md text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition flex items-center justify-center"
-          title="AI, Cloud & Server Settings (Ctrl+,)"
+          className="p-1.5 h-7 w-7 rounded-md text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] border border-slate-200 dark:border-[#27272a] transition flex items-center justify-center shrink-0"
+          title="Settings (AI Models, Theme, Scale, Tools) (Ctrl+,)"
         >
           <Settings className="w-3.5 h-3.5" />
         </button>
-
-        {/* Cloud diagram count badge */}
-        {user && cloudDiagramCount > 0 && onOpenCloudDiagrams && (
-          <button
-            onClick={() => {
-              if (currentPlan === 'TRIAL') {
-                onLockTrigger?.('My Cloud Diagrams Vault & Cloud Sync', 'PREMIUM');
-                return;
-              }
-              onOpenCloudDiagrams();
-            }}
-            className="flex items-center gap-1 px-1.5 py-0.5 h-7 rounded-md text-xs bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] transition whitespace-nowrap"
-            title="My Cloud Diagrams"
-          >
-            <Cloud className="w-3 h-3" />
-            <span className="text-[10px] font-mono font-bold text-[#0071e3]">{cloudDiagramCount}</span>
-          </button>
-        )}
 
         {/* Google User Profile Dropdown */}
         <UserProfileDropdown
@@ -486,6 +470,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           isSyncing={isSyncing}
           cloudDiagramCount={cloudDiagramCount}
           onOpenCloudDiagrams={onOpenCloudDiagrams || (() => {})}
+          onOpenPricing={onOpenPricing}
           onLockTrigger={onLockTrigger}
           onOpenSupport={() => {
             if (currentPlan === 'TRIAL') {
