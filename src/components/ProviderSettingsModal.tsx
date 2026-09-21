@@ -729,43 +729,103 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                 </div>
               </div>
 
-              {/* UI Font Size / Scaling */}
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-700 dark:text-[#f5f5f7] flex items-center space-x-1.5">
-                  <Type className="w-3.5 h-3.5 text-slate-500" />
-                  <span>UI Font Size &amp; Scaling</span>
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[
-                    { id: 'small', label: 'Compact', sample: '12px', desc: 'Maximum screen space' },
-                    { id: 'medium', label: 'Standard', sample: '14px', desc: 'Default readability' },
-                    { id: 'large', label: 'Comfortable', sample: '16px', desc: 'Larger text & controls' },
-                    { id: 'xlarge', label: 'Extra Large', sample: '24px', desc: 'High visibility mode' }
-                  ].map((f) => {
-                    const isSelected = prefsForm.fontSize === f.id;
-                    return (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => handleFontSizeChange(f.id as FontSizeSetting)}
-                        className={`p-3 rounded-lg border text-left transition flex flex-col justify-between ${
-                          isSelected
-                            ? 'bg-slate-100 dark:bg-[#1c1c1e] border-[#0071e3] text-slate-900 dark:text-[#f5f5f7] font-medium ring-1 ring-[#0071e3]'
-                            : 'bg-white dark:bg-[#18181b] border-slate-200 dark:border-[#27272a] text-slate-700 dark:text-[#a1a1aa] hover:bg-slate-50 dark:hover:bg-[#1c1c1e]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-xs font-medium">{f.label}</span>
-                          <span className="text-[10px] font-mono text-slate-500 dark:text-[#a1a1aa] bg-slate-200 dark:bg-[#27272a] px-1 py-0.2 rounded">
-                            {f.sample}
-                          </span>
+              {/* UI Font Size / Scaling Adjustable Line */}
+              {(() => {
+                const currentFontSizePx = typeof prefsForm.fontSize === 'number'
+                  ? prefsForm.fontSize
+                  : prefsForm.fontSize === 'small' ? 12
+                  : prefsForm.fontSize === 'large' ? 16
+                  : prefsForm.fontSize === 'xlarge' ? 24
+                  : typeof prefsForm.fontSize === 'string' && !isNaN(parseInt(prefsForm.fontSize, 10))
+                  ? parseInt(prefsForm.fontSize, 10)
+                  : 14;
+
+                return (
+                  <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-slate-800 dark:text-[#f5f5f7] flex items-center space-x-1.5">
+                        <Type className="w-3.5 h-3.5 text-blue-500" />
+                        <span>Site Text Size (Pixel-by-Pixel)</span>
+                      </label>
+                      <div className="flex items-center space-x-2">
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                          {currentFontSizePx}px
+                        </span>
+                        {currentFontSizePx !== 14 && (
+                          <button
+                            type="button"
+                            onClick={() => handleFontSizeChange(14)}
+                            className="text-[10px] text-slate-500 dark:text-[#a1a1aa] hover:text-blue-600 dark:hover:text-blue-400 underline transition"
+                          >
+                            Reset (14px)
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Adjustable Line (Slider) */}
+                    <div className="space-y-2">
+                      <div className="flex items-center space-x-3">
+                        <button
+                          type="button"
+                          onClick={() => handleFontSizeChange(Math.max(10, currentFontSizePx - 1))}
+                          disabled={currentFontSizePx <= 10}
+                          className="w-7 h-7 rounded-md bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] disabled:opacity-40 disabled:cursor-not-allowed border border-slate-300 dark:border-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] text-sm font-bold flex items-center justify-center transition"
+                          title="Decrease by 1px"
+                        >
+                          -
+                        </button>
+
+                        <div className="relative flex-1 flex items-center">
+                          <input
+                            type="range"
+                            min="10"
+                            max="30"
+                            step="1"
+                            value={currentFontSizePx}
+                            onChange={(e) => handleFontSizeChange(parseInt(e.target.value, 10))}
+                            className="w-full h-2 bg-slate-200 dark:bg-[#27272a] rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                          />
                         </div>
-                        <span className="text-[10px] text-slate-400 dark:text-[#71717a]">{f.desc}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleFontSizeChange(Math.min(30, currentFontSizePx + 1))}
+                          disabled={currentFontSizePx >= 30}
+                          className="w-7 h-7 rounded-md bg-white dark:bg-[#27272a] hover:bg-slate-100 dark:hover:bg-[#3f3f46] disabled:opacity-40 disabled:cursor-not-allowed border border-slate-300 dark:border-[#3f3f46] text-slate-700 dark:text-[#f5f5f7] text-sm font-bold flex items-center justify-center transition"
+                          title="Increase by 1px"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      {/* Tick Markers Along Line */}
+                      <div className="flex justify-between text-[10px] text-slate-400 dark:text-[#71717a] px-1 select-none font-mono">
+                        <span onClick={() => handleFontSizeChange(10)} className="cursor-pointer hover:text-blue-500">10px</span>
+                        <span onClick={() => handleFontSizeChange(12)} className="cursor-pointer hover:text-blue-500">12px</span>
+                        <span onClick={() => handleFontSizeChange(14)} className="cursor-pointer hover:text-blue-500 font-semibold text-blue-600 dark:text-blue-400">14px (Default)</span>
+                        <span onClick={() => handleFontSizeChange(16)} className="cursor-pointer hover:text-blue-500">16px</span>
+                        <span onClick={() => handleFontSizeChange(20)} className="cursor-pointer hover:text-blue-500">20px</span>
+                        <span onClick={() => handleFontSizeChange(24)} className="cursor-pointer hover:text-blue-500">24px</span>
+                        <span onClick={() => handleFontSizeChange(30)} className="cursor-pointer hover:text-blue-500">30px</span>
+                      </div>
+                    </div>
+
+                    {/* Real-time Dynamic Text Preview */}
+                    <div className="p-2.5 rounded bg-white dark:bg-[#121214] border border-slate-200 dark:border-[#27272a] overflow-hidden">
+                      <p className="text-[10px] uppercase font-semibold tracking-wider text-slate-400 dark:text-[#71717a] mb-1">
+                        Live UI Text Preview
+                      </p>
+                      <p
+                        style={{ fontSize: `${currentFontSizePx}px`, lineHeight: 1.4 }}
+                        className="text-slate-800 dark:text-[#f5f5f7] truncate transition-all duration-100"
+                      >
+                        Diagram AI: Instant visual architecture &amp; interactive node modeling.
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* App Version & In-App Update Center */}
               <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] space-y-3">

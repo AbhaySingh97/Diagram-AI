@@ -130,6 +130,26 @@ export function isValidXmlString(xml: string): boolean {
 }
 
 /**
+ * Safely encodes HTML content for XML attributes (e.g. Draw.io mxCell value attribute).
+ * Decodes existing entities first to avoid double-encoding (&amp;amp;), then converts <, >, ", and & to entities.
+ */
+export function escapeXmlAttribute(val: string): string {
+  if (!val) return '';
+  let s = val
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
  * Ensures standard mxfile wrapper, cell 0 & 1 roots, parent attributes, directional arrows, collision-free layout, and valid XML structure
  */
 export function repairAndValidateXml(xml: string): string {
@@ -153,6 +173,31 @@ export function repairAndValidateXml(xml: string): string {
     }
   }
 
+  // Pre-sanitize all mxCell value attributes so raw HTML tags (e.g. <b>, <font>, <br>) are converted to XML entities
+  cleaned = cleaned.replace(/<mxCell\s+([\s\S]*?)(\/?>)/gi, (fullMatch, body, closing) => {
+    const valIndex = body.search(/\bvalue=(["'])/i);
+    if (valIndex === -1) return fullMatch;
+
+    const afterValStart = body.slice(valIndex + 7);
+    const nextAttrMatch = afterValStart.search(/\s+(?:style|vertex|edge|parent|source|target|id|connectable|as)\s*=/i);
+
+    let rawVal = '';
+    let restOfBody = '';
+
+    if (nextAttrMatch !== -1) {
+      const chunkBeforeNextAttr = afterValStart.slice(0, nextAttrMatch);
+      rawVal = chunkBeforeNextAttr.replace(/["']\s*$/, '');
+      restOfBody = afterValStart.slice(nextAttrMatch);
+    } else {
+      rawVal = afterValStart.replace(/["']\s*$/, '');
+      restOfBody = '';
+    }
+
+    const cleanVal = escapeXmlAttribute(rawVal);
+    const prefix = body.slice(0, valIndex);
+    return `<mxCell ${prefix}value="${cleanVal}"${restOfBody}${closing}`;
+  });
+
   // Handle bare & inside attribute values and text
   cleaned = cleaned.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
 
@@ -164,7 +209,7 @@ export function repairAndValidateXml(xml: string): string {
     while ((m = validAttrRegex.exec(attrString)) !== null) {
       const name = m[1];
       const val = m[2] !== undefined ? m[2] : m[3];
-      const escapedVal = val.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;');
+      const escapedVal = name === 'value' ? escapeXmlAttribute(val) : val.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       validAttrs.push(`${name}="${escapedVal}"`);
     }
     if (validAttrs.length > 0) {
@@ -582,8 +627,9 @@ export function cleanAssistantChatResponse(rawText: string): string {
 
   let text = rawText;
 
-  // 1. Remove thinking blocks
+  // 1. Remove thinking and thought tags
   text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  text = text.replace(/<thought>[\s\S]*?<\/thought>/gi, '');
 
   // 2. Remove Draw.io XML headers and section labels
   text = text.replace(/#{1,4}\s*(?:Part\s*2\s*:\s*)?(?:📐\s*)?(?:Draw\.io\s*XML\s*Block|Draw\.io\s*XML\s*Code|Draw\.io\s*Diagram\s*XML|Draw\.io\s*XML|XML\s*Block|XML\s*Output|XML\s*Diagram|Diagram\s*XML)[\s\S]*?$/gi, '');
@@ -603,7 +649,23 @@ export function cleanAssistantChatResponse(rawText: string): string {
   text = text.replace(/\*\*(?:Draw\.io\s*XML\s*Block|XML\s*Block):\*\*[\s\S]*$/gi, '');
   text = text.replace(/#{1,4}\s*(?:📐\s*)?(?:Draw\.io\s*XML\s*Block|XML\s*Block|XML\s*Code).*/gi, '');
 
-  // 6. Clean up trailing markdown artifacts & whitespace
+  // 6. Filter out model scratchpad / self-reasoning lines (e.g. from DeepSeek/Qwen on OpenRouter)
+  const lines = text.split('\n');
+  const filteredLines = lines.filter((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return true;
+    if (
+      /^(?:yes\.?\s*)?(?:need\s+(?:create|decide|perhaps|ensure|make|include|understand)|we\s+(?:can\s+create|need\s+maybe|need\s+to)|let\s*(?:'s|me)\s+(?:create|design|build|construct)|okay,?\s+i\s+will|i\s+will\s+now|here\s+is\s+the\s+xml|need\s+understand\s+draw\.io)/i.test(
+        trimmed
+      )
+    ) {
+      return false;
+    }
+    return true;
+  });
+  text = filteredLines.join('\n');
+
+  // 7. Clean up trailing markdown artifacts & whitespace
   text = text.replace(/```\s*$/g, '');
   text = text.replace(/\n{3,}/g, '\n\n').trim();
 

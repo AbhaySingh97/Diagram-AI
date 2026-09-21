@@ -103,15 +103,20 @@ export function App() {
 
   // Apply Theme & Font Size Scaling dynamically in real-time
   useEffect(() => {
-    if (preferences.fontSize === 'small') {
-      document.documentElement.style.fontSize = '12px';
+    let px = 14;
+    if (typeof preferences.fontSize === 'number') {
+      px = preferences.fontSize;
+    } else if (preferences.fontSize === 'small') {
+      px = 12;
     } else if (preferences.fontSize === 'large') {
-      document.documentElement.style.fontSize = '16px';
+      px = 16;
     } else if (preferences.fontSize === 'xlarge') {
-      document.documentElement.style.fontSize = '24px';
-    } else {
-      document.documentElement.style.fontSize = '14px';
+      px = 24;
+    } else if (typeof preferences.fontSize === 'string') {
+      const parsed = parseInt(preferences.fontSize, 10);
+      if (!isNaN(parsed) && parsed >= 8 && parsed <= 40) px = parsed;
     }
+    document.documentElement.style.fontSize = `${px}px`;
 
     const applyTheme = () => {
       const darkActive =
