@@ -94,21 +94,23 @@ export async function detectActiveLocalModel(): Promise<{
 export const GROQ_CURATED_MODELS: ModelOption[] = [
   { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile (Recommended)', description: 'Flagship Meta model • 128k context • Exceptional complex XML & architecture', isFree: true },
   { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant (Ultra-Fast)', description: 'High-throughput 30,000 TPM limit • 128k context • Zero-latency generation', isFree: true },
-  { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI 120B open weights on high-speed Groq LPU', isFree: true },
-  { id: 'openai/gpt-oss-20b', name: 'OpenAI GPT OSS 20B', description: 'Fast, lightweight reasoning model', isFree: true }
+  { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI 120B open weights on high-speed Groq LPU • Deep reasoning & structured XML', isFree: true },
+  { id: 'openai/gpt-oss-20b', name: 'OpenAI GPT OSS 20B', description: 'Fast, lightweight reasoning model • Low-latency diagram synthesis', isFree: true },
+  { id: 'meta-llama/llama-4-maverick-17b-128e-instruct', name: 'Llama 4 Maverick 17B (Next-Gen)', description: 'High-speed MoE model • Fast XML graph generation', isFree: true },
+  { id: 'moonshotai/kimi-k2-instruct-0905', name: 'Kimi K2 Instruct', description: 'Advanced reasoning & precise structured XML outputs', isFree: true }
 ];
 
 export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
   { id: 'openrouter/free', name: 'OpenRouter Free (Auto Router)', description: 'Recommended • Auto-routes to top available free coding & architecture models', isFree: true },
   { id: 'qwen/qwen3.8-27b:free', name: 'Qwen 3.8 27B (Free)', description: 'Industry benchmark for code, architecture & XML synthesis', isFree: true },
-  { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI open-weights 120B flagship model', isFree: false },
-  { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA Nemotron 3 Super 120B (Free)', description: 'Massive 120B free architecture reasoning model', isFree: true },
-  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA Nemotron 3.5 Lightning (Free)', description: 'Ultra-fast reasoning model for complex systems', isFree: true },
-  { id: 'google/gemma-4-31b-it:free', name: 'Google Gemma 4 31B (Free)', description: 'Google high-capability system design model', isFree: true },
+  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA Nemotron 3.5 Lightning (Free)', description: 'Ultra-fast reasoning model for complex systems & topologies', isFree: true },
+  { id: 'google/gemma-4-31b-it:free', name: 'Google Gemma 4 31B (Free)', description: 'Google high-capability system design & architecture model', isFree: true },
   { id: 'google/gemma-4-26b-a4b-it:free', name: 'Google Gemma 4 26B (Free)', description: 'Google advanced reasoning & multi-tier diagramming', isFree: true },
-  { id: 'cohere/north-mini-code:free', name: 'Cohere North Mini Code (Free)', description: 'Specialized code & XML generation', isFree: true },
-  { id: 'z-ai/glm-5.2:free', name: 'GLM 5.2 (Free)', description: 'High-precision general intelligence model', isFree: true },
-  { id: 'nex-agi/nex-n2.5-pro:free', name: 'NEX N2.5 Pro (Free)', description: 'High-throughput architecture model', isFree: true },
+  { id: 'nex-agi/nex-n2.5-pro:free', name: 'NEX N2.5 Pro (Free)', description: 'Agentic coding model specialized in verified architecture generation', isFree: true },
+  { id: 'nex-agi/nex-n2.5-mini:free', name: 'NEX N2.5 Mini (Free)', description: 'Fast agentic reasoning model for quick diagram updates', isFree: true },
+  { id: 'cohere/north-mini-code:free', name: 'Cohere North Mini Code (Free)', description: 'Specialized code & structured XML generation', isFree: true },
+  { id: 'z-ai/glm-5.2:free', name: 'GLM 5.2 (Free)', description: 'High-precision general intelligence & system layout model', isFree: true },
+  { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI open-weights 120B flagship model', isFree: false },
   { id: 'deepseek/deepseek-v4-flash-latest', name: 'DeepSeek V4 Flash Latest', description: 'Flagship deep reasoning & low latency', isFree: false },
   { id: 'google/gemini-3.7-flash', name: 'Gemini 3.7 Flash', description: 'Next-gen Google multimodal reasoning', isFree: false },
   { id: 'anthropic/claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', description: 'Industry gold standard for complex Draw.io vector graphs', isFree: false },
@@ -135,21 +137,23 @@ export const ANTHROPIC_CURATED_MODELS: ModelOption[] = [
 
 export const GROQ_FALLBACK_MODELS: string[] = [
   'llama-3.3-70b-versatile',
-  'llama-3.1-8b-instant',
   'openai/gpt-oss-120b',
-  'openai/gpt-oss-20b'
+  'openai/gpt-oss-20b',
+  'llama-3.1-8b-instant',
+  'meta-llama/llama-4-maverick-17b-128e-instruct',
+  'moonshotai/kimi-k2-instruct-0905'
 ];
 
 export const OPENROUTER_FALLBACK_MODELS: string[] = [
   'openrouter/free',
-  'nvidia/nemotron-3.5-lightning:free',
   'qwen/qwen3.8-27b:free',
-  'google/gemma-4-26b-a4b-it:free',
+  'nvidia/nemotron-3.5-lightning:free',
   'google/gemma-4-31b-it:free',
-  'cohere/north-mini-code:free',
-  'z-ai/glm-5.2:free',
+  'google/gemma-4-26b-a4b-it:free',
   'nex-agi/nex-n2.5-pro:free',
-  'liquid/lfm-2.5-2.6b:free'
+  'nex-agi/nex-n2.5-mini:free',
+  'cohere/north-mini-code:free',
+  'z-ai/glm-5.2:free'
 ];
 
 /**
@@ -262,10 +266,11 @@ export async function fetchProviderModels(
 
           const isOptimalDiagramModel = (id: string, name: string) => {
             const s = (id + ' ' + name).toLowerCase();
-            if (/whisper|audio|speech|lyria|clip|music|voice|tts|embed|rerank|search|guard|safety|moderation|fin|sante|vl:free/i.test(s)) {
+            // Filter out non-diagram, audio, embedding, safety, or domain-restricted models
+            if (/whisper|audio|speech|lyria|clip|music|voice|tts|embed|rerank|search|guard|safety|moderation|fin|sante|vl:free|liquid\/lfm/i.test(s)) {
               return false;
             }
-            return /free$|coder|instruct|reason|chat|qwen|llama-3|deepseek|gemini|claude|gpt-4|o1|o3|mistral|gemma|nemotron|glm|north-mini/i.test(s);
+            return /free$|coder|instruct|reason|chat|qwen|llama|deepseek|gemini|claude|gpt|o1|o3|mistral|gemma|nemotron|glm|north-mini|nex-n/i.test(s);
           };
 
           for (const m of data.data) {
@@ -493,16 +498,13 @@ export async function generateDiagramXml(
   // Auto-migrate retired or decommissioned model IDs
   let activeConfig = { ...config };
   if (activeConfig.provider === 'groq') {
-    const isInvalid =
+    const isDecommissioned =
       !activeConfig.model ||
-      activeConfig.model.includes('deepseek') ||
-      activeConfig.model.includes('qwen') ||
-      activeConfig.model.includes('gemma') ||
-      activeConfig.model.includes('mixtral') ||
-      activeConfig.model.includes('preview') ||
       activeConfig.model === 'llama3-8b-8192' ||
-      activeConfig.model === 'llama3-70b-8192';
-    if (isInvalid) {
+      activeConfig.model === 'llama3-70b-8192' ||
+      activeConfig.model.startsWith('groq/compound') ||
+      activeConfig.model === 'mixtral-8x7b-32768';
+    if (isDecommissioned) {
       activeConfig.model = 'llama-3.3-70b-versatile';
     }
   }
@@ -610,16 +612,13 @@ async function callOpenAICompatibleApi(
 
   let targetModel = config.model;
   if (isGroq) {
-    if (
+    const isDecommissioned =
       !targetModel ||
-      targetModel.includes('deepseek') ||
-      targetModel.includes('qwen') ||
-      targetModel.includes('gemma') ||
-      targetModel.includes('mixtral') ||
-      targetModel.includes('preview') ||
       targetModel === 'llama3-8b-8192' ||
-      targetModel === 'llama3-70b-8192'
-    ) {
+      targetModel === 'llama3-70b-8192' ||
+      targetModel.startsWith('groq/compound') ||
+      targetModel === 'mixtral-8x7b-32768';
+    if (isDecommissioned) {
       targetModel = 'llama-3.3-70b-versatile';
     }
   } else {
