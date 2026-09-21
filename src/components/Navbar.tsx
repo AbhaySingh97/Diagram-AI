@@ -234,7 +234,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="h-12 border-b border-slate-200 dark:border-[#27272a] bg-white dark:bg-black px-3 md:px-4 flex items-center justify-between z-30 select-none transition-colors">
+    <header className="h-11 w-full max-w-full border-b border-slate-200 dark:border-[#27272a] bg-white dark:bg-black px-2.5 sm:px-3.5 flex items-center justify-between gap-1.5 z-30 select-none transition-colors shrink-0 overflow-hidden whitespace-nowrap">
       <input
         ref={fileInputRef}
         type="file"
@@ -243,14 +243,14 @@ export const Navbar: React.FC<NavbarProps> = ({
         onChange={handleFileChange}
       />
 
-      {/* Brand & Diagram Title */}
-      <div className="flex items-center space-x-3">
+      {/* Left: Brand & Diagram Title */}
+      <div className="flex items-center gap-2 shrink-0 min-w-0">
         <BrandLogo size="sm" showText={true} animated={false} />
 
-        <div className="h-4 w-px bg-slate-200 dark:bg-[#27272a] mx-1 hidden sm:block" />
+        <div className="h-3.5 w-px bg-slate-200 dark:bg-[#27272a] mx-0.5 hidden sm:block" />
 
         {/* Editable Diagram Title */}
-        <div className="hidden md:flex items-center gap-1 group">
+        <div className="hidden sm:flex items-center gap-1 group min-w-0">
           {isEditingTitle ? (
             <div className="flex items-center gap-1">
               <input
@@ -259,7 +259,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onChange={(e) => setTitleDraft(e.target.value)}
                 onBlur={handleTitleCommit}
                 onKeyDown={handleTitleKeyDown}
-                className="text-xs font-medium text-slate-800 dark:text-[#f5f5f7] bg-white dark:bg-[#18181b] border border-[#0071e3] rounded px-2 py-0.5 outline-none w-48 max-w-[200px]"
+                className="text-xs font-medium text-slate-800 dark:text-[#f5f5f7] bg-white dark:bg-[#18181b] border border-[#0071e3] rounded px-1.5 py-0.5 outline-none w-36 max-w-[160px]"
                 maxLength={60}
               />
               <button onClick={handleTitleCommit} className="p-0.5 rounded text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 transition">
@@ -275,7 +275,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           ) : (
             <button
               onClick={() => { setTitleDraft(diagramTitle); setIsEditingTitle(true); }}
-              className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-[#f5f5f7] font-normal truncate max-w-xs hover:text-[#0071e3] transition group"
+              className="flex items-center gap-1 text-xs text-slate-700 dark:text-[#f5f5f7] font-normal hover:text-[#0071e3] transition group max-w-[120px] md:max-w-[180px]"
               title="Click to rename diagram"
             >
               <span className="truncate">{diagramTitle}</span>
@@ -285,17 +285,17 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Center: Command Search */}
-      <div className="flex items-center space-x-2">
+      {/* Center: Command Search & Model Selector */}
+      <div className="hidden lg:flex items-center gap-1.5 min-w-0 shrink">
         {onOpenCommandPalette && (
           <button
             onClick={onOpenCommandPalette}
-            className="hidden md:flex items-center space-x-2 px-3 py-1 rounded-lg text-xs bg-slate-100 dark:bg-[#18181b] hover:bg-slate-200/80 dark:hover:bg-[#27272a] text-slate-500 dark:text-[#a1a1aa] border border-slate-200 dark:border-[#27272a] transition"
+            className="flex items-center gap-1.5 px-2.5 py-1 h-7 rounded-md text-xs bg-slate-100 dark:bg-[#18181b] hover:bg-slate-200/80 dark:hover:bg-[#27272a] text-slate-500 dark:text-[#a1a1aa] border border-slate-200 dark:border-[#27272a] transition whitespace-nowrap"
             title="Open Command Palette (Ctrl+K)"
           >
-            <Search className="w-3.5 h-3.5" />
-            <span className="text-xs">Quick search commands & templates...</span>
-            <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white dark:bg-black border border-slate-300 dark:border-[#3f3f46] text-slate-600 dark:text-[#a1a1aa]">
+            <Search className="w-3 h-3 shrink-0" />
+            <span className="text-[11px] truncate max-w-[130px] xl:max-w-[190px]">Search commands...</span>
+            <kbd className="text-[9px] font-mono px-1 py-0.2 rounded bg-white dark:bg-black border border-slate-300 dark:border-[#3f3f46] text-slate-500 dark:text-[#a1a1aa] shrink-0">
               Ctrl+K
             </kbd>
           </button>
@@ -303,30 +303,30 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <button
           onClick={onOpenSettings}
-          className="flex items-center space-x-1.5 px-2.5 py-1 rounded text-xs font-normal bg-slate-100 dark:bg-[#18181b] hover:bg-slate-200 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition"
+          className="flex items-center gap-1.5 px-2 py-1 h-7 rounded-md text-xs font-normal bg-slate-100 dark:bg-[#18181b] hover:bg-slate-200 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition whitespace-nowrap shrink-0"
           title="Click to configure AI Model / Server"
         >
-          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-          <span className="font-medium text-slate-800 dark:text-[#f5f5f7]">{getProviderName()}</span>
-          <span className="text-[11px] text-slate-500 dark:text-[#a1a1aa] font-mono max-w-[120px] truncate hidden sm:inline" title={config.model}>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+          <span className="font-medium text-slate-800 dark:text-[#f5f5f7] text-[11px]">{getProviderName()}</span>
+          <span className="text-[10px] text-slate-500 dark:text-[#a1a1aa] font-mono max-w-[80px] xl:max-w-[130px] truncate hidden sm:inline" title={config.model}>
             ({config.model})
           </span>
         </button>
       </div>
 
-      {/* Action Buttons */}
-      <div className="flex items-center space-x-1.5">
+      {/* Right: Action Buttons */}
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap">
         {/* Version History */}
         {onOpenHistory && (
           <button
             onClick={onOpenHistory}
-            className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-normal bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition"
+            className="flex items-center gap-1 px-2 py-1 h-7 rounded-md text-xs bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition whitespace-nowrap"
             title="View Diagram Snapshots & History"
           >
             <History className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
-            <span className="hidden lg:inline">History</span>
+            <span className="hidden xl:inline text-[11px]">History</span>
             {historyCount > 0 && (
-              <span className="text-[10px] px-1 rounded-full bg-slate-100 dark:bg-[#27272a] text-slate-600 dark:text-[#f5f5f7] font-mono">
+              <span className="text-[9.5px] px-1 rounded-full bg-slate-100 dark:bg-[#27272a] text-slate-600 dark:text-[#f5f5f7] font-mono">
                 {historyCount}
               </span>
             )}
@@ -338,75 +338,72 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={handleExportPng}
             disabled={pngExporting}
-            className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-normal bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition disabled:opacity-50"
+            className="flex items-center gap-1 px-2 py-1 h-7 rounded-md text-xs bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition disabled:opacity-50 whitespace-nowrap"
             title="Export as PNG image"
           >
             <Image className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
-            <span className="hidden lg:inline">{pngExporting ? 'Exporting…' : 'PNG'}</span>
+            <span className="hidden sm:inline text-[11px]">{pngExporting ? 'PNG…' : 'PNG'}</span>
           </button>
         )}
 
         {/* XML Editor */}
         <button
           onClick={handleXmlClick}
-          className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-normal bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition"
+          className="flex items-center gap-1 px-2 py-1 h-7 rounded-md text-xs bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition whitespace-nowrap"
           title="View and edit raw Draw.io XML"
         >
           <Code2 className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
-          <span className="hidden sm:inline">XML</span>
+          <span className="hidden sm:inline text-[11px]">XML</span>
         </button>
 
         {/* Import File */}
         {onImportFile && (
           <button
             onClick={handleImportClick}
-            className="p-1.5 rounded text-slate-600 dark:text-[#a1a1aa] hover:bg-slate-100 dark:hover:bg-[#27272a] border border-slate-200 dark:border-[#27272a] transition"
+            className="p-1.5 h-7 w-7 rounded-md text-slate-600 dark:text-[#a1a1aa] hover:bg-slate-100 dark:hover:bg-[#27272a] border border-slate-200 dark:border-[#27272a] transition flex items-center justify-center"
             title="Import file (.drawio, .xml, .pdf, .docx, .txt)"
           >
             <Upload className="w-3.5 h-3.5" />
           </button>
         )}
 
-        <div className="h-4 w-px bg-slate-200 dark:bg-[#27272a] mx-0.5" />
-
-        {/* Download Group */}
-        <div className="flex items-center rounded bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] p-0.5">
+        {/* Download Group (.drawio + .xml) */}
+        <div className="flex items-center rounded-md bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] p-0.5 h-7">
           <button
             onClick={handleDownloadDrawio}
-            className="flex items-center space-x-1 px-2 py-0.5 rounded text-xs font-normal text-slate-700 dark:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition"
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-slate-700 dark:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition whitespace-nowrap"
             title="Download .drawio file (Ctrl+S)"
           >
-            <Download className="w-3.5 h-3.5 text-slate-600 dark:text-[#a1a1aa]" />
+            <Download className="w-3 h-3 text-slate-600 dark:text-[#a1a1aa]" />
             <span className="hidden md:inline">.drawio</span>
           </button>
           <button
             onClick={handleDownloadXml}
-            className="flex items-center space-x-1 px-1.5 py-0.5 rounded text-xs font-normal text-slate-500 dark:text-[#a1a1aa] hover:bg-slate-100 dark:hover:bg-[#27272a] hover:text-slate-800 dark:hover:text-[#f5f5f7] transition"
+            className="flex items-center px-1 py-0.5 rounded text-[11px] text-slate-500 dark:text-[#a1a1aa] hover:bg-slate-100 dark:hover:bg-[#27272a] hover:text-slate-800 dark:hover:text-[#f5f5f7] transition"
             title="Download .xml file"
           >
-            <FileDown className="w-3.5 h-3.5" />
+            <FileDown className="w-3 h-3" />
           </button>
         </div>
 
-        {/* Open in diagrams.net */}
+        {/* Open in Draw.io */}
         <button
           onClick={handleOpenExternal}
-          className="flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-medium bg-[#0071e3] hover:bg-[#0077ed] text-white transition"
+          className="flex items-center gap-1 px-2.5 py-1 h-7 rounded-md text-xs font-medium bg-[#0071e3] hover:bg-[#0077ed] text-white transition whitespace-nowrap"
           title="Open directly in official diagrams.net web app"
         >
-          <ExternalLink className="w-3.5 h-3.5" />
-          <span className="hidden xl:inline">Open in Draw.io</span>
+          <ExternalLink className="w-3 h-3" />
+          <span className="hidden sm:inline text-[11px]">Open in Draw.io</span>
         </button>
 
         {updateInfo?.hasUpdate && (
           <button
             onClick={onOpenSettings}
-            className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-xs animate-pulse"
+            className="flex items-center gap-1 px-2 py-1 h-7 rounded-md text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-xs animate-pulse whitespace-nowrap"
             title={`Update v${updateInfo.latestVersion} available!`}
           >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Update:</span>
-            <span>v{updateInfo.latestVersion}</span>
+            <Download className="w-3 h-3" />
+            <span className="text-[10px]">v{updateInfo.latestVersion}</span>
           </button>
         )}
 
@@ -414,7 +411,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {onOpenPricing && (
           <button
             onClick={onOpenPricing}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold transition shadow-xs ${
+            className={`flex items-center gap-1 px-2 py-0.5 h-7 rounded-md text-[10px] font-bold transition shadow-xs whitespace-nowrap ${
               currentPlan === 'PREMIUM'
                 ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
                 : currentPlan === 'ENGINEER'
@@ -425,7 +422,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }`}
             title="Manage Subscription & Billing"
           >
-            <span className="uppercase tracking-wider text-[10px]">{currentPlan}</span>
+            <span className="uppercase tracking-wider">{currentPlan}</span>
           </button>
         )}
 
@@ -439,14 +436,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               }
               onOpenSupport();
             }}
-            className="p-1.5 rounded text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition relative"
+            className="p-1.5 h-7 w-7 rounded-md text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition relative flex items-center justify-center"
             title={
               currentPlan === 'TRIAL'
                 ? 'Customer Support via Gmail (Paid Users Only - Locked)'
                 : 'Customer Support via Gmail'
             }
           >
-            <Headphones className="w-4 h-4" />
+            <Headphones className="w-3.5 h-3.5" />
             {currentPlan === 'TRIAL' && (
               <span className="absolute -top-0.5 -right-0.5 text-[7px] bg-amber-500 text-white rounded-full px-0.5 font-bold leading-none">
                 🔒
@@ -458,13 +455,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* Settings */}
         <button
           onClick={onOpenSettings}
-          className="p-1.5 rounded text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition"
+          className="p-1.5 h-7 w-7 rounded-md text-slate-600 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#f5f5f7] hover:bg-slate-100 dark:hover:bg-[#27272a] transition flex items-center justify-center"
           title="AI, Cloud & Server Settings (Ctrl+,)"
         >
-          <Settings className="w-4 h-4" />
+          <Settings className="w-3.5 h-3.5" />
         </button>
-
-        <div className="h-4 w-px bg-slate-200 dark:bg-[#27272a] mx-0.5" />
 
         {/* Cloud diagram count badge */}
         {user && cloudDiagramCount > 0 && onOpenCloudDiagrams && (
@@ -476,10 +471,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               }
               onOpenCloudDiagrams();
             }}
-            className="flex items-center gap-1 px-2 py-1 rounded text-xs bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] transition"
+            className="flex items-center gap-1 px-1.5 py-0.5 h-7 rounded-md text-xs bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-600 dark:text-[#a1a1aa] transition whitespace-nowrap"
             title="My Cloud Diagrams"
           >
-            <Cloud className="w-3.5 h-3.5" />
+            <Cloud className="w-3 h-3" />
             <span className="text-[10px] font-mono font-bold text-[#0071e3]">{cloudDiagramCount}</span>
           </button>
         )}
