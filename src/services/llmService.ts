@@ -91,55 +91,56 @@ export async function detectActiveLocalModel(): Promise<{
 }
 
 export const GROQ_CURATED_MODELS: ModelOption[] = [
-  { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile', description: 'Flagship Meta model • 128k context • Free tier available', isFree: true },
-  { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant (High Rate Limit)', description: 'Ultra-fast low latency • 128k context • 20k TPM limit', isFree: true },
-  { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill Llama 70B', description: 'Reasoning model • Step-by-step thinking • Free tier', isFree: true },
-  { id: 'qwen-qwq-32b', name: 'Qwen QwQ 32B Preview', description: 'Reasoning & architecture specialist • Free tier', isFree: true },
-  { id: 'llama-3.2-11b-vision-preview', name: 'Llama 3.2 11B Vision', description: 'Fast multimodal model • Free tier', isFree: true },
-  { id: 'llama-3.2-3b-preview', name: 'Llama 3.2 3B Instant', description: 'Lightweight high-speed model • Free tier', isFree: true }
+  { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile (Recommended)', description: 'Flagship Meta model • 128k context • Exceptional complex XML & architecture', isFree: true },
+  { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI open-weights 120B flagship • Ultra-fast reasoning on Groq LPUs', isFree: true },
+  { id: 'gpt-oss-120b', name: 'GPT OSS 120B', description: 'OpenAI open-weights 120B • High-capacity system design & code', isFree: true },
+  { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill 70B', description: 'Deep reasoning architecture model • Step-by-step thinking', isFree: true },
+  { id: 'qwen-qwq-32b', name: 'Qwen QwQ 32B Reasoning Preview', description: 'Specialized for system design, code & complex graphs', isFree: true },
+  { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant', description: 'Ultra-fast low-latency fallback • 128k context', isFree: true }
 ];
 
 export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
-  { id: 'openrouter/free', name: 'OpenRouter Free (Auto Router)', description: 'Recommended • Auto-routes to available free high-speed models', isFree: true },
-  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA Nemotron 3.5 Lightning (Free)', description: 'Ultra-fast low-latency free reasoning model', isFree: true },
-  { id: 'qwen/qwen3.8-27b:free', name: 'Qwen 3.8 27B (Free)', description: 'Architecture & code generation specialist', isFree: true },
-  { id: 'google/gemma-4-26b-a4b-it:free', name: 'Google Gemma 4 26B (Free)', description: 'Google advanced reasoning & diagramming', isFree: true },
-  { id: 'google/gemma-4-31b-it:free', name: 'Google Gemma 4 31B (Free)', description: 'High-capability system design model', isFree: true },
-  { id: 'cohere/north-mini-code:free', name: 'Cohere North Mini Code (Free)', description: 'Specialized code & XML synthesis', isFree: true },
-  { id: 'z-ai/glm-5.2:free', name: 'GLM 5.2 (Free)', description: 'High-precision general intelligence', isFree: true },
-  { id: 'nex-agi/nex-n2.5-pro:free', name: 'NEX N2.5 Pro (Free)', description: 'High-throughput reasoning model', isFree: true },
-  { id: 'liquid/lfm-2.5-2.6b:free', name: 'Liquid LFM 2.5 (Free)', description: 'Ultra-fast lightweight model', isFree: true },
+  { id: 'openrouter/free', name: 'OpenRouter Free (Auto Router)', description: 'Recommended • Auto-routes to top available free coding & architecture models', isFree: true },
+  { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI open-weights 120B flagship model', isFree: false },
+  { id: 'nvidia/nemotron-3-super-120b-a12b:free', name: 'NVIDIA Nemotron 3 Super 120B (Free)', description: 'Massive 120B free architecture reasoning model', isFree: true },
+  { id: 'qwen/qwen3.8-27b:free', name: 'Qwen 3.8 27B (Free)', description: 'Industry benchmark for code, architecture & XML synthesis', isFree: true },
+  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA Nemotron 3.5 Lightning (Free)', description: 'Ultra-fast reasoning model for complex systems', isFree: true },
+  { id: 'google/gemma-4-31b-it:free', name: 'Google Gemma 4 31B (Free)', description: 'Google high-capability system design model', isFree: true },
+  { id: 'google/gemma-4-26b-a4b-it:free', name: 'Google Gemma 4 26B (Free)', description: 'Google advanced reasoning & multi-tier diagramming', isFree: true },
+  { id: 'cohere/north-mini-code:free', name: 'Cohere North Mini Code (Free)', description: 'Specialized code & XML generation', isFree: true },
+  { id: 'z-ai/glm-5.2:free', name: 'GLM 5.2 (Free)', description: 'High-precision general intelligence model', isFree: true },
+  { id: 'nex-agi/nex-n2.5-pro:free', name: 'NEX N2.5 Pro (Free)', description: 'High-throughput architecture model', isFree: true },
   { id: 'deepseek/deepseek-v4-flash-latest', name: 'DeepSeek V4 Flash Latest', description: 'Flagship deep reasoning & low latency', isFree: false },
   { id: 'google/gemini-3.7-flash', name: 'Gemini 3.7 Flash', description: 'Next-gen Google multimodal reasoning', isFree: false },
-  { id: 'anthropic/claude-opus-5', name: 'Claude Opus 5', description: 'Deep architecture reasoning & vector XML', isFree: false }
+  { id: 'anthropic/claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', description: 'Industry gold standard for complex Draw.io vector graphs', isFree: false },
+  { id: 'openai/gpt-4o', name: 'GPT-4o', description: 'Flagship OpenAI multimodal intelligence', isFree: false }
 ];
 
 export const GEMINI_CURATED_MODELS: ModelOption[] = [
-  { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash (Recommended)', description: 'Latest ultra-fast model • Generous Free Tier', isFree: true },
-  { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', description: 'Deep architectural reasoning & complexity • Free Tier', isFree: true },
-  { id: 'gemini-2.0-flash-exp', name: 'Gemini 2.0 Flash Exp', description: 'Experimental next-gen Flash • Free Tier', isFree: true },
-  { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash', description: 'Fast standard model • Free Tier', isFree: true },
-  { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro', description: 'Extended reasoning • Free Tier', isFree: true }
+  { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash (Recommended)', description: 'Latest ultra-fast model • Exceptional XML precision • Generous Free Tier', isFree: true },
+  { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', description: 'Deep architectural reasoning & massive complex systems • Free Tier', isFree: true },
+  { id: 'gemini-2.0-flash-exp', name: 'Gemini 2.0 Flash Exp', description: 'Experimental next-gen Flash • Free Tier', isFree: true }
 ];
 
 export const OPENAI_CURATED_MODELS: ModelOption[] = [
-  { id: 'gpt-4o-mini', name: 'GPT-4o Mini (Fast & Intelligent)', description: 'Fast, cost-effective OpenAI model', isFree: false },
-  { id: 'gpt-4o', name: 'GPT-4o (Flagship)', description: 'High-capability multimodal intelligence', isFree: false },
-  { id: 'o3-mini', name: 'o3-mini (Reasoning)', description: 'STEM & architectural reasoning', isFree: false },
-  { id: 'o1', name: 'o1 (Deep Reasoner)', description: 'Advanced reasoning model', isFree: false }
+  { id: 'gpt-4o', name: 'GPT-4o (Recommended)', description: 'High-capability system design & vector XML', isFree: false },
+  { id: 'gpt-4o-mini', name: 'GPT-4o Mini (Fast & Intelligent)', description: 'Cost-effective, high-speed OpenAI model', isFree: false },
+  { id: 'o3-mini', name: 'o3-mini (Reasoning)', description: 'STEM & deep architectural reasoning', isFree: false },
+  { id: 'o1', name: 'o1 (Deep Reasoner)', description: 'Advanced reasoning for complex topologies', isFree: false }
 ];
 
 export const ANTHROPIC_CURATED_MODELS: ModelOption[] = [
-  { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', description: 'Industry benchmark for code & XML', isFree: false },
+  { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet (Recommended)', description: 'Industry gold standard for complex XML & architecture', isFree: false },
   { id: 'claude-3-5-haiku-20241022', name: 'Claude 3.5 Haiku', description: 'Ultra-fast low-latency Claude', isFree: false }
 ];
 
 export const GROQ_FALLBACK_MODELS: string[] = [
   'llama-3.3-70b-versatile',
-  'llama-3.1-8b-instant',
+  'openai/gpt-oss-120b',
+  'gpt-oss-120b',
   'deepseek-r1-distill-llama-70b',
   'qwen-qwq-32b',
-  'gemma2-9b-it'
+  'llama-3.1-8b-instant'
 ];
 
 export const OPENROUTER_FALLBACK_MODELS: string[] = [
@@ -262,8 +263,18 @@ export async function fetchProviderModels(
             isFree: true
           });
 
+          const isOptimalDiagramModel = (id: string, name: string) => {
+            const s = (id + ' ' + name).toLowerCase();
+            if (/whisper|audio|speech|lyria|clip|music|voice|tts|embed|rerank|search|guard|safety|moderation|fin|sante|vl:free/i.test(s)) {
+              return false;
+            }
+            return /free$|coder|instruct|reason|chat|qwen|llama-3|deepseek|gemini|claude|gpt-4|o1|o3|mistral|gemma|nemotron|glm|north-mini/i.test(s);
+          };
+
           for (const m of data.data) {
             if (m.id === 'openrouter/free') continue;
+            if (!isOptimalDiagramModel(m.id, m.name || '')) continue;
+
             const isFree =
               m.id.endsWith(':free') ||
               (m.pricing?.prompt === '0' && m.pricing?.completion === '0');
@@ -277,7 +288,7 @@ export async function fetchProviderModels(
               contextLength: m.context_length
             };
             if (isFree) freeList.push(opt);
-            else if (paidList.length < 30) paidList.push(opt);
+            else if (paidList.length < 25) paidList.push(opt);
           }
 
           if (freeList.length > 0) {
@@ -583,7 +594,7 @@ async function callOpenAICompatibleApi(
         model: targetModel,
         messages,
         temperature: config.temperature ?? 0.1,
-        max_tokens: 4096
+        max_tokens: 8192
       })
     });
 
@@ -819,7 +830,7 @@ async function callAnthropicApi(
     },
     body: JSON.stringify({
       model: config.model || 'claude-3-5-sonnet-20241022',
-      max_tokens: 4096,
+      max_tokens: 8192,
       system: systemPrompt,
       messages
     })

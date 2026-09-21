@@ -640,54 +640,185 @@ function generateComponentArchitectureDiagram(mainTitle: string, cleanPrompt: st
     .map((s) => s.replace(/^(and|with|then|create|draw|design|build|generate|make)\s+(an?|the)?\s*/i, '').trim())
     .filter(Boolean);
 
-  if (items.length < 2) {
+  if (items.length < 3) {
     items = cleanPrompt.split(/\s+(?:with|and|using|then)\s+/i).map((w) => w.trim()).filter(Boolean);
   }
 
-  if (items.length < 2) {
+  if (items.length < 3) {
     items = getDomainComponents(cleanPrompt, mainTitle);
   }
 
-  const cols = items.length > 4 ? Math.ceil(items.length / 2) : items.length;
-  const isMultiRow = items.length > 4;
-  const nodeWidth = 180;
-  const nodeHeight = 65;
-  const nodePitchX = 230;
-  const totalWidth = Math.max(900, cols * nodePitchX + 120);
-  const totalHeight = isMultiRow ? 480 : 320;
+  // Deconstruct components into 4 Enterprise Architectural Tiers
+  const tier1_clients: string[] = [];
+  const tier2_gateways: string[] = [];
+  const tier3_services: string[] = [];
+  const tier4_events: string[] = [];
+  const tier5_storage: string[] = [];
 
-  let nodesXml = '';
-  let edgesXml = '';
-  const nodeIds: string[] = [];
-
-  items.forEach((item, idx) => {
-    const id = `node_comp_${idx + 1}`;
-    nodeIds.push(id);
-    const col = idx % cols;
-    const row = Math.floor(idx / cols);
-
-    const x = 60 + col * nodePitchX;
-    const y = 100 + row * 180;
-    const style = getNodeStyle(item, idx);
-
-    nodesXml += `
-        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(item)}&lt;/b&gt;" style="${style}" vertex="1" parent="1">
-          <mxGeometry x="${x}" y="${y}" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
-        </mxCell>`;
-
-    if (idx > 0) {
-      const prevId = nodeIds[idx - 1];
-      edgesXml += `
-        <mxCell id="e_c_${idx}" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="${prevId}" target="${id}">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>`;
+  items.forEach((item) => {
+    const lower = item.toLowerCase();
+    if (/client|user|browser|mobile|app|ui|frontend|portal|shopper|consumer|edge|cdn|waf|dns/i.test(lower)) {
+      tier1_clients.push(item);
+    } else if (/gateway|ingress|proxy|load balancer|alb|router|kong|envoy|nginx|auth|iam|sso/i.test(lower)) {
+      tier2_gateways.push(item);
+    } else if (/kafka|queue|sqs|event|bus|stream|broker|pubsub|rabbit/i.test(lower)) {
+      tier4_events.push(item);
+    } else if (/database|db|postgres|mysql|mongo|dynamo|sql|redis|cache|s3|storage|lakehouse|bucket/i.test(lower)) {
+      tier5_storage.push(item);
+    } else {
+      tier3_services.push(item);
     }
   });
 
+  // Ensure sensible distribution across tiers
+  if (tier1_clients.length === 0) tier1_clients.push('Web & Mobile Client (HTTPS)');
+  if (tier2_gateways.length === 0) tier2_gateways.push('API Gateway & Auth Proxy (Envoy)');
+  if (tier3_services.length === 0) tier3_services.push('Core Microservices Engine', 'Processing & Business Logic Service');
+  if (tier5_storage.length === 0) tier5_storage.push('Primary Transactional DB (PostgreSQL)', 'Distributed Cache (Redis)');
+
+  const nodeWidth = 220;
+  const nodeHeight = 80;
+  const nodePitchX = 260;
+  const maxInRow = Math.max(tier1_clients.length, tier2_gateways.length, tier3_services.length, tier4_events.length, tier5_storage.length, 3);
+  const totalWidth = Math.max(1400, maxInRow * nodePitchX + 160);
+  const totalHeight = 1100;
+
+  let nodesXml = '';
+  let edgesXml = '';
+  let idCounter = 10;
+
+  // Boundary Container 1: DMZ & Public Ingress
+  nodesXml += `
+        <mxCell id="zone_dmz" value="&lt;b&gt;DMZ &amp; Public Ingress Zone&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#0f172a;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="60" y="80" width="${totalWidth - 120}" height="260" as="geometry" />
+        </mxCell>`;
+
+  // Tier 1 Nodes (Inside Ingress)
+  const t1Ids: string[] = [];
+  const t1StartX = 100;
+  tier1_clients.forEach((c, idx) => {
+    const id = `node_t1_${idx + 1}`;
+    t1Ids.push(id);
+    const x = t1StartX + idx * nodePitchX;
+    nodesXml += `
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(c)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#475569;&quot;&gt;• Client / Edge Device&lt;br/&gt;• TLS 1.3 Encryption&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=2;fontColor=#1e3a8a;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="130" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+  });
+
+  // Tier 2 Nodes (Gateways)
+  const t2Ids: string[] = [];
+  const t2StartX = 100;
+  tier2_gateways.forEach((g, idx) => {
+    const id = `node_t2_${idx + 1}`;
+    t2Ids.push(id);
+    const x = t2StartX + idx * nodePitchX;
+    nodesXml += `
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(g)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#475569;&quot;&gt;• Port 443 • Ingress Router&lt;br/&gt;• JWT / Rate Limiting&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef2ff;strokeColor=#6366f1;strokeWidth=2;fontColor=#312e81;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="240" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+  });
+
+  // Boundary Container 2: Private Kubernetes Microservices Mesh
+  nodesXml += `
+        <mxCell id="zone_mesh" value="&lt;b&gt;Private Application Subnet — Microservices Cluster (K8s / VPC)&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#faf5ff;strokeColor=#c084fc;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#581c87;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="60" y="380" width="${totalWidth - 120}" height="280" as="geometry" />
+        </mxCell>`;
+
+  // Tier 3 Nodes (Microservices)
+  const t3Ids: string[] = [];
+  tier3_services.forEach((s, idx) => {
+    const id = `node_t3_${idx + 1}`;
+    t3Ids.push(id);
+    const x = 100 + idx * nodePitchX;
+    nodesXml += `
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(s)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#475569;&quot;&gt;• Go / TypeScript • Port ${8080 + idx}&lt;br/&gt;• Microservice Mesh Unit&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#8b5cf6;strokeWidth=2;fontColor=#4c1d95;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="440" width="${nodeWidth}" height="${nodeHeight}" as="geometry" />
+        </mxCell>`;
+  });
+
+  // Tier 4 Nodes (Event Mesh)
+  const t4Ids: string[] = [];
+  if (tier4_events.length > 0) {
+    tier4_events.forEach((ev, idx) => {
+      const id = `node_t4_${idx + 1}`;
+      t4Ids.push(id);
+      const x = 100 + idx * (nodePitchX * 1.5);
+      nodesXml += `
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(ev)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#78350f;&quot;&gt;• Partitioned Event Mesh&lt;br/&gt;• Async Event Streaming&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fffbeb;strokeColor=#f59e0b;strokeWidth=2;fontColor=#78350f;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="560" width="${Math.max(nodeWidth, 320)}" height="70" as="geometry" />
+        </mxCell>`;
+    });
+  }
+
+  // Boundary Container 3: Persistence & Storage Tier
+  nodesXml += `
+        <mxCell id="zone_storage" value="&lt;b&gt;Data &amp; Persistence Storage Tier (Multi-AZ Encrypted)&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#86efac;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#064e3b;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="60" y="700" width="${totalWidth - 120}" height="260" as="geometry" />
+        </mxCell>`;
+
+  // Tier 5 Nodes (Databases & Caches)
+  const t5Ids: string[] = [];
+  tier5_storage.forEach((db, idx) => {
+    const id = `node_t5_${idx + 1}`;
+    t5Ids.push(id);
+    const x = 100 + idx * nodePitchX;
+    const isRedis = /redis|cache|memcache/i.test(db);
+    const style = isRedis
+      ? 'shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#f0fdfa;strokeColor=#0d9488;strokeWidth=2;fontColor=#134e4a;fontSize=12;'
+      : 'shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=#ecfdf5;strokeColor=#10b981;strokeWidth=2;fontColor=#064e3b;fontSize=12;';
+
+    nodesXml += `
+        <mxCell id="${id}" value="&lt;b&gt;${escapeXml(db)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:#064e3b;&quot;&gt;• Encrypted at Rest (AES-256)&lt;br/&gt;• Automated Multi-AZ Failover&lt;/font&gt;" style="${style}" vertex="1" parent="1">
+          <mxGeometry x="${x}" y="760" width="${nodeWidth}" height="85" as="geometry" />
+        </mxCell>`;
+  });
+
+  // Wires: Clients -> Gateways
+  t1Ids.forEach((src) => {
+    t2Ids.forEach((tgt) => {
+      edgesXml += `
+        <mxCell id="e_${idCounter++}" value="HTTPS / REST" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#475569;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+    });
+  });
+
+  // Wires: Gateways -> Microservices
+  t2Ids.forEach((src) => {
+    t3Ids.forEach((tgt) => {
+      edgesXml += `
+        <mxCell id="e_${idCounter++}" value="gRPC / Protobuf" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#6366f1;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+    });
+  });
+
+  // Wires: Microservices -> Event Mesh (if exists)
+  if (t4Ids.length > 0) {
+    t3Ids.forEach((src, idx) => {
+      const tgt = t4Ids[idx % t4Ids.length];
+      edgesXml += `
+        <mxCell id="e_${idCounter++}" value="Publish Event" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#f59e0b;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+    });
+  }
+
+  // Wires: Microservices -> Databases / Caches
+  t3Ids.forEach((src, idx) => {
+    const tgtDb = t5Ids[idx % t5Ids.length];
+    edgesXml += `
+        <mxCell id="e_${idCounter++}" value="SQL Read/Write" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=#10b981;strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="${src}" target="${tgtDb}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>`;
+  });
+
+  const totalCount = t1Ids.length + t2Ids.length + t3Ids.length + t4Ids.length + t5Ids.length;
   const xml = wrapInMxfile(mainTitle, totalWidth, totalHeight, nodesXml, edgesXml);
   return {
     xml,
-    description: `Generated **${mainTitle}** diagram with ${items.length} connected architectural components.`
+    description: `Synthesized **${mainTitle}** enterprise architecture diagram across 4 security tiers with boundary containers and ${totalCount} connected components.`
   };
 }
 
