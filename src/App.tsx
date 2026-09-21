@@ -31,7 +31,8 @@ import {
   saveChatHistoryToCloud,
   fetchChatHistoryFromCloud,
   saveDiagramHistoryToCloud,
-  fetchDiagramHistoryFromCloud
+  fetchDiagramHistoryFromCloud,
+  clearDiagramHistoryInCloud
 } from './services/cloudSyncService';
 import { decodeDiagramFromUrl, clearDiagramFromUrl } from './services/shareService';
 import { buildDocumentToDiagramPrompt } from './services/promptTemplates';
@@ -476,9 +477,16 @@ export function App() {
     }
   };
 
-  const handleClearHistory = () => {
+  const handleClearHistory = async () => {
     setHistoryStack([]);
     setHistoryIndex(-1);
+    try {
+      localStorage.setItem('diagramai_history_active', '[]');
+      if (user?.uid) {
+        localStorage.setItem(`diagramai_history_${user.uid}`, '[]');
+      }
+    } catch {}
+    await clearDiagramHistoryInCloud(user ? user.uid : null);
   };
 
   // Color Theme Palette Application

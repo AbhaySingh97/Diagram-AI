@@ -350,7 +350,9 @@ export async function saveDiagramHistoryToCloud(
   userId: string | null,
   history: DiagramHistoryItem[]
 ): Promise<boolean> {
-  if (!Array.isArray(history) || history.length === 0) return true;
+  if (!Array.isArray(history) || history.length === 0) {
+    return await clearDiagramHistoryInCloud(userId);
+  }
 
   const sanitized = history.slice(-30).map((h) => ({
     id: h.id,
@@ -388,6 +390,33 @@ export async function saveDiagramHistoryToCloud(
 }
 
 /**
+ * Explicitly clears diagram version history snapshots from both Firestore and local storage.
+ */
+export async function clearDiagramHistoryInCloud(userId: string | null): Promise<boolean> {
+  try {
+    localStorage.setItem('diagramai_history_active', '[]');
+    if (userId) {
+      localStorage.setItem(`diagramai_history_${userId}`, '[]');
+    }
+  } catch {}
+
+  const db = getFirebaseDb();
+  if (db && userId) {
+    try {
+      const histDocRef = doc(db, `users/${userId}/history/active`);
+      await setDoc(histDocRef, {
+        history: [],
+        updatedAt: Date.now(),
+        serverUpdatedAt: serverTimestamp()
+      });
+    } catch (err) {
+      console.warn('Error clearing diagram history in Firestore:', err);
+    }
+  }
+  return true;
+}
+
+/**
  * Fetches diagram version history snapshots from Firestore or local storage.
  */
 export async function fetchDiagramHistoryFromCloud(userId: string | null): Promise<DiagramHistoryItem[] | null> {
@@ -398,7 +427,7 @@ export async function fetchDiagramHistoryFromCloud(userId: string | null): Promi
       const snap = await getDoc(histDocRef);
       if (snap.exists()) {
         const data = snap.data();
-        if (Array.isArray(data.history) && data.history.length > 0) {
+        if (Array.isArray(data.history)) {
           try {
             localStorage.setItem('diagramai_history_active', JSON.stringify(data.history));
             localStorage.setItem(`diagramai_history_${userId}`, JSON.stringify(data.history));
@@ -417,7 +446,7 @@ export async function fetchDiagramHistoryFromCloud(userId: string | null): Promi
     const saved = localStorage.getItem(key) || localStorage.getItem('diagramai_history_active');
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         return parsed;
       }
     }
