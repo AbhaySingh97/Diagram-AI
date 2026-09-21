@@ -94,8 +94,7 @@ export async function detectActiveLocalModel(): Promise<{
 export const GROQ_CURATED_MODELS: ModelOption[] = [
   { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile (Recommended)', description: 'Flagship Meta model • 128k context • Exceptional complex XML & architecture', isFree: true },
   { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant (Ultra-Fast)', description: 'High-throughput 30,000 TPM limit • 128k context • Zero-latency generation', isFree: true },
-  { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill 70B', description: 'Deep reasoning architecture model • Step-by-step thinking', isFree: true },
-  { id: 'qwen-qwq-32b', name: 'Qwen QwQ 32B Reasoning Preview', description: 'Specialized for system design, code & complex graphs', isFree: true }
+  { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill 70B', description: 'Deep reasoning architecture model • Step-by-step thinking', isFree: true }
 ];
 
 export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
@@ -136,8 +135,7 @@ export const ANTHROPIC_CURATED_MODELS: ModelOption[] = [
 export const GROQ_FALLBACK_MODELS: string[] = [
   'llama-3.1-8b-instant',
   'llama-3.3-70b-versatile',
-  'deepseek-r1-distill-llama-70b',
-  'qwen-qwq-32b'
+  'deepseek-r1-distill-llama-70b'
 ];
 
 export const OPENROUTER_FALLBACK_MODELS: string[] = [

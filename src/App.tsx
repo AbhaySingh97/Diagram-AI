@@ -63,14 +63,23 @@ export function App() {
         ) {
           parsed.model = 'openrouter/free';
         }
-        if (
-          parsed.model === 'gemma2-9b-it' ||
-          parsed.model === 'mixtral-8x7b-32768' ||
-          parsed.model === 'llama3-8b-8192' ||
-          parsed.model === 'llama3-70b-8192'
-        ) {
-          parsed.model = 'llama-3.1-8b-instant';
+        if (parsed.provider === 'groq') {
+          if (
+            !parsed.model ||
+            parsed.model === 'gemma2-9b-it' ||
+            parsed.model === 'mixtral-8x7b-32768' ||
+            parsed.model === 'llama3-8b-8192' ||
+            parsed.model === 'llama3-70b-8192' ||
+            parsed.model.includes('gpt-oss') ||
+            parsed.model.includes('qwen-qwq') ||
+            parsed.model === 'qwen-qwq-32b'
+          ) {
+            parsed.model = 'llama-3.3-70b-versatile';
+          }
         }
+        try {
+          localStorage.setItem('diagramai_config', JSON.stringify(parsed));
+        } catch {}
         return parsed;
       }
       return DEFAULT_CONFIG;
