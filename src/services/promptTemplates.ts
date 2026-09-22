@@ -65,6 +65,31 @@ C. DATA SCHEMAS (ERD) & DATA PIPELINES:
 
 export const QUICK_PROMPTS = [
   {
+    label: '🎓 Research Methodology Pipeline (IEEE/ACM)',
+    category: 'Research',
+    prompt: 'Design an end-to-end scientific research methodology pipeline for an IEEE/ACM journal paper: Dataset Acquisition & Cleaning -> Multi-modal Feature Extraction & Vectorization -> 5-Fold Stratified Cross-Validation -> Baseline Models Benchmark (SVM, Random Forest) -> Proposed Deep Neural Network Architecture -> Hyperparameter Tuning (Optuna) -> Ablation Study -> Evaluation Metrics (Precision, Recall, F1, AUROC) -> Statistical Significance Test (t-test / ANOVA).'
+  },
+  {
+    label: '🧠 Transformer & Multi-Head Attention',
+    category: 'AI / ML',
+    prompt: 'Create a deep learning Transformer encoder block architecture: Tokenized Input Embeddings + Positional Encodings -> Multi-Head Self-Attention Layer (Query, Key, Value Linear Projections) -> Scaled Dot-Product Attention & Softmax -> Add & Layer Normalization (Residual Skip Connection) -> Position-wise Feed Forward Network (Linear -> GELU -> Linear) -> Add & Layer Normalization -> Output Representations.'
+  },
+  {
+    label: '🌳 CS Data Structures: AVL Tree Balancing',
+    category: 'Computer Science',
+    prompt: 'Create a Computer Science data structure visualization of an AVL Self-Balancing Binary Search Tree: Root node [50, BF=+2] undergoing Left-Right (LR) double rotation, Left child [20, BF=-1], Right child [70, BF=0], subtrees A, B, C with balance factor calculations, and the resulting balanced tree with root [30, BF=0].'
+  },
+  {
+    label: '⚡ Engineering PID Closed-Loop Controller',
+    category: 'Engineering',
+    prompt: 'Design an engineering control systems block diagram: Reference Setpoint r(t) -> Error Summing Junction e(t) -> Parallel PID Controller [Proportional Gain Kp, Integral Gain Ki/s, Derivative Gain Kd*s] -> Control Signal Summation u(t) -> DAC & Power Amplifier -> Physical Plant/Actuator (DC Motor) -> System Output y(t) -> Feedback Sensor (Rotary Encoder) -> ADC & Low-pass Noise Filter back to summing junction.'
+  },
+  {
+    label: '📊 University Database Schema (3NF ERD)',
+    category: 'Database',
+    prompt: 'Generate an Entity-Relationship Diagram (ERD) in Third Normal Form (3NF) for an Academic University Management System: Departments (dept_id PK, name, budget, building), Professors (prof_id PK, first_name, last_name, email, dept_id FK), Students (student_id PK, roll_no, name, enrollment_year, dept_id FK), Courses (course_code PK, title, credits, dept_id FK, prof_id FK), Enrollments (enrollment_id PK, student_id FK, course_code FK, semester, grade), and Classrooms (room_id PK, capacity, building).'
+  },
+  {
     label: 'Enterprise Microservices & Kafka',
     category: 'Architecture',
     prompt: 'Design an enterprise-grade event-driven microservices platform on Kubernetes with CloudFront CDN, Kong API Gateway, OAuth2/JWT Auth Service, Order Service, Payment Service with Stripe integration, Inventory Service, Apache Kafka Event Mesh, Redis Cluster Cache, Primary-Replica PostgreSQL DBs, and Prometheus/Grafana observability.'
@@ -83,11 +108,6 @@ export const QUICK_PROMPTS = [
     label: 'Fintech High-Throughput Payment Engine',
     category: 'Fintech',
     prompt: 'Design a resilient high-throughput Fintech Payment Gateway: Ingress Load Balancer -> Fraud Detection Engine (ML inference) -> Payment Router -> Tokenization Vault -> Bank Integrator -> Double-Entry Ledger Service -> CockroachDB Distributed SQL -> Kafka Event Log -> Real-Time Settlement Engine.'
-  },
-  {
-    label: 'E-Commerce Database Schema (ERD)',
-    category: 'Database',
-    prompt: 'Generate an Entity-Relationship Diagram (ERD) for an enterprise E-Commerce database: Users (PK, email, password_hash, role), Orders (PK, FK user_id, total, status, created_at), OrderItems (PK, FK order_id, FK product_id, quantity, unit_price), Products (PK, name, sku, price, stock, FK category_id), Categories (PK, name, parent_id), and Payments (PK, FK order_id, amount, status, gateway_ref).'
   },
   {
     label: 'CI/CD Multi-Stage DevOps Pipeline',

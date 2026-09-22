@@ -22,6 +22,7 @@ import {
 import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
+import { exportDiagramToTikz } from './services/academicExporter';
 import { generateAgentDiagramWalkthrough } from './services/agentWalkthroughService';
 import { subscribeToAuth } from './services/authService';
 import {
@@ -1413,6 +1414,51 @@ export function App() {
             return;
           }
           if (currentXml) downloadXmlFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.xml`);
+        }}
+        onCopyLatex={async () => {
+          if (!currentXml) return;
+          if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
+            setLockedFeatureModal({
+              isOpen: true,
+              featureName: 'Export LaTeX / TikZ Code',
+              requiredPlan: 'BASIC'
+            });
+            return;
+          }
+          try {
+            const tikzCode = exportDiagramToTikz(currentXml, { theme: 'standard' });
+            await navigator.clipboard.writeText(tikzCode);
+            setSyncStatus({ type: 'success', message: 'Copied LaTeX TikZ code to clipboard!' });
+            setTimeout(() => setSyncStatus(null), 3000);
+          } catch (err) {
+            console.error('Failed to copy LaTeX code:', err);
+          }
+        }}
+        onDownloadLatex={() => {
+          if (!currentXml) return;
+          if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
+            setLockedFeatureModal({
+              isOpen: true,
+              featureName: 'Export LaTeX / TikZ Code',
+              requiredPlan: 'BASIC'
+            });
+            return;
+          }
+          try {
+            const tikzCode = exportDiagramToTikz(currentXml, { theme: 'standard' });
+            const blob = new Blob([tikzCode], { type: 'text/x-tex;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const filename = `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.tex`;
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          } catch (err) {
+            console.error('Failed to download LaTeX file:', err);
+          }
         }}
         onOpenExternal={() => {
           if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {

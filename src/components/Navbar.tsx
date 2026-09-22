@@ -12,11 +12,14 @@ import {
   Pencil,
   Check,
   X,
-  ChevronDown
+  ChevronDown,
+  FileText,
+  Copy
 } from 'lucide-react';
 import type { LLMConfig, AppUpdateInfo, PlanType } from '../types';
 import type { User } from 'firebase/auth';
 import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../services/xmlParser';
+import { exportDiagramToTikz } from '../services/academicExporter';
 import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
 import { UserProfileDropdown } from './UserProfileDropdown';
 import { BrandLogo } from './BrandLogo';
@@ -69,6 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(diagramTitle);
   const [pngExporting, setPngExporting] = useState(false);
+  const [copiedLatex, setCopiedLatex] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -220,6 +224,52 @@ export const Navbar: React.FC<NavbarProps> = ({
       window.removeEventListener('message', onExportReceived);
       setPngExporting(false);
     }, 6000);
+  };
+
+  const handleCopyLatex = async () => {
+    if (!currentXml) return;
+    if (!isExportAllowed) {
+      setIsExportOpen(false);
+      onLockTrigger?.('Export LaTeX / TikZ Code', 'BASIC');
+      return;
+    }
+
+    try {
+      const tikzCode = exportDiagramToTikz(currentXml, { theme: 'standard' });
+      await navigator.clipboard.writeText(tikzCode);
+      setCopiedLatex(true);
+      setTimeout(() => {
+        setCopiedLatex(false);
+        setIsExportOpen(false);
+      }, 1500);
+    } catch (err) {
+      console.error('Failed to copy LaTeX code:', err);
+    }
+  };
+
+  const handleDownloadLatex = () => {
+    setIsExportOpen(false);
+    if (!currentXml) return;
+    if (!isExportAllowed) {
+      onLockTrigger?.('Export LaTeX / TikZ Code', 'BASIC');
+      return;
+    }
+
+    try {
+      const tikzCode = exportDiagramToTikz(currentXml, { theme: 'standard' });
+      const blob = new Blob([tikzCode], { type: 'text/x-tex;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const filename = `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.tex`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Failed to download LaTeX file:', err);
+    }
   };
 
   const handleTitleCommit = () => {
@@ -401,6 +451,45 @@ export const Navbar: React.FC<NavbarProps> = ({
               >
                 <FileDown className="w-3.5 h-3.5 text-slate-500" />
                 <span>Download .xml File</span>
+              </button>
+
+              <div className="h-px bg-slate-100 dark:bg-[#27272a] my-1" />
+
+              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-[#71717a] flex items-center justify-between">
+                <span>Academic LaTeX / TikZ</span>
+                <span className="text-[9px] font-normal text-indigo-500 dark:text-indigo-400">Overleaf Ready</span>
+              </div>
+
+              {/* Copy LaTeX (TikZ) */}
+              <button
+                onClick={handleCopyLatex}
+                disabled={!currentXml}
+                className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left disabled:opacity-50"
+              >
+                <div className="flex items-center space-x-2">
+                  {copiedLatex ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5 text-indigo-500" />
+                  )}
+                  <span className={copiedLatex ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>
+                    {copiedLatex ? 'Copied to Clipboard!' : 'Copy LaTeX (TikZ) Code'}
+                  </span>
+                </div>
+                <kbd className="text-[9px] font-mono text-slate-400">Overleaf</kbd>
+              </button>
+
+              {/* Download .tex */}
+              <button
+                onClick={handleDownloadLatex}
+                disabled={!currentXml}
+                className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left disabled:opacity-50"
+              >
+                <div className="flex items-center space-x-2">
+                  <FileText className="w-3.5 h-3.5 text-indigo-500" />
+                  <span>Download .tex File</span>
+                </div>
+                <span className="text-[9px] font-mono text-slate-400">IEEE/ACM</span>
               </button>
 
               <div className="h-px bg-slate-100 dark:bg-[#27272a] my-1" />

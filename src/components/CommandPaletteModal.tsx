@@ -10,7 +10,9 @@ import {
   Layers,
   History,
   Zap,
-  ArrowRight
+  ArrowRight,
+  FileText,
+  Copy
 } from 'lucide-react';
 import type { ColorPalette } from '../types';
 import { SAMPLE_TEMPLATES } from '../services/sampleDiagrams';
@@ -25,6 +27,8 @@ interface CommandPaletteModalProps {
   onOpenHistory: () => void;
   onDownloadDrawio: () => void;
   onDownloadXml: () => void;
+  onCopyLatex?: () => void;
+  onDownloadLatex?: () => void;
   onOpenExternal: () => void;
   onApplyPalette?: (palette: ColorPalette) => void;
   onSelectTemplate: (template: any) => void;
@@ -50,6 +54,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onOpenHistory,
   onDownloadDrawio,
   onDownloadXml,
+  onCopyLatex,
+  onDownloadLatex,
   onOpenExternal,
   onSelectTemplate,
   onToggleSidebar,
@@ -120,6 +126,20 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       category: 'Actions',
       icon: <Download className="w-4 h-4 text-slate-600" />,
       action: () => { onDownloadXml(); onClose(); }
+    },
+    {
+      id: 'copy-latex',
+      title: 'Copy LaTeX (TikZ) Code for Overleaf & Papers',
+      category: 'Actions',
+      icon: <Copy className="w-4 h-4 text-indigo-500" />,
+      action: () => { onCopyLatex?.(); onClose(); }
+    },
+    {
+      id: 'dl-latex',
+      title: 'Download LaTeX (.tex) TikZ File',
+      category: 'Actions',
+      icon: <FileText className="w-4 h-4 text-indigo-600" />,
+      action: () => { onDownloadLatex?.(); onClose(); }
     },
     {
       id: 'open-drawio',

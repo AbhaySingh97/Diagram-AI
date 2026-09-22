@@ -20,8 +20,10 @@ export interface SemanticNode {
 }
 
 export interface SemanticEdge {
-  from: string;
-  to: string;
+  from?: string;
+  to?: string;
+  source?: string;
+  target?: string;
   label?: string;
   protocol?: string;
   style?: 'solid' | 'dashed' | 'dotted';
@@ -40,6 +42,7 @@ export interface SemanticContainer {
 export interface SemanticDiagramGraph {
   title?: string;
   direction?: 'LR' | 'TB';
+  orientation?: 'horizontal' | 'vertical' | 'LR' | 'TB';
   nodes: SemanticNode[];
   edges: SemanticEdge[];
   containers?: SemanticContainer[];
@@ -162,7 +165,8 @@ function getNodeDimensionsAndStyle(node: SemanticNode): { width: number; height:
  * Computes deterministic non-overlapping coordinates using Sugiyama Layered Layout.
  */
 export function computeDeterministicLayout(graph: SemanticDiagramGraph): PositionedGraph {
-  const direction = graph.direction || 'LR';
+  const dirRaw = graph.direction || (graph as any).orientation || 'LR';
+  const direction = (dirRaw === 'TB' || dirRaw === 'vertical') ? 'TB' : 'LR';
   const isLR = direction === 'LR';
 
   const nodeMap = new Map<string, SemanticNode>();
@@ -178,9 +182,11 @@ export function computeDeterministicLayout(graph: SemanticDiagramGraph): Positio
   });
 
   graph.edges.forEach((e) => {
-    if (adj.has(e.from) && inDegree.has(e.to)) {
-      adj.get(e.from)!.push(e.to);
-      inDegree.set(e.to, (inDegree.get(e.to) || 0) + 1);
+    const src = e.from || e.source || '';
+    const tgt = e.to || e.target || '';
+    if (adj.has(src) && inDegree.has(tgt)) {
+      adj.get(src)!.push(tgt);
+      inDegree.set(tgt, (inDegree.get(tgt) || 0) + 1);
     }
   });
 
@@ -394,8 +400,10 @@ export function serializePositionedGraphToDrawioXml(positioned: PositionedGraph,
 
   // 3. Render Edges (Orthogonal with Protocol Labels & Arrows)
   positioned.edges.forEach((e, idx) => {
-    const sourceCell = nodeCellMap.get(e.from);
-    const targetCell = nodeCellMap.get(e.to);
+    const srcId = e.from || e.source || '';
+    const tgtId = e.to || e.target || '';
+    const sourceCell = nodeCellMap.get(srcId);
+    const targetCell = nodeCellMap.get(tgtId);
 
     if (!sourceCell || !targetCell) return;
 
