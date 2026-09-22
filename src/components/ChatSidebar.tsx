@@ -14,13 +14,11 @@ import {
   Check,
   Bot,
   Terminal,
-  ArrowRight,
   Key,
   Undo2,
   RotateCcw
 } from 'lucide-react';
 import type { ChatMessage, PlanType, LLMConfig } from '../types';
-import { QUICK_PROMPTS } from '../services/promptTemplates';
 import { cleanAssistantChatResponse } from '../services/xmlParser';
 import { copyToClipboard } from '../services/shareService';
 
@@ -34,7 +32,7 @@ interface ChatSidebarProps {
   onSendMessage: (prompt: string) => void;
   onReconstructDiagram?: (prompt: string, messageId?: string) => void;
   onNewChat: () => void;
-  onSelectQuickPrompt: (prompt: string) => void;
+  onSelectQuickPrompt?: (prompt: string) => void;
   onRestoreXml: (xml: string) => void;
   onUndoToMessage?: (messageId: string) => void;
   onOpenSettings: () => void;
@@ -155,7 +153,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onSendMessage,
   onReconstructDiagram,
   onNewChat,
-  onSelectQuickPrompt,
   onRestoreXml,
   onUndoToMessage,
   onOpenSettings,
@@ -448,42 +445,18 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         )}
 
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col justify-between py-1">
-            <div className="space-y-2 my-auto p-3 rounded-2xl bg-zinc-900/60 border border-zinc-800/80">
-              <div className="flex items-center space-x-2 text-xs font-semibold text-zinc-100">
-                <div className="w-5 h-5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
-                  <Bot className="w-3.5 h-3.5" />
+          <div className="h-full flex flex-col justify-center py-6">
+            <div className="space-y-3 p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 text-center">
+              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto">
+                <Bot className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-zinc-100">
+                  Architecture Assistant
                 </div>
-                <span>Architecture Assistant</span>
-              </div>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Describe any cloud topology, system architecture, flowchart, or ERD, and Diagram AI will generate Draw.io diagram code automatically.
-              </p>
-            </div>
-
-            {/* Quick Prompts List */}
-            <div className="space-y-1.5 mt-3">
-              <div className="text-[11px] font-medium text-zinc-400 px-0.5">
-                Suggested Prompts
-              </div>
-              <div className="grid grid-cols-1 gap-1.5">
-                {QUICK_PROMPTS.slice(0, 4).map((qp, i) => (
-                  <button
-                    key={i}
-                    onClick={() => onSelectQuickPrompt(qp.prompt)}
-                    className="w-full text-left p-2.5 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800/80 hover:border-indigo-500/40 transition group shadow-xs"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-zinc-200 group-hover:text-white">
-                        {qp.label}
-                      </span>
-                      <ArrowRight className="w-3 h-3 text-zinc-500 group-hover:text-indigo-400 transition" />
-                    </div>
-                    <span className="text-[10.5px] text-zinc-400 line-clamp-1 mt-0.5 font-mono">
-                      {qp.prompt}
-                    </span>
-                  </button>
-                ))}
+                <p className="text-xs text-zinc-400 leading-relaxed max-w-[280px] mx-auto">
+                  Describe any cloud topology, system architecture, flowchart, or ERD to generate diagrams instantly.
+                </p>
               </div>
             </div>
           </div>
