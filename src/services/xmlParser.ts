@@ -1,4 +1,5 @@
 import { deflateRaw } from 'pako';
+import type { ColorPalette } from '../types';
 import { extractSemanticGraphFromLlmResponse, compileSemanticGraphToXml } from './layoutEngine';
 
 /**
@@ -791,7 +792,7 @@ export function downloadXmlFile(xml: string, filename = 'diagram.xml') {
   URL.revokeObjectURL(url);
 }
 
-export type ColorPalette = 'default' | 'ocean' | 'emerald' | 'amber' | 'purple' | 'cyberpunk' | 'monochrome';
+export type { ColorPalette } from '../types';
 
 export interface PaletteColors {
   name: string;
@@ -858,6 +859,30 @@ export const COLOR_PALETTES: Record<ColorPalette, PaletteColors> = {
     fontColor: '#0f172a',
     edgeColor: '#64748b',
     bgHex: '#334155'
+  },
+  ieee_paper: {
+    name: '🎓 IEEE Monochrome Paper',
+    fillColor: '#ffffff',
+    strokeColor: '#000000',
+    fontColor: '#000000',
+    edgeColor: '#1a1a1a',
+    bgHex: '#000000'
+  },
+  acm_paper: {
+    name: '📄 ACM Cool Slate',
+    fillColor: '#f1f5f9',
+    strokeColor: '#334155',
+    fontColor: '#0f172a',
+    edgeColor: '#475569',
+    bgHex: '#475569'
+  },
+  nature_viridis: {
+    name: '🔬 Nature Viridis',
+    fillColor: '#f0fdfa',
+    strokeColor: '#0d9488',
+    fontColor: '#134e4a',
+    edgeColor: '#0f766e',
+    bgHex: '#0d9488'
   }
 };
 

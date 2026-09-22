@@ -12,7 +12,8 @@ import {
   Zap,
   ArrowRight,
   FileText,
-  Copy
+  Copy,
+  GraduationCap
 } from 'lucide-react';
 import type { ColorPalette } from '../types';
 import { SAMPLE_TEMPLATES } from '../services/sampleDiagrams';
@@ -29,6 +30,7 @@ interface CommandPaletteModalProps {
   onDownloadXml: () => void;
   onCopyLatex?: () => void;
   onDownloadLatex?: () => void;
+  onOpenAcademicTikz?: () => void;
   onOpenExternal: () => void;
   onApplyPalette?: (palette: ColorPalette) => void;
   onSelectTemplate: (template: any) => void;
@@ -56,7 +58,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onDownloadXml,
   onCopyLatex,
   onDownloadLatex,
+  onOpenAcademicTikz,
   onOpenExternal,
+  onApplyPalette,
   onSelectTemplate,
   onToggleSidebar,
 }) => {
@@ -128,6 +132,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       action: () => { onDownloadXml(); onClose(); }
     },
     {
+      id: 'open-latex-studio',
+      title: 'Open Academic LaTeX / TikZ Studio & Citations',
+      category: 'Actions',
+      icon: <GraduationCap className="w-4 h-4 text-indigo-500" />,
+      action: () => { onOpenAcademicTikz?.(); onClose(); }
+    },
+    {
       id: 'copy-latex',
       title: 'Copy LaTeX (TikZ) Code for Overleaf & Papers',
       category: 'Actions',
@@ -140,6 +151,27 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       category: 'Actions',
       icon: <FileText className="w-4 h-4 text-indigo-600" />,
       action: () => { onDownloadLatex?.(); onClose(); }
+    },
+    {
+      id: 'pal-ieee',
+      title: 'Apply Palette: 🎓 IEEE Monochrome Paper',
+      category: 'Palettes',
+      icon: <Zap className="w-4 h-4 text-slate-700 dark:text-slate-300" />,
+      action: () => { onApplyPalette?.('ieee_paper'); onClose(); }
+    },
+    {
+      id: 'pal-acm',
+      title: 'Apply Palette: 📄 ACM Cool Slate',
+      category: 'Palettes',
+      icon: <Zap className="w-4 h-4 text-slate-500" />,
+      action: () => { onApplyPalette?.('acm_paper'); onClose(); }
+    },
+    {
+      id: 'pal-nature',
+      title: 'Apply Palette: 🔬 Nature Viridis',
+      category: 'Palettes',
+      icon: <Zap className="w-4 h-4 text-teal-500" />,
+      action: () => { onApplyPalette?.('nature_viridis'); onClose(); }
     },
     {
       id: 'open-drawio',

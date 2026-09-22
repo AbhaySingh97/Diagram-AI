@@ -14,7 +14,8 @@ import {
   X,
   ChevronDown,
   FileText,
-  Copy
+  Copy,
+  GraduationCap
 } from 'lucide-react';
 import type { LLMConfig, AppUpdateInfo, PlanType } from '../types';
 import type { User } from 'firebase/auth';
@@ -42,6 +43,7 @@ interface NavbarProps {
   onOpenCloudDiagrams?: () => void;
   onOpenPricing?: () => void;
   onOpenSupport?: () => void;
+  onOpenAcademicTikz?: () => void;
   onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
   onRenameTitle?: (newTitle: string) => void;
@@ -64,6 +66,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCloudDiagrams,
   onOpenPricing,
   onOpenSupport,
+  onOpenAcademicTikz,
   onImportFile,
   onRenameTitle,
   onLockTrigger,
@@ -491,6 +494,26 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
                 <span className="text-[9px] font-mono text-slate-400">IEEE/ACM</span>
               </button>
+
+              {/* Open Interactive Studio */}
+              {onOpenAcademicTikz && (
+                <button
+                  onClick={() => {
+                    setIsExportOpen(false);
+                    onOpenAcademicTikz();
+                  }}
+                  disabled={!currentXml}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-[#f5f5f7] transition text-left disabled:opacity-50"
+                >
+                  <div className="flex items-center space-x-2">
+                    <GraduationCap className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                    <span className="font-medium text-indigo-600 dark:text-indigo-400">LaTeX / TikZ Studio</span>
+                  </div>
+                  <span className="text-[9px] font-bold px-1 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">
+                    Pro
+                  </span>
+                </button>
+              )}
 
               <div className="h-px bg-slate-100 dark:bg-[#27272a] my-1" />
 

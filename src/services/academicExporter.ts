@@ -514,3 +514,35 @@ export function formatLatexMath(text: string): string {
 
   return sanitized;
 }
+
+/**
+ * Generates ready-to-paste LaTeX figure environment for LaTeX papers.
+ */
+export function generateFigureSnippet(title: string, filename = 'architecture.tex'): string {
+  const cleanTitle = title || 'System Architecture';
+  const cleanLabel = 'fig:' + cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
+  return `% Paste into your LaTeX document (IEEE/ACM/Springer):
+\\begin{figure}[t]
+  \\centering
+  \\input{${filename}}
+  \\caption{System architecture and operational workflow for ${formatLatexMath(cleanTitle)}.}
+  \\label{${cleanLabel}}
+\\end{figure}`;
+}
+
+/**
+ * Generates a BibTeX citation entry for students and researchers citing Diagram AI.
+ */
+export function generateBibtexCitation(title: string): string {
+  const cleanKey = 'diagramai_' + (title || 'architecture').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20);
+  const year = new Date().getFullYear();
+
+  return `@misc{${cleanKey},
+  title={{${title || 'System Architecture Diagram'}}},
+  author={{Diagram AI System Architecture Engine}},
+  year={${year}},
+  howpublished={\\url{https://github.com/AbhaySingh97/Diagram-AI}},
+  note={Generated with 2-Stage Deterministic Graph Drawing and Academic TikZ Compiler}
+}`;
+}

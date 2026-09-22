@@ -14,6 +14,7 @@ import { DocumentUploadModal } from './components/DocumentUploadModal';
 import { PricingModal } from './components/PricingModal';
 import { UpgradePromptModal } from './components/UpgradePromptModal';
 import { SupportModal } from './components/SupportModal';
+import { AcademicTikzModal } from './components/AcademicTikzModal';
 import {
   resolveUserEntitlement,
   type UserEntitlementRecord,
@@ -298,6 +299,7 @@ export function App() {
   const [isCloudModalOpen, setIsCloudModalOpen] = useState(false);
   const [isPricingOpen, setIsPricingOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
+  const [isAcademicTikzOpen, setIsAcademicTikzOpen] = useState(false);
   const [userEntitlement, setUserEntitlement] = useState<UserEntitlementRecord | null>(null);
   const [lockedFeatureModal, setLockedFeatureModal] = useState<{
     isOpen: boolean;
@@ -1187,6 +1189,7 @@ export function App() {
         currentPlan={currentPlan}
         onOpenPricing={() => setIsPricingOpen(true)}
         onOpenSupport={() => setIsSupportOpen(true)}
+        onOpenAcademicTikz={() => setIsAcademicTikzOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenXmlEditor={() => setIsXmlEditorOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
@@ -1460,6 +1463,7 @@ export function App() {
             console.error('Failed to download LaTeX file:', err);
           }
         }}
+        onOpenAcademicTikz={() => setIsAcademicTikzOpen(true)}
         onOpenExternal={() => {
           if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
             setLockedFeatureModal({
@@ -1477,6 +1481,21 @@ export function App() {
         onApplyPalette={handleApplyPalette}
         onSelectTemplate={handleSelectTemplate}
         onToggleSidebar={() => setIsSidebarCollapsed((prev) => !prev)}
+      />
+
+      <AcademicTikzModal
+        isOpen={isAcademicTikzOpen}
+        onClose={() => setIsAcademicTikzOpen(false)}
+        currentXml={currentXml}
+        diagramTitle={diagramTitle}
+        currentPlan={currentPlan}
+        onLockTrigger={(featureName, requiredPlan) => {
+          setLockedFeatureModal({
+            isOpen: true,
+            featureName,
+            requiredPlan
+          });
+        }}
       />
 
       <HistoryDrawerModal

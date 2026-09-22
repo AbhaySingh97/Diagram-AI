@@ -41,7 +41,7 @@ export type DiagramCategory = 'architecture' | 'flowchart' | 'sequence' | 'erd' 
 export type AppTheme = 'light' | 'dark' | 'system';
 export type FontSizeSetting = 'small' | 'medium' | 'large' | 'xlarge' | number;
 
-export type ColorPalette = 'default' | 'ocean' | 'emerald' | 'amber' | 'purple' | 'cyberpunk' | 'monochrome';
+export type ColorPalette = 'default' | 'ocean' | 'emerald' | 'amber' | 'purple' | 'cyberpunk' | 'monochrome' | 'ieee_paper' | 'acm_paper' | 'nature_viridis';
 
 export interface UserPreferences {
   theme: AppTheme;
