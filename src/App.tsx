@@ -16,6 +16,11 @@ import { UpgradePromptModal } from './components/UpgradePromptModal';
 import { SupportModal } from './components/SupportModal';
 import { AcademicTikzModal } from './components/AcademicTikzModal';
 import { MermaidImportModal } from './components/MermaidImportModal';
+import { LivingSimulatorModal } from './components/LivingSimulatorModal';
+import { IacExportModal } from './components/IacExportModal';
+import { SecurityThreatModal } from './components/SecurityThreatModal';
+import { VectorCanvasModal } from './components/VectorCanvasModal';
+import { WhiteboardUploadModal } from './components/WhiteboardUploadModal';
 import { applyElkLayoutToXml } from './services/elkLayoutEngine';
 import { applyStrictAcademicGraphLayout } from './services/layoutEngine';
 import {
@@ -305,6 +310,11 @@ export function App() {
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [isAcademicTikzOpen, setIsAcademicTikzOpen] = useState(false);
   const [isMermaidModalOpen, setIsMermaidModalOpen] = useState(false);
+  const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
+  const [isIacModalOpen, setIsIacModalOpen] = useState(false);
+  const [isThreatModalOpen, setIsThreatModalOpen] = useState(false);
+  const [isVectorStudioOpen, setIsVectorStudioOpen] = useState(false);
+  const [isWhiteboardModalOpen, setIsWhiteboardModalOpen] = useState(false);
   const [userEntitlement, setUserEntitlement] = useState<UserEntitlementRecord | null>(null);
   const [lockedFeatureModal, setLockedFeatureModal] = useState<{
     isOpen: boolean;
@@ -1237,6 +1247,11 @@ export function App() {
         onOpenSupport={() => setIsSupportOpen(true)}
         onOpenAcademicTikz={() => setIsAcademicTikzOpen(true)}
         onOpenMermaidImport={() => setIsMermaidModalOpen(true)}
+        onOpenSimulator={() => setIsSimulatorOpen(true)}
+        onOpenIacExport={() => setIsIacModalOpen(true)}
+        onOpenThreatModeling={() => setIsThreatModalOpen(true)}
+        onOpenVectorStudio={() => setIsVectorStudioOpen(true)}
+        onOpenWhiteboardRectifier={() => setIsWhiteboardModalOpen(true)}
         onApplyPrecisionLayout={handleApplyPrecisionLayout}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenXmlEditor={() => setIsXmlEditorOpen(true)}
@@ -1527,6 +1542,11 @@ export function App() {
         }}
         onOpenAcademicTikz={() => setIsAcademicTikzOpen(true)}
         onOpenMermaidImport={() => setIsMermaidModalOpen(true)}
+        onOpenSimulator={() => setIsSimulatorOpen(true)}
+        onOpenIacExport={() => setIsIacModalOpen(true)}
+        onOpenThreatModeling={() => setIsThreatModalOpen(true)}
+        onOpenVectorStudio={() => setIsVectorStudioOpen(true)}
+        onOpenWhiteboardRectifier={() => setIsWhiteboardModalOpen(true)}
         onApplyPrecisionLayout={handleApplyPrecisionLayout}
         onOpenExternal={() => {
           if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
@@ -1546,6 +1566,57 @@ export function App() {
         onSelectTemplate={handleSelectTemplate}
         onToggleSidebar={() => setIsSidebarCollapsed((prev) => !prev)}
       />
+
+      <LivingSimulatorModal
+        isOpen={isSimulatorOpen}
+        onClose={() => setIsSimulatorOpen(false)}
+        currentXml={currentXml}
+        diagramTitle={diagramTitle}
+      />
+
+      <IacExportModal
+        isOpen={isIacModalOpen}
+        onClose={() => setIsIacModalOpen(false)}
+        currentXml={currentXml}
+        diagramTitle={diagramTitle}
+      />
+
+      <SecurityThreatModal
+        isOpen={isThreatModalOpen}
+        onClose={() => setIsThreatModalOpen(false)}
+        currentXml={currentXml}
+        diagramTitle={diagramTitle}
+      />
+
+      <VectorCanvasModal
+        isOpen={isVectorStudioOpen}
+        onClose={() => setIsVectorStudioOpen(false)}
+        currentXml={currentXml}
+        diagramTitle={diagramTitle}
+      />
+
+      {isWhiteboardModalOpen && (
+        <WhiteboardUploadModal
+          onClose={() => setIsWhiteboardModalOpen(false)}
+          onApplyDiagram={(xml, title) => {
+            const repaired = repairAndValidateXml(xml);
+            setCurrentXml(repaired);
+            setLoadKey((k) => k + 1);
+            if (title) setDiagramTitle(title);
+            pushHistorySnapshot(repaired, `Vectorized Whiteboard: ${title || 'Diagram'}`, title || diagramTitle);
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `whiteboard-${Date.now()}`,
+                role: 'assistant',
+                content: `Vectorized whiteboard sketch **${title || 'Diagram'}** into clean Draw.io architecture with ELK precision alignment.`,
+                timestamp: Date.now(),
+                xmlSnippet: repaired
+              }
+            ]);
+          }}
+        />
+      )}
 
       <AcademicTikzModal
         isOpen={isAcademicTikzOpen}

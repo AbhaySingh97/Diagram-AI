@@ -18,7 +18,12 @@ import {
   GraduationCap,
   Zap,
   LayoutGrid,
-  Layers
+  Layers,
+  Activity,
+  ShieldAlert,
+  Terminal,
+  Camera,
+  Maximize2
 } from 'lucide-react';
 import type { LLMConfig, AppUpdateInfo, PlanType } from '../types';
 import type { User } from 'firebase/auth';
@@ -49,6 +54,11 @@ interface NavbarProps {
   onOpenSupport?: () => void;
   onOpenAcademicTikz?: () => void;
   onOpenMermaidImport?: () => void;
+  onOpenSimulator?: () => void;
+  onOpenIacExport?: () => void;
+  onOpenThreatModeling?: () => void;
+  onOpenVectorStudio?: () => void;
+  onOpenWhiteboardRectifier?: () => void;
   onApplyPrecisionLayout?: (algorithm: 'layered' | 'orthogonal' | 'mrtree' | 'academic') => void;
   onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
@@ -74,6 +84,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenSupport,
   onOpenAcademicTikz,
   onOpenMermaidImport,
+  onOpenSimulator,
+  onOpenIacExport,
+  onOpenThreatModeling,
+  onOpenVectorStudio,
+  onOpenWhiteboardRectifier,
   onApplyPrecisionLayout,
   onImportFile,
   onRenameTitle,
@@ -554,6 +569,97 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="text-[9px] font-bold px-1 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">
                     Pro
                   </span>
+                </button>
+              )}
+
+              <div className="h-px bg-slate-100 dark:bg-[#27272a] my-1" />
+
+              <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-[#71717a]">
+                Enterprise Suite (5 Pillars)
+              </div>
+
+              {/* Living Simulator */}
+              {onOpenSimulator && (
+                <button
+                  onClick={() => {
+                    setIsExportOpen(false);
+                    onOpenSimulator();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Activity className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Living Simulator & Cost Engine</span>
+                  </div>
+                  <span className="text-[9px] font-mono text-amber-500 font-bold">SPOF & Cost</span>
+                </button>
+              )}
+
+              {/* IaC Compiler */}
+              {onOpenIacExport && (
+                <button
+                  onClick={() => {
+                    setIsExportOpen(false);
+                    onOpenIacExport();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Terminal className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>IaC Compiler (Terraform / K8s)</span>
+                  </div>
+                  <span className="text-[9px] font-mono text-indigo-500 font-bold">IaC</span>
+                </button>
+              )}
+
+              {/* STRIDE Threat Modeling */}
+              {onOpenThreatModeling && (
+                <button
+                  onClick={() => {
+                    setIsExportOpen(false);
+                    onOpenThreatModeling();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <ShieldAlert className="w-3.5 h-3.5 text-rose-500" />
+                    <span>STRIDE Threat Model & Compliance</span>
+                  </div>
+                  <span className="text-[9px] font-mono text-rose-500 font-bold">SOC2/HIPAA</span>
+                </button>
+              )}
+
+              {/* Vector Studio */}
+              {onOpenVectorStudio && (
+                <button
+                  onClick={() => {
+                    setIsExportOpen(false);
+                    onOpenVectorStudio();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-cyan-50 dark:hover:bg-cyan-950/30 text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Maximize2 className="w-3.5 h-3.5 text-cyan-500" />
+                    <span>Vector Studio (300 DPI & Search)</span>
+                  </div>
+                  <span className="text-[9px] font-mono text-cyan-500 font-bold">300 DPI</span>
+                </button>
+              )}
+
+              {/* Whiteboard Rectifier */}
+              {onOpenWhiteboardRectifier && (
+                <button
+                  onClick={() => {
+                    setIsExportOpen(false);
+                    onOpenWhiteboardRectifier();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-violet-50 dark:hover:bg-violet-950/30 text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Camera className="w-3.5 h-3.5 text-violet-500" />
+                    <span>Whiteboard & Sketch Rectifier</span>
+                  </div>
+                  <span className="text-[9px] font-mono text-violet-500 font-bold">AI Vision</span>
                 </button>
               )}
 

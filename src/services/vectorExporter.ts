@@ -214,6 +214,66 @@ export function downloadSvgFile(svgContent: string, filename = 'architecture.svg
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Renders the diagram SVG onto an offscreen canvas at 300 DPI (3.125x scale) and triggers download.
+ */
+export async function exportDiagramTo300DpiPng(xml: string, title = 'Architecture Diagram'): Promise<void> {
+  const svgString = exportDiagramToSvg(xml, title);
+  const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = 3.125; // 300 DPI vs 96 DPI screen resolution
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(url);
+          reject(new Error('Failed to create canvas 2D context'));
+          return;
+        }
+
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, 0, 0);
+
+        canvas.toBlob((pngBlob) => {
+          URL.revokeObjectURL(url);
+          if (!pngBlob) {
+            reject(new Error('Failed to generate PNG blob'));
+            return;
+          }
+          const pngUrl = URL.createObjectURL(pngBlob);
+          const a = document.createElement('a');
+          a.href = pngUrl;
+          a.download = `${title.toLowerCase().replace(/\s+/g, '-') || 'diagram'}-300dpi.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(pngUrl);
+          resolve();
+        }, 'image/png');
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        reject(err);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Failed to rasterize SVG into 300 DPI image'));
+    };
+    img.src = url;
+  });
+}
+
 function escapeXml(str: string): string {
   if (!str) return '';
   return str

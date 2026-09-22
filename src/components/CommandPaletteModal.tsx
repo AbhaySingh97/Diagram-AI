@@ -13,7 +13,12 @@ import {
   ArrowRight,
   FileText,
   Copy,
-  GraduationCap
+  GraduationCap,
+  Activity,
+  ShieldAlert,
+  Terminal,
+  Camera,
+  Maximize2
 } from 'lucide-react';
 import type { ColorPalette } from '../types';
 import { SAMPLE_TEMPLATES } from '../services/sampleDiagrams';
@@ -33,6 +38,11 @@ interface CommandPaletteModalProps {
   onDownloadLatex?: () => void;
   onOpenAcademicTikz?: () => void;
   onOpenMermaidImport?: () => void;
+  onOpenSimulator?: () => void;
+  onOpenIacExport?: () => void;
+  onOpenThreatModeling?: () => void;
+  onOpenVectorStudio?: () => void;
+  onOpenWhiteboardRectifier?: () => void;
   onApplyPrecisionLayout?: (algorithm: 'layered' | 'orthogonal' | 'mrtree' | 'academic') => void;
   onOpenExternal: () => void;
   onApplyPalette?: (palette: ColorPalette) => void;
@@ -43,7 +53,7 @@ interface CommandPaletteModalProps {
 interface CommandItem {
   id: string;
   title: string;
-  category: 'Actions' | 'Layout' | 'Palettes' | 'Templates' | 'View';
+  category: 'Actions' | 'Layout' | 'Palettes' | 'Templates' | 'View' | 'Enterprise';
   icon: React.ReactNode;
   shortcut?: string;
   action: () => void;
@@ -64,6 +74,11 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onDownloadLatex,
   onOpenAcademicTikz,
   onOpenMermaidImport,
+  onOpenSimulator,
+  onOpenIacExport,
+  onOpenThreatModeling,
+  onOpenVectorStudio,
+  onOpenWhiteboardRectifier,
   onApplyPrecisionLayout,
   onOpenExternal,
   onApplyPalette,
@@ -121,6 +136,41 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       icon: <Layers className="w-4 h-4 text-cyan-500" />,
       shortcut: 'Ctrl+B',
       action: () => { onToggleSidebar(); onClose(); }
+    },
+    {
+      id: 'living-simulator',
+      title: '⚡ Living Architecture Simulator: SPOF, Chaos & Cost Prediction',
+      category: 'Enterprise',
+      icon: <Activity className="w-4 h-4 text-amber-500" />,
+      action: () => { onOpenSimulator?.(); onClose(); }
+    },
+    {
+      id: 'iac-compiler',
+      title: '💻 IaC Compiler: Terraform HCL, Docker Compose & Helm Values',
+      category: 'Enterprise',
+      icon: <Terminal className="w-4 h-4 text-indigo-500" />,
+      action: () => { onOpenIacExport?.(); onClose(); }
+    },
+    {
+      id: 'stride-threat-model',
+      title: '🛡️ STRIDE Threat Modeling & SOC2/HIPAA Compliance Audit',
+      category: 'Enterprise',
+      icon: <ShieldAlert className="w-4 h-4 text-rose-500" />,
+      action: () => { onOpenThreatModeling?.(); onClose(); }
+    },
+    {
+      id: 'vector-studio',
+      title: '📐 Interactive Vector Studio & 300 DPI Offscreen Rasterizer',
+      category: 'Enterprise',
+      icon: <Maximize2 className="w-4 h-4 text-cyan-500" />,
+      action: () => { onOpenVectorStudio?.(); onClose(); }
+    },
+    {
+      id: 'whiteboard-rectifier',
+      title: '📷 Whiteboard & Hand-Drawn Sketch Auto-Rectifier',
+      category: 'Enterprise',
+      icon: <Camera className="w-4 h-4 text-violet-500" />,
+      action: () => { onOpenWhiteboardRectifier?.(); onClose(); }
     },
     {
       id: 'dl-drawio',
