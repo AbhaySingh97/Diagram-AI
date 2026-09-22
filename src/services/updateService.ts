@@ -1,6 +1,6 @@
 import type { AppUpdateInfo } from '../types';
 
-export const CURRENT_APP_VERSION = '1.3.0';
+export const CURRENT_APP_VERSION = '1.4.0';
 const GITHUB_REPO = 'AbhaySingh97/Diagram-AI';
 
 /**
