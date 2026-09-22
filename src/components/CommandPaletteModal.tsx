@@ -28,6 +28,7 @@ interface CommandPaletteModalProps {
   onOpenHistory: () => void;
   onDownloadDrawio: () => void;
   onDownloadXml: () => void;
+  onDownloadSvg?: () => void;
   onCopyLatex?: () => void;
   onDownloadLatex?: () => void;
   onOpenAcademicTikz?: () => void;
@@ -58,6 +59,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onOpenHistory,
   onDownloadDrawio,
   onDownloadXml,
+  onDownloadSvg,
   onCopyLatex,
   onDownloadLatex,
   onOpenAcademicTikz,
@@ -129,6 +131,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       action: () => { onDownloadDrawio(); onClose(); }
     },
     {
+      id: 'dl-svg',
+      title: 'Export Diagram as Vector SVG (Clean Vector)',
+      category: 'Actions',
+      icon: <Layers className="w-4 h-4 text-cyan-500" />,
+      action: () => { onDownloadSvg?.(); onClose(); }
+    },
+    {
       id: 'dl-xml',
       title: 'Download Diagram as .xml',
       category: 'Actions',
@@ -137,7 +146,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     },
     {
       id: 'open-mermaid',
-      title: 'Import Mermaid / Text Ingestion Studio',
+      title: 'Import Text / Code (Mermaid, PlantUML, Graphviz DOT)',
       category: 'Actions',
       icon: <Code2 className="w-4 h-4 text-cyan-400" />,
       action: () => { onOpenMermaidImport?.(); onClose(); }

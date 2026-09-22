@@ -27,6 +27,7 @@ import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHi
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
 import { exportDiagramToTikz } from './services/academicExporter';
+import { exportDiagramToSvg, downloadSvgFile } from './services/vectorExporter';
 import { generateAgentDiagramWalkthrough } from './services/agentWalkthroughService';
 import { subscribeToAuth } from './services/authService';
 import {
@@ -1464,6 +1465,20 @@ export function App() {
             return;
           }
           if (currentXml) downloadXmlFile(currentXml, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.xml`);
+        }}
+        onDownloadSvg={() => {
+          if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
+            setLockedFeatureModal({
+              isOpen: true,
+              featureName: 'Export Vector SVG',
+              requiredPlan: 'BASIC'
+            });
+            return;
+          }
+          if (currentXml) {
+            const svg = exportDiagramToSvg(currentXml, diagramTitle);
+            downloadSvgFile(svg, `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.svg`);
+          }
         }}
         onCopyLatex={async () => {
           if (!currentXml) return;

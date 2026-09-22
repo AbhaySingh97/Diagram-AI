@@ -24,6 +24,7 @@ import type { LLMConfig, AppUpdateInfo, PlanType } from '../types';
 import type { User } from 'firebase/auth';
 import { downloadDrawioFile, downloadXmlFile, generateDrawioUrl } from '../services/xmlParser';
 import { exportDiagramToTikz } from '../services/academicExporter';
+import { exportDiagramToSvg, downloadSvgFile } from '../services/vectorExporter';
 import { checkForAppUpdate, CURRENT_APP_VERSION } from '../services/updateService';
 import { UserProfileDropdown } from './UserProfileDropdown';
 import { BrandLogo } from './BrandLogo';
@@ -287,6 +288,22 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
+  const handleDownloadSvg = () => {
+    setIsExportOpen(false);
+    if (!currentXml) return;
+    if (!isExportAllowed) {
+      onLockTrigger?.('Export Vector SVG', 'BASIC');
+      return;
+    }
+    try {
+      const svg = exportDiagramToSvg(currentXml, diagramTitle);
+      const filename = `${diagramTitle.toLowerCase().replace(/\s+/g, '-') || 'diagram'}.svg`;
+      downloadSvgFile(svg, filename);
+    } catch (err) {
+      console.error('Failed to export SVG file:', err);
+    }
+  };
+
   const handleTitleCommit = () => {
     const trimmed = titleDraft.trim();
     if (trimmed && trimmed !== diagramTitle) {
@@ -446,6 +463,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <kbd className="text-[9px] font-mono text-slate-400">Ctrl+S</kbd>
               </button>
 
+              {/* Export Vector SVG */}
+              <button
+                onClick={handleDownloadSvg}
+                disabled={!currentXml}
+                className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left disabled:opacity-50"
+              >
+                <div className="flex items-center space-x-2">
+                  <Layers className="w-3.5 h-3.5 text-cyan-500" />
+                  <span>Export Vector SVG</span>
+                </div>
+                <span className="text-[9px] font-mono text-cyan-500 font-semibold">Clean Vector</span>
+              </button>
+
               {/* Export PNG */}
               <button
                 onClick={handleExportPng}
@@ -533,7 +563,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 Advanced Tools
               </div>
 
-              {/* Import Mermaid / Text */}
+              {/* Import Text / Code (Mermaid, PlantUML, DOT) */}
               {onOpenMermaidImport && (
                 <button
                   onClick={() => {
@@ -544,9 +574,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   <div className="flex items-center space-x-2">
                     <Code2 className="w-3.5 h-3.5 text-cyan-500" />
-                    <span>Import Mermaid / Text</span>
+                    <span>Import Text / Code (Mermaid, PlantUML, DOT)</span>
                   </div>
-                  <span className="text-[9px] font-mono text-cyan-500">ELK</span>
+                  <span className="text-[9px] font-mono text-cyan-500">Universal</span>
                 </button>
               )}
 
