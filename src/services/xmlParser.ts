@@ -1,4 +1,5 @@
 import { deflateRaw } from 'pako';
+import { extractSemanticGraphFromLlmResponse, compileSemanticGraphToXml } from './layoutEngine';
 
 /**
  * Extracts and cleans Draw.io XML from LLM response
@@ -108,6 +109,19 @@ export function extractXmlFromResponse(rawText: string): string | null {
     const bestEffort = repairAndValidateXml(candidates[i]);
     if (bestEffort && (bestEffort.match(/vertex="1"/gi) || []).length >= 2) {
       return bestEffort;
+    }
+  }
+
+  // 7. Deterministic Semantic Graph Fallback: If model returned a structured JSON graph, compile it
+  const semanticGraph = extractSemanticGraphFromLlmResponse(rawText);
+  if (semanticGraph) {
+    try {
+      const generatedXml = compileSemanticGraphToXml(semanticGraph);
+      if (generatedXml && (generatedXml.match(/vertex="1"/gi) || []).length >= 2) {
+        return repairAndValidateXml(generatedXml);
+      }
+    } catch (e) {
+      console.warn('Could not compile semantic graph to XML:', e);
     }
   }
 
