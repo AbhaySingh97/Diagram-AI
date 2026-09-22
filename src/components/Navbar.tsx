@@ -15,7 +15,10 @@ import {
   ChevronDown,
   FileText,
   Copy,
-  GraduationCap
+  GraduationCap,
+  Zap,
+  LayoutGrid,
+  Layers
 } from 'lucide-react';
 import type { LLMConfig, AppUpdateInfo, PlanType } from '../types';
 import type { User } from 'firebase/auth';
@@ -44,6 +47,8 @@ interface NavbarProps {
   onOpenPricing?: () => void;
   onOpenSupport?: () => void;
   onOpenAcademicTikz?: () => void;
+  onOpenMermaidImport?: () => void;
+  onApplyPrecisionLayout?: (algorithm: 'layered' | 'orthogonal' | 'mrtree' | 'academic') => void;
   onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
   onRenameTitle?: (newTitle: string) => void;
@@ -67,6 +72,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenPricing,
   onOpenSupport,
   onOpenAcademicTikz,
+  onOpenMermaidImport,
+  onApplyPrecisionLayout,
   onImportFile,
   onRenameTitle,
   onLockTrigger,
@@ -77,10 +84,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [pngExporting, setPngExporting] = useState(false);
   const [copiedLatex, setCopiedLatex] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [isLayoutOpen, setIsLayoutOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const exportDropdownRef = useRef<HTMLDivElement>(null);
+  const layoutDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     checkForAppUpdate(CURRENT_APP_VERSION).then((info) => {
@@ -100,11 +109,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   }, [isEditingTitle]);
 
-  // Close export dropdown on click outside
+  // Close dropdowns on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (exportDropdownRef.current && !exportDropdownRef.current.contains(e.target as Node)) {
         setIsExportOpen(false);
+      }
+      if (layoutDropdownRef.current && !layoutDropdownRef.current.contains(e.target as Node)) {
+        setIsLayoutOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -521,6 +533,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                 Advanced Tools
               </div>
 
+              {/* Import Mermaid / Text */}
+              {onOpenMermaidImport && (
+                <button
+                  onClick={() => {
+                    setIsExportOpen(false);
+                    onOpenMermaidImport();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Code2 className="w-3.5 h-3.5 text-cyan-500" />
+                    <span>Import Mermaid / Text</span>
+                  </div>
+                  <span className="text-[9px] font-mono text-cyan-500">ELK</span>
+                </button>
+              )}
+
               {/* XML Editor */}
               <button
                 onClick={handleXmlClick}
@@ -543,6 +572,97 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           )}
         </div>
+
+        {/* Precision Layout Dropdown */}
+        {onApplyPrecisionLayout && (
+          <div className="relative" ref={layoutDropdownRef}>
+            <button
+              onClick={() => setIsLayoutOpen(!isLayoutOpen)}
+              disabled={!currentXml}
+              className="flex items-center gap-1.5 px-2.5 py-1 h-7 rounded-md text-xs font-medium bg-white dark:bg-[#18181b] hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] border border-slate-200 dark:border-[#27272a] transition whitespace-nowrap disabled:opacity-50"
+              title="Apply Mathematical Collision-Free Layout (ELK Engine)"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-500" />
+              <span className="hidden lg:inline text-[11px]">Precision Layout</span>
+              <ChevronDown className="w-3 h-3 text-slate-400" />
+            </button>
+
+            {isLayoutOpen && (
+              <div className="absolute right-0 mt-1.5 w-64 bg-white dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a] rounded-xl shadow-2xl py-1.5 z-50 text-xs animate-in fade-in zoom-in-95">
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-[#71717a] flex items-center justify-between">
+                  <span>Layout Algorithms</span>
+                  <span className="text-[9px] font-mono text-cyan-500">ELK Engine</span>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setIsLayoutOpen(false);
+                    onApplyPrecisionLayout('layered');
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Zap className="w-3.5 h-3.5 text-cyan-400" />
+                    <div>
+                      <div className="font-medium text-[11.5px]">ELK Layered (Sugiyama)</div>
+                      <div className="text-[10px] text-slate-400">Hierarchical DAG with crossing minimization</div>
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsLayoutOpen(false);
+                    onApplyPrecisionLayout('orthogonal');
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <Layers className="w-3.5 h-3.5 text-blue-400" />
+                    <div>
+                      <div className="font-medium text-[11.5px]">ELK Orthogonal Architecture</div>
+                      <div className="text-[10px] text-slate-400">Clean 90° Manhattan collision-free routing</div>
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsLayoutOpen(false);
+                    onApplyPrecisionLayout('mrtree');
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-slate-100 dark:hover:bg-[#27272a] text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <LayoutGrid className="w-3.5 h-3.5 text-emerald-400" />
+                    <div>
+                      <div className="font-medium text-[11.5px]">ELK Tree Hierarchy</div>
+                      <div className="text-[10px] text-slate-400">Optimal compact tree distribution</div>
+                    </div>
+                  </div>
+                </button>
+
+                <div className="h-px bg-slate-100 dark:bg-[#27272a] my-1" />
+
+                <button
+                  onClick={() => {
+                    setIsLayoutOpen(false);
+                    onApplyPrecisionLayout('academic');
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <GraduationCap className="w-3.5 h-3.5 text-indigo-400" />
+                    <div>
+                      <div className="font-medium text-[11.5px] text-indigo-500 dark:text-indigo-400">Academic Strict 8-Stage</div>
+                      <div className="text-[10px] text-slate-400">Eades cycle breaking & barycentric sweep</div>
+                    </div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Open in Draw.io */}
         <button

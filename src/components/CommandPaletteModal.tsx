@@ -31,6 +31,8 @@ interface CommandPaletteModalProps {
   onCopyLatex?: () => void;
   onDownloadLatex?: () => void;
   onOpenAcademicTikz?: () => void;
+  onOpenMermaidImport?: () => void;
+  onApplyPrecisionLayout?: (algorithm: 'layered' | 'orthogonal' | 'mrtree' | 'academic') => void;
   onOpenExternal: () => void;
   onApplyPalette?: (palette: ColorPalette) => void;
   onSelectTemplate: (template: any) => void;
@@ -40,7 +42,7 @@ interface CommandPaletteModalProps {
 interface CommandItem {
   id: string;
   title: string;
-  category: 'Actions' | 'Palettes' | 'Templates' | 'View';
+  category: 'Actions' | 'Layout' | 'Palettes' | 'Templates' | 'View';
   icon: React.ReactNode;
   shortcut?: string;
   action: () => void;
@@ -59,6 +61,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onCopyLatex,
   onDownloadLatex,
   onOpenAcademicTikz,
+  onOpenMermaidImport,
+  onApplyPrecisionLayout,
   onOpenExternal,
   onApplyPalette,
   onSelectTemplate,
@@ -130,6 +134,41 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       category: 'Actions',
       icon: <Download className="w-4 h-4 text-slate-600" />,
       action: () => { onDownloadXml(); onClose(); }
+    },
+    {
+      id: 'open-mermaid',
+      title: 'Import Mermaid / Text Ingestion Studio',
+      category: 'Actions',
+      icon: <Code2 className="w-4 h-4 text-cyan-400" />,
+      action: () => { onOpenMermaidImport?.(); onClose(); }
+    },
+    {
+      id: 'layout-elk-layered',
+      title: 'Precision Layout: ⚡ ELK Layered (Sugiyama Hierarchy)',
+      category: 'Layout',
+      icon: <Zap className="w-4 h-4 text-cyan-400" />,
+      action: () => { onApplyPrecisionLayout?.('layered'); onClose(); }
+    },
+    {
+      id: 'layout-elk-orthogonal',
+      title: 'Precision Layout: 🏢 ELK Orthogonal Architecture',
+      category: 'Layout',
+      icon: <Layers className="w-4 h-4 text-blue-400" />,
+      action: () => { onApplyPrecisionLayout?.('orthogonal'); onClose(); }
+    },
+    {
+      id: 'layout-elk-tree',
+      title: 'Precision Layout: 🌳 ELK Tree Hierarchy (Compact)',
+      category: 'Layout',
+      icon: <LayoutGrid className="w-4 h-4 text-emerald-400" />,
+      action: () => { onApplyPrecisionLayout?.('mrtree'); onClose(); }
+    },
+    {
+      id: 'layout-academic',
+      title: 'Precision Layout: 🎓 Academic Strict 8-Stage (Collision-Free)',
+      category: 'Layout',
+      icon: <GraduationCap className="w-4 h-4 text-indigo-400" />,
+      action: () => { onApplyPrecisionLayout?.('academic'); onClose(); }
     },
     {
       id: 'open-latex-studio',

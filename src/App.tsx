@@ -15,6 +15,9 @@ import { PricingModal } from './components/PricingModal';
 import { UpgradePromptModal } from './components/UpgradePromptModal';
 import { SupportModal } from './components/SupportModal';
 import { AcademicTikzModal } from './components/AcademicTikzModal';
+import { MermaidImportModal } from './components/MermaidImportModal';
+import { applyElkLayoutToXml } from './services/elkLayoutEngine';
+import { applyStrictAcademicGraphLayout } from './services/layoutEngine';
 import {
   resolveUserEntitlement,
   type UserEntitlementRecord,
@@ -300,6 +303,7 @@ export function App() {
   const [isPricingOpen, setIsPricingOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [isAcademicTikzOpen, setIsAcademicTikzOpen] = useState(false);
+  const [isMermaidModalOpen, setIsMermaidModalOpen] = useState(false);
   const [userEntitlement, setUserEntitlement] = useState<UserEntitlementRecord | null>(null);
   const [lockedFeatureModal, setLockedFeatureModal] = useState<{
     isOpen: boolean;
@@ -499,6 +503,47 @@ export function App() {
     setCurrentXml(recolored);
     setLoadKey((k) => k + 1);
     pushHistorySnapshot(recolored, `Applied ${palette} theme palette`, diagramTitle);
+  };
+
+  const handleApplyPrecisionLayout = async (algorithm: 'layered' | 'orthogonal' | 'mrtree' | 'academic') => {
+    if (!currentXml) return;
+    try {
+      let resultXml = currentXml;
+      let desc = '';
+      if (algorithm === 'academic') {
+        resultXml = applyStrictAcademicGraphLayout(currentXml);
+        desc = 'Academic Strict 8-Stage Layout';
+      } else if (algorithm === 'mrtree') {
+        const res = await applyElkLayoutToXml(currentXml, { algorithm: 'mrtree' });
+        if (res.success) {
+          resultXml = res.xml;
+          desc = 'ELK Tree Hierarchy Layout';
+        }
+      } else if (algorithm === 'orthogonal') {
+        const res = await applyElkLayoutToXml(currentXml, { algorithm: 'layered', edgeRouting: 'ORTHOGONAL' });
+        if (res.success) {
+          resultXml = res.xml;
+          desc = 'ELK Orthogonal Architecture Layout';
+        }
+      } else {
+        const res = await applyElkLayoutToXml(currentXml, { algorithm: 'layered' });
+        if (res.success) {
+          resultXml = res.xml;
+          desc = 'ELK Layered (Sugiyama) Layout';
+        }
+      }
+
+      const validated = repairAndValidateXml(resultXml);
+      setCurrentXml(validated);
+      setLoadKey((k) => k + 1);
+      pushHistorySnapshot(validated, `Applied ${desc}`, diagramTitle);
+      setSyncStatus({ type: 'success', message: `${desc} applied!` });
+      setTimeout(() => setSyncStatus(null), 3000);
+    } catch (err) {
+      console.error('Failed to apply precision layout:', err);
+      setSyncStatus({ type: 'error', message: 'Failed to compute layout.' });
+      setTimeout(() => setSyncStatus(null), 3000);
+    }
   };
 
   // Resize mouse events
@@ -1190,6 +1235,8 @@ export function App() {
         onOpenPricing={() => setIsPricingOpen(true)}
         onOpenSupport={() => setIsSupportOpen(true)}
         onOpenAcademicTikz={() => setIsAcademicTikzOpen(true)}
+        onOpenMermaidImport={() => setIsMermaidModalOpen(true)}
+        onApplyPrecisionLayout={handleApplyPrecisionLayout}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenXmlEditor={() => setIsXmlEditorOpen(true)}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
@@ -1464,6 +1511,8 @@ export function App() {
           }
         }}
         onOpenAcademicTikz={() => setIsAcademicTikzOpen(true)}
+        onOpenMermaidImport={() => setIsMermaidModalOpen(true)}
+        onApplyPrecisionLayout={handleApplyPrecisionLayout}
         onOpenExternal={() => {
           if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
             setLockedFeatureModal({
@@ -1495,6 +1544,28 @@ export function App() {
             featureName,
             requiredPlan
           });
+        }}
+      />
+
+      <MermaidImportModal
+        isOpen={isMermaidModalOpen}
+        onClose={() => setIsMermaidModalOpen(false)}
+        onImportDiagram={(xml, title) => {
+          const repaired = repairAndValidateXml(xml);
+          setCurrentXml(repaired);
+          setLoadKey((k) => k + 1);
+          if (title) setDiagramTitle(title);
+          pushHistorySnapshot(repaired, `Imported Mermaid: ${title || 'Diagram'}`, title || diagramTitle);
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `mermaid-${Date.now()}`,
+              role: 'assistant',
+              content: `Compiled and rendered Mermaid architecture **${title || 'Diagram'}** with ELK precision layout into the canvas.`,
+              timestamp: Date.now(),
+              xmlSnippet: repaired
+            }
+          ]);
         }}
       />
 

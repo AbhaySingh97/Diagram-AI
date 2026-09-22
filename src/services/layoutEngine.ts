@@ -823,6 +823,104 @@ export function compileSemanticGraphToXml(graph: SemanticDiagramGraph): string {
 }
 
 /**
+ * Parses Draw.io XML back into a SemanticDiagramGraph structure.
+ */
+export function parseXmlToSemanticGraph(xml: string): SemanticDiagramGraph {
+  const nodes: SemanticNode[] = [];
+  const edges: SemanticEdge[] = [];
+  const containers: SemanticContainer[] = [];
+
+  if (!xml || typeof xml !== 'string') {
+    return { direction: 'LR', nodes: [], edges: [], containers: [] };
+  }
+
+  try {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xml, 'text/xml');
+    const cells = doc.querySelectorAll('mxCell');
+
+    cells.forEach((cell) => {
+      const id = cell.getAttribute('id');
+      if (!id || id === '0' || id === '1') return;
+
+      const isVertex = cell.getAttribute('vertex') === '1';
+      const isEdge = cell.getAttribute('edge') === '1';
+      const value = cell.getAttribute('value') || '';
+      const style = cell.getAttribute('style') || '';
+      const geometry = cell.querySelector('mxGeometry');
+
+      // Strip HTML tags for clean label
+      const cleanLabel = value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() || id;
+
+      if (isVertex) {
+        const isContainer = style.includes('swimlane') || style.includes('container=1') || style.includes('dashed=1');
+        const width = geometry ? parseFloat(geometry.getAttribute('width') || '180') : 180;
+        const height = geometry ? parseFloat(geometry.getAttribute('height') || '70') : 70;
+
+        if (isContainer) {
+          containers.push({
+            id,
+            label: cleanLabel,
+            nodeIds: []
+          });
+        } else {
+          nodes.push({
+            id,
+            label: cleanLabel,
+            width,
+            height,
+            shape: style.includes('cylinder') ? 'cylinder' : style.includes('rhombus') ? 'rhombus' : 'rectangle'
+          });
+        }
+      } else if (isEdge) {
+        const source = cell.getAttribute('source');
+        const target = cell.getAttribute('target');
+        if (source && target) {
+          edges.push({
+            from: source,
+            to: target,
+            source,
+            target,
+            label: cleanLabel || undefined,
+            style: style.includes('dashed=1') ? 'dashed' : 'solid'
+          });
+        }
+      }
+    });
+
+    // Populate container nodeIds by parent
+    cells.forEach((cell) => {
+      const parentId = cell.getAttribute('parent');
+      const cellId = cell.getAttribute('id');
+      if (parentId && cellId && parentId !== '0' && parentId !== '1') {
+        const cont = containers.find((c) => c.id === parentId);
+        if (cont && !cont.nodeIds.includes(cellId)) {
+          cont.nodeIds.push(cellId);
+        }
+      }
+    });
+  } catch (err) {
+    console.error('Failed to parse Draw.io XML into semantic graph:', err);
+  }
+
+  return {
+    direction: 'LR',
+    nodes,
+    edges,
+    containers
+  };
+}
+
+/**
+ * Re-lays out an existing Draw.io diagram using the 8-Stage Academic Deterministic Layout Engine.
+ */
+export function applyStrictAcademicGraphLayout(xml: string): string {
+  const graph = parseXmlToSemanticGraph(xml);
+  if (!graph || graph.nodes.length === 0) return xml;
+  return compileSemanticGraphToXml(graph);
+}
+
+/**
  * Extracts JSON blocks or raw JSON object from an LLM response text into SemanticDiagramGraph.
  */
 export function extractSemanticGraphFromLlmResponse(text: string): SemanticDiagramGraph | null {
