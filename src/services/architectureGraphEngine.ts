@@ -19,12 +19,15 @@ import { parseXmlToSemanticGraph } from './layoutEngine';
 export interface ArchitectureNode {
   id: string;
   label: string;
-  category: 'client' | 'gateway' | 'compute' | 'microservice' | 'database' | 'cache' | 'queue' | 'storage' | 'ai' | 'security' | 'cloud';
+  category: 'client' | 'gateway' | 'compute' | 'microservice' | 'database' | 'cache' | 'queue' | 'storage' | 'ai' | 'security' | 'cloud' | 'generic';
   tier?: string;
   sublabel?: string;
   ports?: Array<{ id: string; side: 'NORTH' | 'SOUTH' | 'EAST' | 'WEST' }>;
   width?: number;
   height?: number;
+  fillColor?: string;
+  strokeColor?: string;
+  isGeneric?: boolean;
   containerId?: string;
   metadata?: Record<string, any>;
 }
@@ -262,8 +265,9 @@ export async function compileArchitectureGraph(
   const topLevelElkNodes: any[] = [];
   const containerElkMap = new Map<string, any>();
 
-  // Create container ELK groups
+  // Create container ELK groups - ONLY if they contain at least 1 node!
   (graph.containers || []).forEach((c) => {
+    if (!c.nodeIds || c.nodeIds.length === 0) return;
     const cElk = {
       id: c.id,
       labels: [{ text: c.label }],
@@ -282,8 +286,8 @@ export async function compileArchitectureGraph(
 
   // Create child ELK nodes
   graph.nodes.forEach((n) => {
-    const w = n.width || 210;
-    const h = n.height || 82;
+    const w = n.width || 190;
+    const h = n.height || 75;
     const elkNode = {
       id: n.id,
       width: w,
@@ -312,13 +316,15 @@ export async function compileArchitectureGraph(
     layoutOptions: {
       'elk.algorithm': 'layered',
       'elk.direction': direction === 'TB' ? 'DOWN' : 'RIGHT',
-      'elk.spacing.nodeNode': String(nodeSpacing),
-      'elk.layered.spacing.nodeNodeBetweenLayers': String(layerSpacing),
+      'elk.spacing.nodeNode': '45',
+      'elk.layered.spacing.nodeNodeBetweenLayers': '85',
       'elk.edgeRouting': 'ORTHOGONAL',
       'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
       'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
       'elk.layered.mergeEdges': 'true',
-      'elk.hierarchyHandling': 'INCLUDE_CHILDREN'
+      'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
+      'elk.aspectRatio': '1.5',
+      'elk.separateConnectedComponents': 'true'
     },
     children: topLevelElkNodes,
     edges: elkEdges
@@ -474,27 +480,55 @@ function generateDrawioXmlFromCompiled(
       .replace(/'/g, '&apos;');
 
   let containersXml = '';
+  // Compute container bounding box dynamically from its children so it NEVER collides or cuts through nodes!
   containers.forEach((c) => {
+    const childNodes = nodes.filter((n) => c.nodeIds?.includes(n.id));
+    let cx = c.x;
+    let cy = c.y;
+    let cw = c.width;
+    let ch = c.height;
+
+    if (childNodes.length > 0) {
+      const minX = Math.min(...childNodes.map((n) => n.x)) - 30;
+      const minY = Math.min(...childNodes.map((n) => n.y)) - 42;
+      const maxX = Math.max(...childNodes.map((n) => n.x + n.width)) + 30;
+      const maxY = Math.max(...childNodes.map((n) => n.y + n.height)) + 30;
+      cx = Math.max(20, minX);
+      cy = Math.max(20, minY);
+      cw = Math.max(240, maxX - minX);
+      ch = Math.max(160, maxY - minY);
+    }
+
     containersXml += `
         <mxCell id="${c.id}" value="&lt;b&gt;${escapeXml(c.label)}&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#0284c7;strokeWidth=1.5;dashed=1;fontStyle=1;fontSize=12;fontColor=#0369a1;startSize=26;rounded=1;arcSize=4;" vertex="1" parent="1">
-          <mxGeometry x="${c.x}" y="${c.y}" width="${c.width}" height="${c.height}" as="geometry" />
+          <mxGeometry x="${cx}" y="${cy}" width="${cw}" height="${ch}" as="geometry" />
         </mxCell>`;
   });
 
   let nodesXml = '';
   nodes.forEach((n) => {
     const styleInfo = getCategoryStyles(n.category);
-    const sub = n.sublabel ? `&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:${styleInfo.textColor};&quot;&gt;${escapeXml(n.sublabel)}&lt;/font&gt;` : '';
-    const badge = `&lt;font style=&quot;font-size:9px; color:#64748b; text-transform:uppercase;&quot;&gt;[${styleInfo.badge}]&lt;/font&gt;&lt;br/&gt;`;
-    const val = `${badge}&lt;b&gt;${escapeXml(n.label)}&lt;/b&gt;${sub}`;
+    let val: string;
+    let shapeStyle: string;
 
-    let shapeStyle = `rounded=1;whiteSpace=wrap;html=1;fillColor=${styleInfo.fill};strokeColor=${styleInfo.stroke};strokeWidth=2;fontColor=${styleInfo.textColor};fontSize=12;fontStyle=1;`;
-    if (n.category === 'database' || n.category === 'cache') {
-      shapeStyle = `shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=${styleInfo.fill};strokeColor=${styleInfo.stroke};strokeWidth=2;fontColor=${styleInfo.textColor};fontSize=12;fontStyle=1;`;
-    } else if (n.category === 'storage') {
-      shapeStyle = `shape=folder;fontStyle=1;tabWidth=110;tabHeight=30;tabPosition=left;html=1;boundedLbl=1;whiteSpace=wrap;fillColor=${styleInfo.fill};strokeColor=${styleInfo.stroke};strokeWidth=2;fontColor=${styleInfo.textColor};fontSize=12;`;
-    } else if (n.category === 'queue') {
-      shapeStyle = `shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;fillColor=${styleInfo.fill};strokeColor=${styleInfo.stroke};strokeWidth=2;fontColor=${styleInfo.textColor};fontSize=12;fontStyle=1;`;
+    if (n.isGeneric) {
+      // General diagram (e.g. anatomy, biology, flowcharts) — clean label with no forced badges
+      val = `&lt;b&gt;${escapeXml(n.label)}&lt;/b&gt;`;
+      shapeStyle = `rounded=1;whiteSpace=wrap;html=1;fillColor=${n.fillColor || '#ffffff'};strokeColor=${n.strokeColor || '#94a3b8'};strokeWidth=1.5;fontColor=#1e293b;fontSize=12;fontStyle=1;`;
+    } else {
+      // Cloud infrastructure diagram — high-density badge & category styling
+      const sub = n.sublabel ? `&lt;br/&gt;&lt;font style=&quot;font-size:10px; color:${styleInfo.textColor};&quot;&gt;${escapeXml(n.sublabel)}&lt;/font&gt;` : '';
+      const badge = `&lt;font style=&quot;font-size:9px; color:#64748b; text-transform:uppercase;&quot;&gt;[${styleInfo.badge}]&lt;/font&gt;&lt;br/&gt;`;
+      val = `${badge}&lt;b&gt;${escapeXml(n.label)}&lt;/b&gt;${sub}`;
+
+      shapeStyle = `rounded=1;whiteSpace=wrap;html=1;fillColor=${styleInfo.fill};strokeColor=${styleInfo.stroke};strokeWidth=2;fontColor=${styleInfo.textColor};fontSize=12;fontStyle=1;`;
+      if (n.category === 'database' || n.category === 'cache') {
+        shapeStyle = `shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=14;fillColor=${styleInfo.fill};strokeColor=${styleInfo.stroke};strokeWidth=2;fontColor=${styleInfo.textColor};fontSize=12;fontStyle=1;`;
+      } else if (n.category === 'storage') {
+        shapeStyle = `shape=folder;fontStyle=1;tabWidth=110;tabHeight=30;tabPosition=left;html=1;boundedLbl=1;whiteSpace=wrap;fillColor=${styleInfo.fill};strokeColor=${styleInfo.stroke};strokeWidth=2;fontColor=${styleInfo.textColor};fontSize=12;`;
+      } else if (n.category === 'queue') {
+        shapeStyle = `shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;fillColor=${styleInfo.fill};strokeColor=${styleInfo.stroke};strokeWidth=2;fontColor=${styleInfo.textColor};fontSize=12;fontStyle=1;`;
+      }
     }
 
     nodesXml += `
@@ -505,24 +539,36 @@ function generateDrawioXmlFromCompiled(
 
   let edgesXml = '';
   routes.forEach((r, idx) => {
-    const pts = r.waypoints.slice(1, -1);
-    let ptsXml = '';
-    if (pts.length > 0) {
-      ptsXml = `
-            <Array as="points">
-              ${pts.map((p) => `<mxPoint x="${p.x}" y="${p.y}" />`).join('\n              ')}
-            </Array>`;
-    }
-
     const dashed = r.style === 'dashed' ? 'dashed=1;' : '';
     const edgeColor = r.color || (r.trafficType === 'write' ? '#dc2626' : r.trafficType === 'stream' ? '#8b5cf6' : '#2563eb');
     const label = r.protocol ? `${r.label || ''} (${r.protocol})`.trim() : r.label || '';
 
+    // Calculate source and target relative position for clean Manhattan connection ports
+    const src = nodes.find((n) => n.id === r.from);
+    const tgt = nodes.find((n) => n.id === r.to);
+    let portStyle = '';
+
+    if (src && tgt) {
+      const dx = tgt.x - src.x;
+      const dy = tgt.y - src.y;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        if (dx >= 0) {
+          portStyle = 'exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;';
+        } else {
+          portStyle = 'exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;';
+        }
+      } else {
+        if (dy >= 0) {
+          portStyle = 'exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;';
+        } else {
+          portStyle = 'exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;';
+        }
+      }
+    }
+
     edgesXml += `
-        <mxCell id="e_${idx}" value="${escapeXml(label)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=${edgeColor};strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;${dashed}" edge="1" parent="1" source="${r.from}" target="${r.to}">
-          <mxGeometry relative="1" as="geometry">
-            ${ptsXml}
-          </mxGeometry>
+        <mxCell id="e_${idx}" value="${escapeXml(label)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;strokeColor=${edgeColor};strokeWidth=2;fontSize=10;labelBackgroundColor=#ffffff;${dashed}${portStyle}" edge="1" parent="1" source="${r.from}" target="${r.to}">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>`;
   });
 
@@ -550,9 +596,18 @@ function generateDrawioXmlFromCompiled(
  */
 export async function recompileXmlWithMultiRoutePrecision(xml: string): Promise<CompiledArchitecture> {
   const semantic = parseXmlToSemanticGraph(xml);
+
+  // Check if diagram is cloud infrastructure vs generic domain (anatomy, biology, flowcharts, etc.)
+  const isCloudInfra = semantic.nodes.some((n) =>
+    /client|user|browser|gateway|alb|nlb|proxy|ingress|router|waf|api|db|database|postgres|mysql|mongo|aurora|sql|cache|redis|memcache|queue|kafka|rabbitmq|sqs|event|storage|s3|blob|bucket|disk|ai|llm|model|microservice|cluster|pod|vpc|subnet/i.test(
+      n.label + ' ' + (n.shape || '')
+    )
+  );
+
   const nodes: ArchitectureNode[] = semantic.nodes.map((n) => {
-    let cat: ArchitectureNode['category'] = 'compute';
-    const l = (n.label + ' ' + (n.type || '')).toLowerCase();
+    let cat: ArchitectureNode['category'] = isCloudInfra ? 'compute' : 'generic';
+    const l = (n.label + ' ' + (n.shape || '')).toLowerCase();
+
     if (/client|user|browser|mobile|app|frontend/i.test(l)) cat = 'client';
     else if (/gateway|alb|nlb|proxy|ingress|router|waf/i.test(l)) cat = 'gateway';
     else if (/db|database|postgres|mysql|mongo|aurora|sql/i.test(l)) cat = 'database';
@@ -565,8 +620,11 @@ export async function recompileXmlWithMultiRoutePrecision(xml: string): Promise<
       id: n.id,
       label: n.label,
       category: cat,
-      width: n.width || 210,
-      height: n.height || 82
+      fillColor: n.fillColor,
+      strokeColor: n.strokeColor,
+      isGeneric: !isCloudInfra,
+      width: Math.min(220, Math.max(160, n.width || 180)),
+      height: Math.min(90, Math.max(65, n.height || 72))
     };
   });
 
@@ -586,11 +644,55 @@ export async function recompileXmlWithMultiRoutePrecision(xml: string): Promise<
     nodeIds: c.nodeIds
   }));
 
-  return compileArchitectureGraph({
-    title: semantic.title || 'Precision Architecture',
-    direction: semantic.direction === 'TB' ? 'TB' : 'LR',
-    nodes,
-    routes,
-    containers
-  });
+  try {
+    return await compileArchitectureGraph({
+      title: semantic.title || 'Precision Architecture',
+      direction: semantic.direction === 'TB' ? 'TB' : 'LR',
+      nodes,
+      routes,
+      containers
+    });
+  } catch (err) {
+    console.warn('[PrecisionCompiler] ELK compilation fallback:', err);
+    // Deterministic grid fallback so canvas is NEVER blank
+    const COLS = Math.max(1, Math.ceil(Math.sqrt(nodes.length)));
+    const cNodes: CompiledNode[] = nodes.map((n, i) => {
+      const col = i % COLS;
+      const row = Math.floor(i / COLS);
+      return {
+        ...n,
+        x: 80 + col * 260,
+        y: 80 + row * 140,
+        width: n.width || 180,
+        height: n.height || 72
+      };
+    });
+
+    const cRoutes: CompiledRoute[] = routes.map((r) => {
+      const sNode = cNodes.find((n) => n.id === r.from);
+      const tNode = cNodes.find((n) => n.id === r.to);
+      const x1 = sNode ? sNode.x + sNode.width : 100;
+      const y1 = sNode ? sNode.y + sNode.height / 2 : 100;
+      const x2 = tNode ? tNode.x : 300;
+      const y2 = tNode ? tNode.y + tNode.height / 2 : 100;
+      return {
+        ...r,
+        startPoint: { x: x1, y: y1 },
+        endPoint: { x: x2, y: y2 },
+        waypoints: [{ x: x1, y: y1 }, { x: x2, y: y2 }],
+        pathData: `M ${x1} ${y1} L ${x2} ${y2}`,
+        labelPosition: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 12 }
+      };
+    });
+
+    return {
+      title: semantic.title || 'Precision Architecture',
+      width: Math.max(1200, (COLS + 1) * 260),
+      height: Math.max(800, (Math.ceil(nodes.length / COLS) + 1) * 140),
+      nodes: cNodes,
+      routes: cRoutes,
+      containers: [],
+      rawXml: xml
+    };
+  }
 }

@@ -12,6 +12,8 @@ model User {
   email                  String         @unique
   passwordHash           String
   role                   String         @default("USER") // "USER" | "ADMIN"
+  name                   String?
+  avatarUrl              String?
   isEmailVerified        Boolean        @default(false)
   emailVerificationToken String?
   createdAt              DateTime       @default(now())
@@ -23,6 +25,15 @@ model User {
   usageRecords           UsageRecord[]
   userApiKeys            UserApiKey[]
   files                  FileRecord[]
+  projects               Project[]
+  diagrams               Diagram[]
+  diagramVersions        DiagramVersion[]
+  aiSessions             AiSession[]
+  teamMemberships        TeamMember[]
+  auditLogs              AuditLog[]
+  simulations            SimulationRecord[]
+  threatAudits           ThreatAuditRecord[]
+  ingestionJobs          IngestionJob[]
 }
 
 model TrialRecord {
@@ -69,7 +80,7 @@ model UsageRecord {
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   provider     String   // "groq" | "google" | "openrouter" | "lmstudio" | "ollama"
-  feature      String   // "generation" | "document_processing" | "export" | "import"
+  feature      String   // "generation" | "document_processing" | "export" | "import" | "simulation" | "threat_audit"
   requestCount Int      @default(1)
   tokensUsed   Int      @default(0)
   periodStart  DateTime
@@ -90,7 +101,7 @@ model UserApiKey {
   id           String   @id @default(uuid())
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider     String   // "groq" | "google" | "openrouter"
+  provider     String   // "groq" | "google" | "openrouter" | "openai" | "anthropic"
   encryptedKey String
   iv           String
   authTag      String
@@ -107,5 +118,178 @@ model FileRecord {
   fileSize    Int
   mimeType    String
   storagePath String
+  createdAt   DateTime @default(now())
+}
+
+// ─────────────────────────────────────────────────────────────
+// Enterprise Project, Diagram, Versioning & Collaboration
+// ─────────────────────────────────────────────────────────────
+
+model Team {
+  id          String       @id @default(uuid())
+  name        String
+  slug        String       @unique
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  members     TeamMember[]
+  projects    Project[]
+}
+
+model TeamMember {
+  id        String   @id @default(uuid())
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @default("MEMBER") // "OWNER" | "ADMIN" | "MEMBER" | "VIEWER"
+  createdAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+}
+
+model Project {
+  id          String    @id @default(uuid())
+  name        String
+  description String?
+  slug        String
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId      String?
+  team        Team?     @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  visibility  String    @default("PRIVATE") // "PRIVATE" | "TEAM" | "PUBLIC"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  diagrams    Diagram[]
+
+  @@unique([userId, slug])
+}
+
+model Diagram {
+  id          String           @id @default(uuid())
+  title       String
+  description String?
+  projectId   String
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  canvasMode  String           @default("precision") // "precision" | "drawio"
+  currentXml  String           // Draw.io XML
+  graphAst    String?          // JSON AST of nodes, routes, boundaries
+  thumbnail   String?          // Base64 or SVG thumbnail
+  isArchived  Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  versions    DiagramVersion[]
+  simulations SimulationRecord[]
+  threatAudits ThreatAuditRecord[]
+}
+
+model DiagramVersion {
+  id          String   @id @default(uuid())
+  diagramId   String
+  diagram     Diagram  @relation(fields: [diagramId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versionNum  Int
+  commitMsg   String
+  xmlSnapshot String
+  astSnapshot String?
+  createdAt   DateTime @default(now())
+
+  @@unique([diagramId, versionNum])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Enterprise AI Conversations & Multi-Agent Sessions
+// ─────────────────────────────────────────────────────────────
+
+model AiSession {
+  id          String      @id @default(uuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  provider    String      @default("groq")
+  model       String      @default("llama-3.3-70b-versatile")
+  systemPrompt String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  messages    AiMessage[]
+}
+
+model AiMessage {
+  id          String    @id @default(uuid())
+  sessionId   String
+  session     AiSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role        String    // "user" | "assistant" | "system"
+  content     String
+  xmlSnippet  String?
+  astSnippet  String?
+  tokensUsed  Int       @default(0)
+  status      String    @default("success") // "success" | "error"
+  createdAt   DateTime  @default(now())
+}
+
+// ─────────────────────────────────────────────────────────────
+// Enterprise Ingestion, Simulations & Security Audits
+// ─────────────────────────────────────────────────────────────
+
+model IngestionJob {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName     String
+  fileFormat   String   // "terraform" | "kubernetes" | "docker-compose" | "prisma" | "openapi" | "sql"
+  status       String   @default("COMPLETED") // "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED"
+  nodesCount   Int      @default(0)
+  routesCount  Int      @default(0)
+  extractedXml String?
+  summary      String?
+  createdAt    DateTime @default(now())
+}
+
+model SimulationRecord {
+  id             String   @id @default(uuid())
+  diagramId      String?
+  diagram        Diagram? @relation(fields: [diagramId], references: [id], onDelete: SetNull)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spofNodesCount Int
+  blastRadiusAvg Float
+  criticalCutPoints String // JSON array of critical nodes
+  estimatedMonthlyCost Float
+  costBreakdownJson String // itemized cost JSON
+  createdAt      DateTime @default(now())
+}
+
+model ThreatAuditRecord {
+  id             String   @id @default(uuid())
+  diagramId      String?
+  diagram        Diagram? @relation(fields: [diagramId], references: [id], onDelete: SetNull)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  threatsCount   Int
+  highRiskCount  Int
+  complianceScore Float
+  soc2Status     String   // "PASS" | "NEEDS_REVISION" | "FAIL"
+  hipaaStatus    String   // "PASS" | "NEEDS_REVISION" | "FAIL"
+  pciDssStatus   String   // "PASS" | "NEEDS_REVISION" | "FAIL"
+  auditReportMd  String
+  createdAt      DateTime @default(now())
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action      String   // "AUTH_LOGIN" | "DIAGRAM_CREATE" | "DIAGRAM_EXPORT" | "AI_GENERATE" | "IAC_COMPILE"
+  resource    String
+  resourceId  String?
+  ipAddress   String?
+  userAgent   String?
+  metadataJson String?
   createdAt   DateTime @default(now())
 }

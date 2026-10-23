@@ -839,9 +839,12 @@ export function parseXmlToSemanticGraph(xml: string): SemanticDiagramGraph {
     const doc = parser.parseFromString(xml, 'text/xml');
     const cells = doc.querySelectorAll('mxCell');
 
+    const nodeGeometries = new Map<string, { x: number; y: number; w: number; h: number }>();
+    const containerGeometries = new Map<string, { x: number; y: number; w: number; h: number }>();
+
     cells.forEach((cell) => {
       const id = cell.getAttribute('id');
-      if (!id || id === '0' || id === '1') return;
+      if (!id || id === '0' || id === '1' || id === 'title_banner') return;
 
       const isVertex = cell.getAttribute('vertex') === '1';
       const isEdge = cell.getAttribute('edge') === '1';
@@ -853,24 +856,38 @@ export function parseXmlToSemanticGraph(xml: string): SemanticDiagramGraph {
       const cleanLabel = value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() || id;
 
       if (isVertex) {
-        const isContainer = style.includes('swimlane') || style.includes('container=1') || style.includes('dashed=1');
+        const x = geometry ? parseFloat(geometry.getAttribute('x') || '0') : 0;
+        const y = geometry ? parseFloat(geometry.getAttribute('y') || '0') : 0;
         const width = geometry ? parseFloat(geometry.getAttribute('width') || '180') : 180;
         const height = geometry ? parseFloat(geometry.getAttribute('height') || '70') : 70;
+
+        const fillMatch = style.match(/fillColor=([^;]+)/);
+        const strokeMatch = style.match(/strokeColor=([^;]+)/);
+        const fillColor = fillMatch ? fillMatch[1] : undefined;
+        const strokeColor = strokeMatch ? strokeMatch[1] : undefined;
+
+        const isContainer = style.includes('swimlane') || style.includes('container=1') || (style.includes('dashed=1') && width >= 260 && height >= 140);
 
         if (isContainer) {
           containers.push({
             id,
             label: cleanLabel,
+            color: fillColor,
+            style: 'dashed',
             nodeIds: []
           });
+          containerGeometries.set(id, { x, y, w: width, h: height });
         } else {
           nodes.push({
             id,
             label: cleanLabel,
             width,
             height,
+            fillColor,
+            strokeColor,
             shape: style.includes('cylinder') ? 'cylinder' : style.includes('rhombus') ? 'rhombus' : 'rectangle'
           });
+          nodeGeometries.set(id, { x, y, w: width, h: height });
         }
       } else if (isEdge) {
         const source = cell.getAttribute('source');
@@ -888,7 +905,7 @@ export function parseXmlToSemanticGraph(xml: string): SemanticDiagramGraph {
       }
     });
 
-    // Populate container nodeIds by parent
+    // 1. Populate container nodeIds by explicit mxCell parent
     cells.forEach((cell) => {
       const parentId = cell.getAttribute('parent');
       const cellId = cell.getAttribute('id');
@@ -899,6 +916,31 @@ export function parseXmlToSemanticGraph(xml: string): SemanticDiagramGraph {
         }
       }
     });
+
+    // 2. Populate container nodeIds by geometric containment
+    containers.forEach((cont) => {
+      const cGeo = containerGeometries.get(cont.id);
+      if (!cGeo) return;
+      nodes.forEach((n) => {
+        const nGeo = nodeGeometries.get(n.id);
+        if (!nGeo) return;
+        if (
+          nGeo.x >= cGeo.x - 10 &&
+          nGeo.x + nGeo.w <= cGeo.x + cGeo.w + 30 &&
+          nGeo.y >= cGeo.y - 10 &&
+          nGeo.y + nGeo.h <= cGeo.y + cGeo.h + 30
+        ) {
+          if (!cont.nodeIds.includes(n.id)) {
+            cont.nodeIds.push(n.id);
+          }
+        }
+      });
+    });
+
+    // 3. Filter out empty containers that have zero children
+    const validContainers = containers.filter((c) => c.nodeIds.length > 0);
+    containers.length = 0;
+    containers.push(...validContainers);
   } catch (err) {
     console.error('Failed to parse Draw.io XML into semantic graph:', err);
   }

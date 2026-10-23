@@ -34,6 +34,18 @@ interface PrecisionArchitectureCanvasProps {
   onSwitchToDrawio?: () => void;
 }
 
+// Built-in starter templates for immediate exploration
+const STARTER_TEMPLATES = [
+  {
+    title: 'Cloud Microservices',
+    xml: `<mxfile host="app.diagrams.net"><diagram id="demo" name="Cloud"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1"><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="vpc" value="AWS Cloud VPC" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#0284c7;strokeWidth=1.5;dashed=1;" vertex="1" parent="1"><mxGeometry x="180" y="40" width="700" height="340" as="geometry"/></mxCell><mxCell id="c1" value="Web &amp; Mobile Client" style="rounded=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="20" y="160" width="130" height="60" as="geometry"/></mxCell><mxCell id="gw" value="API Gateway" style="rounded=1;fillColor=#fef3c7;strokeColor=#f59e0b;strokeWidth=2;" vertex="1" parent="vpc"><mxGeometry x="40" y="120" width="130" height="60" as="geometry"/></mxCell><mxCell id="auth" value="Auth Service" style="rounded=1;fillColor=#f3e8ff;strokeColor=#9333ea;strokeWidth=2;" vertex="1" parent="vpc"><mxGeometry x="220" y="60" width="130" height="60" as="geometry"/></mxCell><mxCell id="order" value="Order Service" style="rounded=1;fillColor=#f3e8ff;strokeColor=#9333ea;strokeWidth=2;" vertex="1" parent="vpc"><mxGeometry x="220" y="180" width="130" height="60" as="geometry"/></mxCell><mxCell id="redis" value="Redis Cache" style="shape=cylinder3;fillColor=#fee2e2;strokeColor=#ef4444;strokeWidth=2;" vertex="1" parent="vpc"><mxGeometry x="400" y="60" width="120" height="60" as="geometry"/></mxCell><mxCell id="db" value="Postgres DB" style="shape=cylinder3;fillColor=#d1fae5;strokeColor=#10b981;strokeWidth=2;" vertex="1" parent="vpc"><mxGeometry x="400" y="180" width="120" height="60" as="geometry"/></mxCell><mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#0284c7;strokeWidth=2;" edge="1" parent="1" source="c1" target="gw"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#9333ea;strokeWidth=2;" edge="1" parent="1" source="gw" target="auth"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#9333ea;strokeWidth=2;" edge="1" parent="1" source="gw" target="order"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#ef4444;strokeWidth=2;" edge="1" parent="1" source="order" target="redis"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#10b981;strokeWidth=2;" edge="1" parent="1" source="order" target="db"><mxGeometry relative="1" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>`
+  },
+  {
+    title: 'Human Body Biological Systems',
+    xml: `<mxfile host="app.diagrams.net"><diagram id="anatomy" name="Anatomy"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1"><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="skel" value="Skeletal System" style="swimlane;fillColor=#eff6ff;strokeColor=#3b82f6;dashed=1;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="220" height="240" as="geometry"/></mxCell><mxCell id="skull" value="Skull &amp; Cranium" style="rounded=1;fillColor=#dbeafe;strokeColor=#2563eb;" vertex="1" parent="skel"><mxGeometry x="25" y="45" width="170" height="50" as="geometry"/></mxCell><mxCell id="spine" value="Spine &amp; Vertebrae" style="rounded=1;fillColor=#dbeafe;strokeColor=#2563eb;" vertex="1" parent="skel"><mxGeometry x="25" y="110" width="170" height="50" as="geometry"/></mxCell><mxCell id="ribs" value="Ribcage &amp; Femur" style="rounded=1;fillColor=#dbeafe;strokeColor=#2563eb;" vertex="1" parent="skel"><mxGeometry x="25" y="175" width="170" height="50" as="geometry"/></mxCell><mxCell id="nerv" value="Nervous System" style="swimlane;fillColor=#faf5ff;strokeColor=#a855f7;dashed=1;" vertex="1" parent="1"><mxGeometry x="300" y="40" width="220" height="240" as="geometry"/></mxCell><mxCell id="brain" value="Brain &amp; Pituitary" style="rounded=1;fillColor=#f3e8ff;strokeColor=#9333ea;" vertex="1" parent="nerv"><mxGeometry x="25" y="45" width="170" height="50" as="geometry"/></mxCell><mxCell id="cord" value="Spinal Cord" style="rounded=1;fillColor=#f3e8ff;strokeColor=#9333ea;" vertex="1" parent="nerv"><mxGeometry x="25" y="110" width="170" height="50" as="geometry"/></mxCell><mxCell id="periph" value="Peripheral Nerves" style="rounded=1;fillColor=#f3e8ff;strokeColor=#9333ea;" vertex="1" parent="nerv"><mxGeometry x="25" y="175" width="170" height="50" as="geometry"/></mxCell><mxCell id="circ" value="Circulatory &amp; Respiratory" style="swimlane;fillColor=#fff1f2;strokeColor=#f43f5e;dashed=1;" vertex="1" parent="1"><mxGeometry x="560" y="40" width="220" height="240" as="geometry"/></mxCell><mxCell id="heart" value="Heart &amp; Arteries" style="rounded=1;fillColor=#ffe4e6;strokeColor=#e11d48;" vertex="1" parent="circ"><mxGeometry x="25" y="45" width="170" height="50" as="geometry"/></mxCell><mxCell id="lungs" value="Lungs &amp; Trachea" style="rounded=1;fillColor=#ffe4e6;strokeColor=#e11d48;" vertex="1" parent="circ"><mxGeometry x="25" y="110" width="170" height="50" as="geometry"/></mxCell><mxCell id="blood" value="Blood Circulation" style="rounded=1;fillColor=#ffe4e6;strokeColor=#e11d48;" vertex="1" parent="circ"><mxGeometry x="25" y="175" width="170" height="50" as="geometry"/></mxCell><mxCell id="ea1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#8b5cf6;strokeWidth=2;" edge="1" parent="1" source="skull" target="brain"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="ea2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#8b5cf6;strokeWidth=2;" edge="1" parent="1" source="spine" target="cord"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="ea3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#f43f5e;strokeWidth=2;" edge="1" parent="1" source="cord" target="heart"><mxGeometry relative="1" as="geometry"/></mxCell><mxCell id="ea4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#f43f5e;strokeWidth=2;" edge="1" parent="1" source="lungs" target="heart"><mxGeometry relative="1" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>`
+  }
+];
+
 export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasProps> = ({
   xml,
   diagramTitle = 'System Architecture',
@@ -85,16 +97,23 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
   const handleFitToScreen = useCallback(() => {
     if (!compiled || !containerRef.current) return;
     const { clientWidth, clientHeight } = containerRef.current;
-    const padding = 80;
+    if (clientWidth <= 0 || clientHeight <= 0) {
+      requestAnimationFrame(() => handleFitToScreen());
+      return;
+    }
 
-    const scaleX = (clientWidth - padding * 2) / compiled.width;
-    const scaleY = (clientHeight - padding * 2) / compiled.height;
-    const fitZoom = Math.max(0.2, Math.min(1.2, Math.min(scaleX, scaleY)));
+    const padding = 60;
+    const targetW = Math.max(compiled.width, 400);
+    const targetH = Math.max(compiled.height, 300);
+
+    const scaleX = (clientWidth - padding * 2) / targetW;
+    const scaleY = (clientHeight - padding * 2) / targetH;
+    const fitZoom = Math.max(0.4, Math.min(1.05, Math.min(scaleX, scaleY)));
 
     setZoom(fitZoom);
     setPan({
-      x: Math.max(20, (clientWidth - compiled.width * fitZoom) / 2),
-      y: Math.max(20, (clientHeight - compiled.height * fitZoom) / 2)
+      x: Math.max(30, (clientWidth - compiled.width * fitZoom) / 2),
+      y: Math.max(30, (clientHeight - compiled.height * fitZoom) / 2)
     });
   }, [compiled]);
 
@@ -108,8 +127,8 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
   // Mouse wheel zoom
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
-    setZoom((prev) => Math.max(0.15, Math.min(4.0, prev * zoomFactor)));
+    const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+    setZoom((prev) => Math.max(0.3, Math.min(3.5, prev * zoomFactor)));
   };
 
   // Canvas Pan Handlers
@@ -161,8 +180,28 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
     };
   }, [selectedNodeId, compiled]);
 
-  const getNodeIcon = (cat: CompiledNode['category']) => {
-    switch (cat) {
+  const getNodeIcon = (node: CompiledNode) => {
+    const l = (node.label + ' ' + (node.category || '')).toLowerCase();
+    if (/brain|nerv|cranial|pituitary/i.test(l)) {
+      return <Radio className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />;
+    }
+    if (/heart|blood|arter|vein|cardio/i.test(l)) {
+      return <Activity className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />;
+    }
+    if (/bone|skull|spine|femur|rib|skelet/i.test(l)) {
+      return <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />;
+    }
+    if (/muscle|bicep|quad/i.test(l)) {
+      return <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />;
+    }
+    if (/stomach|liver|digest|intestin/i.test(l)) {
+      return <Database className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />;
+    }
+    if (/lung|respir|trachea|diaphragm/i.test(l)) {
+      return <Cloud className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />;
+    }
+
+    switch (node.category) {
       case 'client':
         return <Globe className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />;
       case 'gateway':
@@ -541,78 +580,79 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
                     height={node.height}
                     rx="10"
                     ry="10"
-                    fill={isDark ? '#18181b' : styles.fill}
-                    stroke={isSelected ? '#06b6d4' : isDark ? '#27272a' : styles.stroke}
+                    fill={isDark ? '#18181b' : node.fillColor || styles.fill}
+                    stroke={isSelected ? '#06b6d4' : isDark ? '#27272a' : node.strokeColor || styles.stroke}
                     strokeWidth={isSelected ? 2.5 : 1.5}
                     className="shadow-sm hover:shadow-md transition-all"
                   />
 
-                  {/* Header Category Ribbon */}
-                  <rect
-                    x="0"
-                    y="0"
-                    width={node.width}
-                    height="22"
-                    rx="10"
-                    ry="10"
-                    fill={isDark ? '#27272a' : styles.iconBg}
-                    className="opacity-75"
-                  />
-                  {/* Flat bottom for ribbon */}
-                  <rect
-                    x="0"
-                    y="12"
-                    width={node.width}
-                    height="10"
-                    fill={isDark ? '#27272a' : styles.iconBg}
-                    className="opacity-75"
-                  />
-
-                  {/* Category Pill Tag */}
-                  <text
-                    x="12"
-                    y="15"
-                    fill={isDark ? '#a1a1aa' : styles.textColor}
-                    fontSize="9"
-                    fontWeight="bold"
-                    letterSpacing="0.5"
-                    fontFamily="sans-serif"
-                    style={{ textTransform: 'uppercase' }}
-                  >
-                    {styles.badge}
-                  </text>
+                  {/* Header Category Ribbon (Cloud infra only, not generic) */}
+                  {!node.isGeneric && (
+                    <>
+                      <rect
+                        x="0"
+                        y="0"
+                        width={node.width}
+                        height="22"
+                        rx="10"
+                        ry="10"
+                        fill={isDark ? '#27272a' : styles.iconBg}
+                        className="opacity-75"
+                      />
+                      <rect
+                        x="0"
+                        y="12"
+                        width={node.width}
+                        height="10"
+                        fill={isDark ? '#27272a' : styles.iconBg}
+                        className="opacity-75"
+                      />
+                      <text
+                        x="12"
+                        y="15"
+                        fill={isDark ? '#a1a1aa' : styles.textColor}
+                        fontSize="9"
+                        fontWeight="bold"
+                        letterSpacing="0.5"
+                        fontFamily="sans-serif"
+                        style={{ textTransform: 'uppercase' }}
+                      >
+                        {styles.badge}
+                      </text>
+                    </>
+                  )}
 
                   {/* Live Status Indicator Pulse */}
-                  <circle cx={node.width - 14} cy="11" r="3.5" fill="#10b981" />
+                  <circle cx={node.width - 14} cy={node.isGeneric ? 14 : 11} r="3" fill="#10b981" />
 
                   {/* Node Title */}
                   <text
                     x="12"
-                    y="45"
+                    y={node.isGeneric ? 35 : 45}
                     fill={isDark ? '#f4f4f5' : '#0f172a'}
                     fontSize="12.5"
                     fontWeight="bold"
                     fontFamily="sans-serif"
                   >
-                    {node.label.length > 22 ? `${node.label.slice(0, 20)}…` : node.label}
+                    {node.label.length > 24 ? `${node.label.slice(0, 22)}…` : node.label}
                   </text>
 
                   {/* Node Subtitle / Meta */}
                   <text
                     x="12"
-                    y="64"
+                    y={node.isGeneric ? 52 : 64}
                     fill={isDark ? '#71717a' : '#64748b'}
                     fontSize="10"
                     fontFamily="sans-serif"
                   >
-                    {node.sublabel || `${node.category} service tier`}
+                    {node.sublabel || (node.isGeneric ? 'Component Node' : `${node.category} service tier`)}
                   </text>
 
                   {/* Port Connection Dots (North, South, East, West) */}
-                  <circle cx={node.width / 2} cy="0" r="3" fill={styles.stroke} opacity="0.6" />
-                  <circle cx={node.width / 2} cy={node.height} r="3" fill={styles.stroke} opacity="0.6" />
-                  <circle cx="0" cy={node.height / 2} r="3" fill={styles.stroke} opacity="0.6" />
-                  <circle cx={node.width} cy={node.height / 2} r="3" fill={styles.stroke} opacity="0.6" />
+                  <circle cx={node.width / 2} cy="0" r="3" fill={node.strokeColor || styles.stroke} opacity="0.6" />
+                  <circle cx={node.width / 2} cy={node.height} r="3" fill={node.strokeColor || styles.stroke} opacity="0.6" />
+                  <circle cx="0" cy={node.height / 2} r="3" fill={node.strokeColor || styles.stroke} opacity="0.6" />
+                  <circle cx={node.width} cy={node.height / 2} r="3" fill={node.strokeColor || styles.stroke} opacity="0.6" />
                 </g>
               );
             })}
@@ -620,13 +660,58 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
         )}
       </div>
 
+      {/* Empty Canvas Guided Starter View */}
+      {!compiled && !isCompiling && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 z-10 pointer-events-none">
+          <div className="pointer-events-auto max-w-lg w-full bg-white/95 dark:bg-[#18181b]/95 backdrop-blur-xl border border-slate-200 dark:border-zinc-800 rounded-3xl p-8 shadow-2xl text-center animate-in fade-in zoom-in-95">
+            <div className="w-12 h-12 mx-auto mb-4 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-500">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-100 mb-1.5">
+              Precision Multi-Route Canvas
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mb-6 leading-relaxed">
+              Deterministic Manhattan orthogonal routing, automated collision prevention, and live data flow simulation. Type any prompt in the assistant or launch a starter:
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+              <button
+                onClick={() => _onXmlUpdated?.(STARTER_TEMPLATES[0].xml)}
+                className="p-3.5 rounded-2xl bg-slate-50 hover:bg-cyan-500/5 dark:bg-zinc-800/60 dark:hover:bg-cyan-500/10 border border-slate-200 dark:border-zinc-700/80 hover:border-cyan-500/40 transition group"
+              >
+                <div className="flex items-center gap-2 mb-1 font-semibold text-xs text-slate-800 dark:text-zinc-200 group-hover:text-cyan-500 transition">
+                  <Cpu className="w-3.5 h-3.5 text-cyan-500" />
+                  <span>Cloud Microservices</span>
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-zinc-400 leading-normal">
+                  ALB Gateway, Auth &amp; Orders, Redis, Postgres
+                </p>
+              </button>
+
+              <button
+                onClick={() => _onXmlUpdated?.(STARTER_TEMPLATES[1].xml)}
+                className="p-3.5 rounded-2xl bg-slate-50 hover:bg-rose-500/5 dark:bg-zinc-800/60 dark:hover:bg-rose-500/10 border border-slate-200 dark:border-zinc-700/80 hover:border-rose-500/40 transition group"
+              >
+                <div className="flex items-center gap-2 mb-1 font-semibold text-xs text-slate-800 dark:text-zinc-200 group-hover:text-rose-500 transition">
+                  <Activity className="w-3.5 h-3.5 text-rose-500" />
+                  <span>Biological Systems</span>
+                </div>
+                <p className="text-[10px] text-slate-500 dark:text-zinc-400 leading-normal">
+                  Skeletal, Nervous, Circulatory &amp; Respiratory
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Floating Bottom Legend / Inspector when a node is clicked */}
       {selectedNodeId && compiled && (
         <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-4 bg-white/95 dark:bg-[#18181b]/95 backdrop-blur-md px-5 py-2.5 rounded-2xl border border-cyan-500/40 shadow-2xl animate-in fade-in slide-in-from-bottom-2">
           <div className="flex items-center gap-2">
             <div className="p-1 rounded-md bg-slate-100 dark:bg-zinc-800">
               {compiled.nodes.find((n) => n.id === selectedNodeId) &&
-                getNodeIcon(compiled.nodes.find((n) => n.id === selectedNodeId)!.category)}
+                getNodeIcon(compiled.nodes.find((n) => n.id === selectedNodeId)!)}
             </div>
             <span className="text-xs font-bold text-slate-900 dark:text-zinc-100">
               {compiled.nodes.find((n) => n.id === selectedNodeId)?.label}

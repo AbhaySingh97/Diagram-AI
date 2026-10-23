@@ -3,77 +3,154 @@ import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
 import { requireProviderAccess } from '../middleware/entitlementMiddleware';
 import { decryptApiKey } from '../services/cryptoService';
+import { AiOrchestrationService } from '../services/aiOrchestrationService';
+import { logRequestAudit } from '../services/auditService';
 
 const router = Router();
 const prisma = new PrismaClient();
 
-// POST /ai/generate
+// Helper to resolve user's custom API key if present
+async function resolveUserApiKey(userId: string, provider: string): Promise<string | null> {
+  const record = await prisma.userApiKey.findUnique({
+    where: {
+      userId_provider: {
+        userId,
+        provider: provider.toLowerCase()
+      }
+    }
+  });
+
+  if (record) {
+    try {
+      return decryptApiKey(record.encryptedKey, record.iv, record.authTag);
+    } catch (e) {
+      console.error('[AiRoutes] Failed to decrypt user key:', e);
+    }
+  }
+  return null;
+}
+
+// POST /ai/generate — Non-streaming architecture generation
 router.post('/generate', authMiddleware, requireProviderAccess(), async (req: AuthRequest, res: Response) => {
   try {
-    const { prompt, provider, model } = req.body;
+    const { prompt, provider, model, sessionId } = req.body;
     if (!prompt) {
       return res.status(400).json({ error: 'INVALID_INPUT', message: 'Prompt parameter is required.' });
     }
 
     const userId = req.user!.id;
     const requestedProvider = (provider || 'groq').toString().toLowerCase();
+    const apiKey = await resolveUserApiKey(userId, requestedProvider);
 
-    // Check saved API key in DB for user
-    const savedKeyRecord = await prisma.userApiKey.findUnique({
-      where: {
-        userId_provider: {
-          userId,
-          provider: requestedProvider
-        }
-      }
-    });
-
-    let decryptedKey: string | null = null;
-    if (savedKeyRecord) {
-      try {
-        decryptedKey = decryptApiKey(savedKeyRecord.encryptedKey, savedKeyRecord.iv, savedKeyRecord.authTag);
-      } catch (e) {
-        console.error('Failed to decrypt user API key:', e);
-      }
-    }
-
-    // Record Usage Metering in DB
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-
-    await prisma.usageRecord.create({
-      data: {
-        userId,
-        provider: requestedProvider,
-        feature: 'generation',
-        requestCount: 1,
-        tokensUsed: Math.round(prompt.length / 4) + 500, // estimated tokens
-        periodStart: startOfMonth,
-        periodEnd: endOfMonth
-      }
-    });
-
-    // Return structured simulated/proxied AI response with metadata
-    return res.json({
-      success: true,
+    const result = await AiOrchestrationService.generate({
+      userId,
+      prompt,
       provider: requestedProvider,
-      model: model || 'default',
-      userHasCustomKey: Boolean(decryptedKey),
-      message: 'AI generation request validated and authorized by backend entitlement engine.'
+      model,
+      apiKey,
+      sessionId
     });
+
+    await logRequestAudit(req, 'AI_GENERATE', 'AiSession', sessionId || null, {
+      provider: requestedProvider,
+      model: result.model,
+      tokensUsed: result.tokensUsed
+    });
+
+    return res.json(result);
   } catch (err: any) {
-    console.error('AI Routing Error:', err);
-    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message || 'AI generation failed.' });
+    console.error('[AiRoutes] Generation Error:', err);
+    return res.status(500).json({ error: 'AI_GENERATION_FAILED', message: err.message || 'AI generation failed.' });
   }
 });
 
-// POST /ai/stream
+// POST /ai/stream — Real-time Server-Sent Events (SSE) Streaming
 router.post('/stream', authMiddleware, requireProviderAccess(), async (req: AuthRequest, res: Response) => {
-  return res.json({
-    success: true,
-    message: 'Stream authorization granted by backend entitlement engine.'
-  });
+  try {
+    const { prompt, provider, model, sessionId } = req.body;
+    if (!prompt) {
+      return res.status(400).json({ error: 'INVALID_INPUT', message: 'Prompt parameter is required.' });
+    }
+
+    const userId = req.user!.id;
+    const requestedProvider = (provider || 'groq').toString().toLowerCase();
+    const apiKey = await resolveUserApiKey(userId, requestedProvider);
+
+    await logRequestAudit(req, 'AI_STREAM_START', 'AiSession', sessionId || null, {
+      provider: requestedProvider,
+      model
+    });
+
+    await AiOrchestrationService.streamToClient(
+      {
+        userId,
+        prompt,
+        provider: requestedProvider,
+        model,
+        apiKey,
+        sessionId
+      },
+      res
+    );
+  } catch (err: any) {
+    console.error('[AiRoutes] Stream Error:', err);
+    if (!res.headersSent) {
+      return res.status(500).json({ error: 'STREAM_FAILED', message: err.message });
+    }
+  }
+});
+
+// GET /ai/sessions — List conversational AI sessions
+router.get('/sessions', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const sessions = await prisma.aiSession.findMany({
+      where: { userId: req.user!.id },
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        _count: { select: { messages: true } }
+      }
+    });
+    return res.json({ sessions });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// POST /ai/sessions — Create new AI conversational session
+router.post('/sessions', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { title, provider, model, systemPrompt } = req.body;
+    const session = await prisma.aiSession.create({
+      data: {
+        userId: req.user!.id,
+        title: title || 'New Architecture Brainstorm',
+        provider: provider || 'groq',
+        model: model || 'llama-3.3-70b-versatile',
+        systemPrompt
+      }
+    });
+    return res.json({ session });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /ai/sessions/:id — Retrieve messages in session
+router.get('/sessions/:id', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const session = await prisma.aiSession.findFirst({
+      where: { id: req.params.id, userId: req.user!.id },
+      include: {
+        messages: {
+          orderBy: { createdAt: 'asc' }
+        }
+      }
+    });
+    if (!session) return res.status(404).json({ error: 'NOT_FOUND', message: 'AI session not found.' });
+    return res.json({ session });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
 });
 
 export default router;

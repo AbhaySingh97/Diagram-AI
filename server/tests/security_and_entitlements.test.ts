@@ -2,6 +2,7 @@ import assert from 'assert';
 import { evaluateUserEntitlement, PLAN_CONFIGS } from '../src/services/entitlementService';
 import { encryptApiKey, decryptApiKey } from '../src/services/cryptoService';
 import { verifySubscriptionPaymentSignature, verifyWebhookSignature } from '../src/services/razorpayService';
+import { env } from '../src/config/env';
 
 async function runSecurityAndEntitlementTests() {
   console.log('----------------------------------------------------');
@@ -114,7 +115,7 @@ async function runSecurityAndEntitlementTests() {
     assert.strictEqual(isMockValid, true);
 
     const testPayload = '{"event":"subscription.charged"}';
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || 'mockWebhookSecretKeyabcde';
+    const secret = env.RAZORPAY_WEBHOOK_SECRET || 'mockWebhookSecretKeyabcde';
     const validSignature = require('crypto')
       .createHmac('sha256', secret)
       .update(testPayload)

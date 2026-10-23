@@ -563,18 +563,30 @@ export async function generateDiagramXml(
 
     let finalXml = result.xml;
     if (!isRefinement && finalXml) {
-      try {
-        const multiRouteCompiled = await recompileXmlWithMultiRoutePrecision(finalXml);
-        if (multiRouteCompiled && multiRouteCompiled.rawXml) {
-          finalXml = multiRouteCompiled.rawXml;
-        } else {
-          const elkRes = await applyElkLayoutToXml(finalXml, { algorithm: 'layered' });
-          if (elkRes.success && elkRes.xml) {
-            finalXml = elkRes.xml;
+      // Check if the AI output has collapsed/stacked coordinates or is an infrastructure request
+      const xMatches = Array.from(finalXml.matchAll(/x="([^"]+)"/g)).map((m) => parseFloat(m[1]));
+      const yMatches = Array.from(finalXml.matchAll(/y="([^"]+)"/g)).map((m) => parseFloat(m[1]));
+      const uniqueX = new Set(xMatches);
+      const uniqueY = new Set(yMatches);
+      const isCollapsed = uniqueX.size <= 2 || uniqueY.size <= 2;
+      const isCloudRequest = /microservice|aws|gcp|azure|kubernetes|k8s|docker|kafka|redis|database|vpc|cloud|api gateway|load balancer|backend|architecture/i.test(
+        prompt
+      );
+
+      if (isCollapsed || isCloudRequest) {
+        try {
+          const multiRouteCompiled = await recompileXmlWithMultiRoutePrecision(finalXml);
+          if (multiRouteCompiled && multiRouteCompiled.rawXml) {
+            finalXml = multiRouteCompiled.rawXml;
+          } else {
+            const elkRes = await applyElkLayoutToXml(finalXml, { algorithm: 'layered' });
+            if (elkRes.success && elkRes.xml) {
+              finalXml = elkRes.xml;
+            }
           }
+        } catch (e) {
+          console.warn('Precision multi-route layout skipped:', e);
         }
-      } catch (e) {
-        console.warn('Auto-ELK multi-route post-processing skipped:', e);
       }
     }
 
