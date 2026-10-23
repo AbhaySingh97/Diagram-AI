@@ -48,6 +48,7 @@ interface CommandPaletteModalProps {
   onApplyPalette?: (palette: ColorPalette) => void;
   onSelectTemplate: (template: any) => void;
   onToggleSidebar: () => void;
+  onToggleCanvasMode?: (mode: 'precision' | 'drawio') => void;
 }
 
 interface CommandItem {
@@ -84,6 +85,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onApplyPalette,
   onSelectTemplate,
   onToggleSidebar,
+  onToggleCanvasMode,
 }) => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -128,6 +130,20 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       icon: <Settings className="w-4 h-4 text-slate-500" />,
       shortcut: 'Ctrl+,',
       action: () => { onOpenSettings(); onClose(); }
+    },
+    {
+      id: 'canvas-precision',
+      title: 'Canvas Mode: ⚡ Switch to Precision Multi-Route Canvas',
+      category: 'View',
+      icon: <Zap className="w-4 h-4 text-cyan-400" />,
+      action: () => { onToggleCanvasMode?.('precision'); onClose(); }
+    },
+    {
+      id: 'canvas-drawio',
+      title: 'Canvas Mode: 🎨 Switch to Draw.io Vector Editor',
+      category: 'View',
+      icon: <Layers className="w-4 h-4 text-blue-500" />,
+      action: () => { onToggleCanvasMode?.('drawio'); onClose(); }
     },
     {
       id: 'toggle-sidebar',

@@ -45,14 +45,19 @@ C. DATA SCHEMAS (ERD) & DATA PIPELINES:
 - Every numbered item in the user's prompt (e.g. "1. Image Acquisition", "2. Pre-processing", "3. AI Model", "7. Decision Engine") MUST be its OWN distinct, beautifully styled node! NEVER lump multiple numbered stages into a single box.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-3. CANVAS, GEOMETRY & WIRING RULES
+3. MULTI-ROUTE TOPOLOGY & WIRING RULES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 - Continuous Canvas: ALWAYS use page="0" in <mxGraphModel> for infinite whiteboard:
   <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1600" pageHeight="1000" math="0" shadow="0">
 - Clean Coordinates: Start the diagram at x="60" y="60".
 - Flow Orientation:
-  - For horizontal pipelines: Flow left-to-right (x increases by 240-280px per step).
-  - For secondary/bottom subsystems (like Dashboards, Analytics): Place below the main flow (e.g. y="450" to "700").
+  - Flow left-to-right (horizontal pipelines) or top-to-bottom.
+  - Subsystems (Caches, Queues, Secondary DBs): Group into visual containers or tiers below or alongside the main flow.
+- MULTI-ROUTE HIGH-DENSITY RULES:
+  - 1-to-Many Branching: Gateways/Load Balancers MUST emit separate, parallel orthogonal routes to each microservice (Auth, Orders, Payments, Search, Ingestion). Do NOT artificially force a single linear chain!
+  - Data-Tier Routing: Connect each service directly to its required persistence layer (DB, Cache, S3 Bucket).
+  - Feedback / Retry Loops: Explicitly include loopback/retry arrows from error handlers or queues back to ingestion (use style="dashed=1;...").
+  - Protocol & Port Annotations: Edge labels MUST include data protocol/port (e.g. "HTTPS :443", "gRPC :50051", "Kafka Pub/Sub", "TCP :5432", "Redis :6379", "I2C / ADC").
 - 100% Interconnected: Every node must be connected via orthogonal directed edges:
   style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=classic;endFill=1;strokeColor=#475569;strokeWidth=2;fontSize=10;fontColor=#334155;labelBackgroundColor=#ffffff;"
   Always label edges with actions, outcomes, or data protocols (e.g. "YES", "NO", "RTSP Stream", "I2C / ADC", "Trigger Cleaning").

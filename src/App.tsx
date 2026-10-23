@@ -3,6 +3,7 @@ import type { User } from 'firebase/auth';
 import { Navbar } from './components/Navbar';
 import { ChatSidebar } from './components/ChatSidebar';
 import { DrawioViewer } from './components/DrawioViewer';
+import { PrecisionArchitectureCanvas } from './components/PrecisionArchitectureCanvas';
 import { XmlEditorModal } from './components/XmlEditorModal';
 import { ProviderSettingsModal } from './components/ProviderSettingsModal';
 import { TemplateGallery } from './components/TemplateGallery';
@@ -164,6 +165,7 @@ export function App() {
   const [syncStatus, setSyncStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Diagram & History States with Instant Persistence Across Refresh
+  const [canvasMode, setCanvasMode] = useState<'precision' | 'drawio'>('precision');
   const [currentXml, setCurrentXml] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('diagramai_active_xml');
@@ -1243,6 +1245,8 @@ export function App() {
         isSyncing={isSyncing}
         cloudDiagramCount={cloudDiagramCount}
         currentPlan={currentPlan}
+        canvasMode={canvasMode}
+        onToggleCanvasMode={setCanvasMode}
         onOpenPricing={() => setIsPricingOpen(true)}
         onOpenSupport={() => setIsSupportOpen(true)}
         onOpenAcademicTikz={() => setIsAcademicTikzOpen(true)}
@@ -1302,20 +1306,32 @@ export function App() {
           </button>
         </div>
 
-        {/* Left: Interactive Draw.io Canvas */}
+        {/* Left: Interactive Canvas (Precision Multi-Route Flow Canvas OR Draw.io Editor) */}
         <div className="flex-1 h-full bg-white dark:bg-black relative overflow-hidden min-w-0">
-          <DrawioViewer
-            xml={currentXml}
-            loadKey={loadKey}
-            isDark={isDark}
-            onXmlUpdated={(updatedXml) => {
-              setCurrentXml(updatedXml);
-            }}
-            onCanvasEdited={(newXml, diffSummary) => {
-              setCurrentXml(newXml);
-              lastCanvasDiffRef.current = diffSummary;
-            }}
-          />
+          {canvasMode === 'precision' ? (
+            <PrecisionArchitectureCanvas
+              xml={currentXml}
+              diagramTitle={diagramTitle}
+              isDark={isDark}
+              onXmlUpdated={(updatedXml) => {
+                setCurrentXml(updatedXml);
+              }}
+              onSwitchToDrawio={() => setCanvasMode('drawio')}
+            />
+          ) : (
+            <DrawioViewer
+              xml={currentXml}
+              loadKey={loadKey}
+              isDark={isDark}
+              onXmlUpdated={(updatedXml) => {
+                setCurrentXml(updatedXml);
+              }}
+              onCanvasEdited={(newXml, diffSummary) => {
+                setCurrentXml(newXml);
+                lastCanvasDiffRef.current = diffSummary;
+              }}
+            />
+          )}
         </div>
 
         {/* Floating Expand Sidebar Button (when collapsed) */}
@@ -1565,6 +1581,7 @@ export function App() {
         onApplyPalette={handleApplyPalette}
         onSelectTemplate={handleSelectTemplate}
         onToggleSidebar={() => setIsSidebarCollapsed((prev) => !prev)}
+        onToggleCanvasMode={setCanvasMode}
       />
 
       <LivingSimulatorModal

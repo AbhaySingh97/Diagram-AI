@@ -44,6 +44,8 @@ interface NavbarProps {
   cloudDiagramCount?: number;
   currentDiagramId?: string | null;
   currentPlan?: string;
+  canvasMode?: 'precision' | 'drawio';
+  onToggleCanvasMode?: (mode: 'precision' | 'drawio') => void;
   onOpenSettings: () => void;
   onOpenXmlEditor: () => void;
   onOpenTemplates?: () => void;
@@ -75,6 +77,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   isSyncing = false,
   cloudDiagramCount = 0,
   currentPlan = 'TRIAL',
+  canvasMode = 'precision',
+  onToggleCanvasMode,
   onOpenSettings,
   onOpenXmlEditor,
   onOpenHistory,
@@ -427,6 +431,36 @@ export const Navbar: React.FC<NavbarProps> = ({
             ({config.model})
           </span>
         </button>
+
+        {/* Canvas Engine Mode Toggle */}
+        {onToggleCanvasMode && (
+          <div className="flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-[#18181b] border border-slate-200 dark:border-[#27272a]">
+            <button
+              onClick={() => onToggleCanvasMode('precision')}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition ${
+                canvasMode === 'precision'
+                  ? 'bg-white dark:bg-[#27272a] text-cyan-600 dark:text-cyan-400 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+              }`}
+              title="Native Precision Canvas: Multi-route collision-free layout & animated data flows"
+            >
+              <Zap className="w-3 h-3 text-cyan-500" />
+              <span>Precision Canvas</span>
+            </button>
+            <button
+              onClick={() => onToggleCanvasMode('drawio')}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium transition ${
+                canvasMode === 'drawio'
+                  ? 'bg-white dark:bg-[#27272a] text-[#0071e3] shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+              }`}
+              title="Draw.io Manual Vector Editor"
+            >
+              <Layers className="w-3 h-3 text-[#0071e3]" />
+              <span>Draw.io</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Right: Streamlined Action Controls */}

@@ -4,6 +4,7 @@ import { extractXmlFromResponse } from './xmlParser';
 import { generateProceduralDiagram } from './proceduralGenerator';
 import { generateAgentDiagramWalkthrough } from './agentWalkthroughService';
 import { applyElkLayoutToXml } from './elkLayoutEngine';
+import { recompileXmlWithMultiRoutePrecision } from './architectureGraphEngine';
 
 /**
  * Automatically discovers any running local models (from LM Studio on port 1234 or Ollama on port 11434)
@@ -563,12 +564,17 @@ export async function generateDiagramXml(
     let finalXml = result.xml;
     if (!isRefinement && finalXml) {
       try {
-        const elkRes = await applyElkLayoutToXml(finalXml, { algorithm: 'layered' });
-        if (elkRes.success && elkRes.xml) {
-          finalXml = elkRes.xml;
+        const multiRouteCompiled = await recompileXmlWithMultiRoutePrecision(finalXml);
+        if (multiRouteCompiled && multiRouteCompiled.rawXml) {
+          finalXml = multiRouteCompiled.rawXml;
+        } else {
+          const elkRes = await applyElkLayoutToXml(finalXml, { algorithm: 'layered' });
+          if (elkRes.success && elkRes.xml) {
+            finalXml = elkRes.xml;
+          }
         }
       } catch (e) {
-        console.warn('Auto-ELK post-processing skipped:', e);
+        console.warn('Auto-ELK multi-route post-processing skipped:', e);
       }
     }
 
