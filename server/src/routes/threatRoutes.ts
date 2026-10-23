@@ -4,6 +4,8 @@ import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
 import { ThreatModelingService } from '../services/threatModelingService';
 import { parseDrawioXmlToAst, ArchitectureGraphAST } from '../services/architectureCompilerService';
 import { logRequestAudit } from '../services/auditService';
+import { StrideThreatEngine } from '../engine/security/StrideThreatEngine';
+import { ComplianceAuditEngine } from '../engine/security/ComplianceAuditEngine';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -53,6 +55,28 @@ router.post('/audit', authMiddleware, async (req: AuthRequest, res: Response) =>
   } catch (err: any) {
     console.error('[ThreatRoutes] Audit Error:', err);
     return res.status(500).json({ error: 'AUDIT_FAILED', message: err.message });
+  }
+});
+
+// POST /threat/stride — Granular STRIDE threat taxonomy & CVSS analysis
+router.post('/stride', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const ast = resolveAst(req);
+    const strideReport = StrideThreatEngine.analyze(ast);
+    return res.json({ success: true, strideReport });
+  } catch (err: any) {
+    return res.status(400).json({ error: 'STRIDE_AUDIT_FAILED', message: err.message });
+  }
+});
+
+// POST /threat/compliance — SOC2, HIPAA, PCI-DSS, ISO27001 regulatory scorecard
+router.post('/compliance', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const ast = resolveAst(req);
+    const complianceReport = ComplianceAuditEngine.audit(ast);
+    return res.json({ success: true, complianceReport });
+  } catch (err: any) {
+    return res.status(400).json({ error: 'COMPLIANCE_AUDIT_FAILED', message: err.message });
   }
 });
 

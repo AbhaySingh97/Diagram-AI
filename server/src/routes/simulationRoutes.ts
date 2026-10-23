@@ -4,6 +4,9 @@ import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
 import { SimulationService } from '../services/simulationService';
 import { parseDrawioXmlToAst, ArchitectureGraphAST } from '../services/architectureCompilerService';
 import { logRequestAudit } from '../services/auditService';
+import { LivingChaosSimulator } from '../engine/simulation/LivingChaosSimulator';
+import { TrafficLatencySimulator } from '../engine/simulation/TrafficLatencySimulator';
+import { CloudCostEstimator } from '../engine/simulation/CloudCostEstimator';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -50,7 +53,43 @@ router.post('/spof', authMiddleware, async (req: AuthRequest, res: Response) => 
   }
 });
 
-// POST /simulate/cost — Real-time cloud cost estimation
+// POST /simulate/chaos — Full graph percolation & cascading failure simulation
+router.post('/chaos', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const ast = resolveAst(req);
+    const chaosResult = LivingChaosSimulator.simulate(ast);
+    await logRequestAudit(req, 'SIMULATION_CHAOS', 'Diagram', null, { resilienceScore: chaosResult.resilienceScore });
+    return res.json({ success: true, chaosResult });
+  } catch (err: any) {
+    return res.status(400).json({ error: 'CHAOS_SIMULATION_FAILED', message: err.message });
+  }
+});
+
+// POST /simulate/traffic — Queueing theory latency (P50, P90, P99) & animated particle trajectories
+router.post('/traffic', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const ast = resolveAst(req);
+    const baseQps = typeof req.body.qps === 'number' ? req.body.qps : 2500;
+    const trafficResult = TrafficLatencySimulator.simulate(ast, baseQps);
+    return res.json({ success: true, trafficResult });
+  } catch (err: any) {
+    return res.status(400).json({ error: 'TRAFFIC_SIMULATION_FAILED', message: err.message });
+  }
+});
+
+// POST /simulate/cloud-cost — Multi-cloud granular itemized billing estimation
+router.post('/cloud-cost', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const ast = resolveAst(req);
+    const provider = (req.body.provider || 'aws') as 'aws' | 'gcp' | 'azure';
+    const costResult = CloudCostEstimator.estimate(ast, provider);
+    return res.json({ success: true, costResult });
+  } catch (err: any) {
+    return res.status(400).json({ error: 'CLOUD_COST_ESTIMATION_FAILED', message: err.message });
+  }
+});
+
+// POST /simulate/cost — Real-time cloud cost estimation (legacy alias)
 router.post('/cost', authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const ast = resolveAst(req);

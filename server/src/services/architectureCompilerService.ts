@@ -1,4 +1,6 @@
 import ELK, { ElkNode, ElkExtendedEdge } from 'elkjs';
+import { CollisionResolver } from '../engine/spatial/CollisionResolver';
+import { DiagramSanitizer } from '../engine/semantic/DiagramSanitizer';
 
 export interface ArchitectureGraphNode {
   id: string;
@@ -55,7 +57,9 @@ const elk = new ELK();
  * Enterprise ELK-based Graph Layout Engine
  * Computes deterministic, high-precision Manhattan orthogonal layout
  */
-export async function layoutArchitectureGraph(ast: ArchitectureGraphAST): Promise<ArchitectureGraphAST> {
+export async function layoutArchitectureGraph(rawAst: ArchitectureGraphAST): Promise<ArchitectureGraphAST> {
+  const sanitizedReport = DiagramSanitizer.sanitize(rawAst);
+  const ast = sanitizedReport.sanitizedAst;
   const nodeMap = new Map<string, ArchitectureGraphNode>();
   ast.nodes.forEach(n => nodeMap.set(n.id, { ...n }));
 
@@ -101,11 +105,13 @@ export async function layoutArchitectureGraph(ast: ArchitectureGraphAST): Promis
     layoutOptions: {
       'elk.algorithm': 'layered',
       'elk.direction': 'RIGHT',
-      'elk.spacing.nodeNode': '60',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '90',
+      'elk.spacing.nodeNode': '70',
+      'elk.layered.spacing.nodeNodeBetweenLayers': '100',
       'elk.edgeRouting': 'ORTHOGONAL',
       'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
-      'elk.layered.mergeEdges': 'true'
+      'elk.layered.mergeEdges': 'true',
+      'elk.separateConnectedComponents': 'true',
+      'elk.aspectRatio': '1.6'
     },
     children: elkNodes,
     edges: elkEdges
@@ -126,6 +132,41 @@ export async function layoutArchitectureGraph(ast: ArchitectureGraphAST): Promis
         }
       });
     }
+
+    // Zero-Overlap Spatial Physics & Collision Relaxation Pass
+    const collidableNodes = Array.from(nodeMap.values()).map(n => ({
+      id: n.id,
+      x: n.x ?? 0,
+      y: n.y ?? 0,
+      width: n.width ?? 160,
+      height: n.height ?? 70
+    }));
+
+    const collidableContainers = (ast.boundaries || []).map(b => ({
+      id: b.id,
+      x: b.x ?? 0,
+      y: b.y ?? 0,
+      width: b.width ?? 300,
+      height: b.height ?? 200,
+      childrenIds: b.childrenIds || []
+    }));
+
+    const resolved = CollisionResolver.resolve(collidableNodes, collidableContainers, {
+      minNodeSeparation: 35,
+      minContainerSeparation: 45,
+      containerPadding: 35,
+      maxIterations: 60
+    });
+
+    resolved.nodes.forEach(rn => {
+      const existing = nodeMap.get(rn.id);
+      if (existing) {
+        existing.x = rn.x;
+        existing.y = rn.y;
+        existing.width = rn.width;
+        existing.height = rn.height;
+      }
+    });
 
     // Map computed edge routes bendpoints
     const updatedEdges = ast.edges.map(edge => {
@@ -149,16 +190,28 @@ export async function layoutArchitectureGraph(ast: ArchitectureGraphAST): Promis
     });
 
     // Compute bounding boxes for boundaries
+    const containerLookup = new Map(resolved.containers.map(c => [c.id, c]));
     const updatedBoundaries = (ast.boundaries || []).map(b => {
+      const resolvedCont = containerLookup.get(b.id);
+      if (resolvedCont) {
+        return {
+          ...b,
+          x: resolvedCont.x,
+          y: resolvedCont.y,
+          width: resolvedCont.width,
+          height: resolvedCont.height
+        };
+      }
+
       const childrenNodes = b.childrenIds.map(id => nodeMap.get(id)).filter(Boolean) as ArchitectureGraphNode[];
       if (childrenNodes.length === 0) {
         return { ...b, x: 50, y: 50, width: 300, height: 200 };
       }
 
-      const minX = Math.min(...childrenNodes.map(n => n.x || 0)) - 30;
-      const minY = Math.min(...childrenNodes.map(n => n.y || 0)) - 40;
-      const maxX = Math.max(...childrenNodes.map(n => (n.x || 0) + (n.width || 160))) + 30;
-      const maxY = Math.max(...childrenNodes.map(n => (n.y || 0) + (n.height || 70))) + 30;
+      const minX = Math.min(...childrenNodes.map(n => n.x || 0)) - 35;
+      const minY = Math.min(...childrenNodes.map(n => n.y || 0)) - 45;
+      const maxX = Math.max(...childrenNodes.map(n => (n.x || 0) + (n.width || 160))) + 35;
+      const maxY = Math.max(...childrenNodes.map(n => (n.y || 0) + (n.height || 70))) + 35;
 
       return {
         ...b,
