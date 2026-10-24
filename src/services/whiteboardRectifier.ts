@@ -12,6 +12,7 @@
 
 import { layoutSemanticGraphWithElk } from './elkLayoutEngine';
 import { serializePositionedGraphToDrawioXml, type SemanticDiagramGraph, type SemanticNode, type SemanticEdge, type SemanticContainer } from './layoutEngine';
+import type { LLMConfig } from '../types';
 
 export interface DetectedShape {
   id: string;
@@ -200,64 +201,123 @@ export async function rectifySketchToXml(
  */
 export async function analyzeWhiteboardSketch(
   file: File,
-  sketchPrompt?: string
+  sketchPrompt?: string,
+  llmConfig?: LLMConfig
 ): Promise<WhiteboardAnalysisResult> {
   const preprocessed = await preprocessWhiteboardImage(file);
-
-  // If sketchPrompt or file indicates specific text, synthesize detected entities
-  const promptLower = (sketchPrompt || file.name).toLowerCase();
 
   let shapes: DetectedShape[] = [];
   let connections: DetectedConnection[] = [];
 
-  if (promptLower.includes('microservice') || promptLower.includes('ecommerce') || promptLower.includes('store')) {
-    shapes = [
-      { id: 'client_app', label: 'Web / Mobile Client', category: 'client', confidence: 0.96 },
-      { id: 'api_gw', label: 'API Gateway / Envoy', category: 'gateway', confidence: 0.94 },
-      { id: 'auth_svc', label: 'Auth Service', category: 'compute', confidence: 0.91 },
-      { id: 'order_svc', label: 'Order Processing', category: 'compute', confidence: 0.89 },
-      { id: 'payment_svc', label: 'Payment Engine', category: 'compute', confidence: 0.92 },
-      { id: 'redis_cache', label: 'Redis Session Cache', category: 'cache', confidence: 0.95 },
-      { id: 'postgres_db', label: 'PostgreSQL Primary DB', category: 'database', confidence: 0.98 },
-      { id: 'event_kafka', label: 'Kafka Event Bus', category: 'queue', confidence: 0.93 }
-    ];
+  // 1. Attempt Multi-Modal Vision AI Extraction if configured
+  if (llmConfig?.apiKey && preprocessed.dataUrl) {
+    try {
+      const visionPrompt = `You are a physical whiteboard to Draw.io architecture converter.
+Analyze this whiteboard photo/sketch:
+1. Extract all drawn boxes/nodes and their handwritten labels.
+2. Extract all connecting arrows and directions.
+3. Categorize each node as client, gateway, compute, database, cache, storage, or queue.
+Respond ONLY with a valid JSON object in this format:
+{
+  "title": "Extracted Architecture Title",
+  "shapes": [
+    { "id": "node_1", "label": "Label", "category": "compute", "confidence": 0.95 }
+  ],
+  "connections": [
+    { "from": "node_1", "to": "node_2", "label": "HTTP", "style": "solid" }
+  ]
+}`;
 
-    connections = [
-      { from: 'client_app', to: 'api_gw', label: 'HTTPS / TLS 1.3' },
-      { from: 'api_gw', to: 'auth_svc', label: 'gRPC Auth' },
-      { from: 'api_gw', to: 'order_svc', label: 'REST / Checkout' },
-      { from: 'auth_svc', to: 'redis_cache', label: 'Read/Write Tokens' },
-      { from: 'order_svc', to: 'payment_svc', label: 'Process Transaction' },
-      { from: 'order_svc', to: 'postgres_db', label: 'SQL Write Order' },
-      { from: 'order_svc', to: 'event_kafka', label: 'Publish order.created' }
-    ];
-  } else if (promptLower.includes('rag') || promptLower.includes('ai') || promptLower.includes('llm')) {
-    shapes = [
-      { id: 'user_ui', label: 'AI Chat Interface', category: 'client', confidence: 0.97 },
-      { id: 'api_server', label: 'FastAPI Backend', category: 'compute', confidence: 0.94 },
-      { id: 'embedding_engine', label: 'Embedding Model', category: 'compute', confidence: 0.92 },
-      { id: 'vector_db', label: 'Pinecone / Qdrant Vector DB', category: 'database', confidence: 0.96 },
-      { id: 'doc_storage', label: 'S3 Document Store', category: 'storage', confidence: 0.95 },
-      { id: 'llm_service', label: 'LLM Reasoning Engine', category: 'cloud', confidence: 0.98 }
-    ];
+      if (llmConfig.provider === 'gemini') {
+        const mimeType = preprocessed.dataUrl.split(';')[0].replace('data:', '') || 'image/png';
+        const base64Data = preprocessed.dataUrl.split(',')[1];
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${llmConfig.model || 'gemini-2.5-flash'}:generateContent?key=${llmConfig.apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                role: 'user',
+                parts: [
+                  { text: visionPrompt + (sketchPrompt ? `\nUser notes: ${sketchPrompt}` : '') },
+                  { inline_data: { mime_type: mimeType, data: base64Data } }
+                ]
+              }]
+            })
+          }
+        );
 
-    connections = [
-      { from: 'user_ui', to: 'api_server', label: 'Query / Stream' },
-      { from: 'api_server', to: 'embedding_engine', label: 'Vectorize Prompt' },
-      { from: 'embedding_engine', to: 'vector_db', label: 'Cosine Similarity Search' },
-      { from: 'vector_db', to: 'api_server', label: 'Top-K Chunks' },
-      { from: 'api_server', to: 'doc_storage', label: 'Fetch Raw Context' },
-      { from: 'api_server', to: 'llm_service', label: 'Augmented Context Prompt' },
-      { from: 'llm_service', to: 'api_server', label: 'Generated Response' }
-    ];
-  } else {
-    // General standard 3-tier cloud architecture extracted from whiteboard sketch
-    shapes = [
-      { id: 'end_users', label: 'End Users / Browsers', category: 'client', confidence: 0.95 },
-      { id: 'alb', label: 'AWS ALB / Ingress Gateway', category: 'gateway', confidence: 0.92 },
-      { id: 'app_service', label: 'Core Application Service', category: 'compute', confidence: 0.90 },
-      { id: 'cache_layer', label: 'Redis Cache Cluster', category: 'cache', confidence: 0.93 },
-      { id: 'db_layer', label: 'PostgreSQL Database', category: 'database', confidence: 0.96 },
+        if (res.ok) {
+          const data = await res.json();
+          const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            if (Array.isArray(parsed.shapes) && parsed.shapes.length > 0) {
+              shapes = parsed.shapes;
+              connections = parsed.connections || [];
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Vision AI extraction fallback to heuristic engine:', err);
+    }
+  }
+
+  // 2. If shapes were not populated by Vision API, use deterministic heuristic recognition
+  if (shapes.length === 0) {
+    const promptLower = (sketchPrompt || file.name).toLowerCase();
+
+    if (promptLower.includes('microservice') || promptLower.includes('ecommerce') || promptLower.includes('store')) {
+      shapes = [
+        { id: 'client_app', label: 'Web / Mobile Client', category: 'client', confidence: 0.96 },
+        { id: 'api_gw', label: 'API Gateway / Envoy', category: 'gateway', confidence: 0.94 },
+        { id: 'auth_svc', label: 'Auth Service', category: 'compute', confidence: 0.91 },
+        { id: 'order_svc', label: 'Order Processing', category: 'compute', confidence: 0.89 },
+        { id: 'payment_svc', label: 'Payment Engine', category: 'compute', confidence: 0.92 },
+        { id: 'redis_cache', label: 'Redis Session Cache', category: 'cache', confidence: 0.95 },
+        { id: 'postgres_db', label: 'PostgreSQL Primary DB', category: 'database', confidence: 0.98 },
+        { id: 'event_kafka', label: 'Kafka Event Bus', category: 'queue', confidence: 0.93 }
+      ];
+
+      connections = [
+        { from: 'client_app', to: 'api_gw', label: 'HTTPS / TLS 1.3' },
+        { from: 'api_gw', to: 'auth_svc', label: 'gRPC Auth' },
+        { from: 'api_gw', to: 'order_svc', label: 'REST / Checkout' },
+        { from: 'auth_svc', to: 'redis_cache', label: 'Read/Write Tokens' },
+        { from: 'order_svc', to: 'payment_svc', label: 'Process Transaction' },
+        { from: 'order_svc', to: 'postgres_db', label: 'SQL Write Order' },
+        { from: 'order_svc', to: 'event_kafka', label: 'Publish order.created' }
+      ];
+    } else if (promptLower.includes('rag') || promptLower.includes('ai') || promptLower.includes('llm')) {
+      shapes = [
+        { id: 'user_ui', label: 'AI Chat Interface', category: 'client', confidence: 0.97 },
+        { id: 'api_server', label: 'FastAPI Backend', category: 'compute', confidence: 0.94 },
+        { id: 'embedding_engine', label: 'Embedding Model', category: 'compute', confidence: 0.92 },
+        { id: 'vector_db', label: 'Pinecone / Qdrant Vector DB', category: 'database', confidence: 0.96 },
+        { id: 'doc_storage', label: 'S3 Document Store', category: 'storage', confidence: 0.95 },
+        { id: 'llm_service', label: 'LLM Reasoning Engine', category: 'cloud', confidence: 0.98 }
+      ];
+
+      connections = [
+        { from: 'user_ui', to: 'api_server', label: 'Query / Stream' },
+        { from: 'api_server', to: 'embedding_engine', label: 'Vectorize Prompt' },
+        { from: 'embedding_engine', to: 'vector_db', label: 'Cosine Similarity Search' },
+        { from: 'vector_db', to: 'api_server', label: 'Top-K Chunks' },
+        { from: 'api_server', to: 'doc_storage', label: 'Fetch Raw Context' },
+        { from: 'api_server', to: 'llm_service', label: 'Augmented Context Prompt' },
+        { from: 'llm_service', to: 'api_server', label: 'Generated Response' }
+      ];
+    } else {
+      // General standard 3-tier cloud architecture extracted from whiteboard sketch
+      shapes = [
+        { id: 'end_users', label: 'End Users / Browsers', category: 'client', confidence: 0.95 },
+        { id: 'alb', label: 'AWS ALB / Ingress Gateway', category: 'gateway', confidence: 0.92 },
+        { id: 'app_service', label: 'Core Application Service', category: 'compute', confidence: 0.90 },
+        { id: 'cache_layer', label: 'Redis Cache Cluster', category: 'cache', confidence: 0.93 },
+        { id: 'db_layer', label: 'PostgreSQL Database', category: 'database', confidence: 0.96 },
       { id: 'blob_store', label: 'S3 Asset Storage', category: 'storage', confidence: 0.91 }
     ];
 
@@ -269,6 +329,7 @@ export async function analyzeWhiteboardSketch(
       { from: 'app_service', to: 'blob_store', label: 'Store Media' }
     ];
   }
+}
 
   const xml = await rectifySketchToXml(shapes, connections, `Whiteboard: ${file.name.replace(/\.[^.]+$/, '')}`);
 

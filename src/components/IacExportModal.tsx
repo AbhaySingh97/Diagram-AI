@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
   FileCode2,
@@ -7,56 +7,72 @@ import {
   Download,
   Terminal,
   Container,
-  Boxes
+  Boxes,
+  RefreshCw,
+  Edit3,
+  Sparkles,
+  Loader2
 } from 'lucide-react';
 import {
   exportDiagramToTerraform,
   exportDiagramToDockerCompose,
   exportDiagramToHelm
 } from '../services/iacCompiler';
+import { analyzeCodebaseFile } from '../services/codebaseParser';
 
 interface IacExportModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentXml: string;
   diagramTitle: string;
+  onApplyToCanvas?: (newXml: string) => void;
 }
 
 export const IacExportModal: React.FC<IacExportModalProps> = ({
   isOpen,
   onClose,
   currentXml,
-  diagramTitle
+  diagramTitle,
+  onApplyToCanvas
 }) => {
   const [activeTab, setActiveTab] = useState<'terraform' | 'compose' | 'helm'>('terraform');
   const [copied, setCopied] = useState<boolean>(false);
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [editedCode, setEditedCode] = useState<string>('');
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
 
-  const terraformCode = useMemo(() => {
+  const initialTerraform = useMemo(() => {
     if (!currentXml) return '# No diagram loaded';
     return exportDiagramToTerraform(currentXml, diagramTitle);
   }, [currentXml, diagramTitle]);
 
-  const composeCode = useMemo(() => {
+  const initialCompose = useMemo(() => {
     if (!currentXml) return '# No diagram loaded';
     return exportDiagramToDockerCompose(currentXml);
   }, [currentXml]);
 
-  const helmCode = useMemo(() => {
+  const initialHelm = useMemo(() => {
     if (!currentXml) return '# No diagram loaded';
     return exportDiagramToHelm(currentXml);
   }, [currentXml]);
 
+  // Sync edited code buffer when tab or XML changes
+  useEffect(() => {
+    const code =
+      activeTab === 'terraform'
+        ? initialTerraform
+        : activeTab === 'compose'
+        ? initialCompose
+        : initialHelm;
+    setEditedCode(code);
+    setSyncSuccess(null);
+  }, [activeTab, initialTerraform, initialCompose, initialHelm]);
+
   if (!isOpen) return null;
 
-  const currentCode =
-    activeTab === 'terraform'
-      ? terraformCode
-      : activeTab === 'compose'
-      ? composeCode
-      : helmCode;
-
   const handleCopy = () => {
-    navigator.clipboard.writeText(currentCode);
+    navigator.clipboard.writeText(editedCode);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -73,7 +89,7 @@ export const IacExportModal: React.FC<IacExportModalProps> = ({
       mimeType = 'application/x-yaml';
     }
 
-    const blob = new Blob([currentCode], { type: `${mimeType};charset=utf-8` });
+    const blob = new Blob([editedCode], { type: `${mimeType};charset=utf-8` });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -82,6 +98,33 @@ export const IacExportModal: React.FC<IacExportModalProps> = ({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const handleSyncToCanvas = () => {
+    if (!onApplyToCanvas || !editedCode) return;
+    setIsSyncing(true);
+    setSyncSuccess(null);
+
+    try {
+      const filename =
+        activeTab === 'compose'
+          ? 'docker-compose.yml'
+          : activeTab === 'terraform'
+          ? 'main.tf'
+          : 'k8s-manifest.yaml';
+      const result = analyzeCodebaseFile(editedCode, filename);
+      if (result && result.xml) {
+        onApplyToCanvas(result.xml);
+        setSyncSuccess(
+          `Canvas synchronized! Extracted ${result.nodesCount} components and ${result.edgesCount} routes from ${activeTab.toUpperCase()}.`
+        );
+      }
+    } catch (err: any) {
+      console.error('Failed to sync code to canvas:', err);
+      setSyncSuccess(`Sync error: ${err.message || 'Could not parse configuration'}`);
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   return (
@@ -154,6 +197,31 @@ export const IacExportModal: React.FC<IacExportModalProps> = ({
 
           <div className="flex items-center gap-2 py-2">
             <button
+              onClick={() => setIsEditing((prev) => !prev)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition ${
+                isEditing
+                  ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border-slate-700'
+              }`}
+              title="Toggle interactive code editing"
+            >
+              <Edit3 className="w-3.5 h-3.5 text-purple-400" />
+              <span>{isEditing ? 'Code Editor Mode' : 'Edit Code'}</span>
+            </button>
+
+            {onApplyToCanvas && isEditing && (
+              <button
+                onClick={handleSyncToCanvas}
+                disabled={isSyncing}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 rounded-xl shadow-lg shadow-purple-950/50 transition active:scale-95 disabled:opacity-50"
+                title="Compile code changes directly back into the visual diagram"
+              >
+                {isSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                <span>Sync to Canvas</span>
+              </button>
+            )}
+
+            <button
               onClick={handleCopy}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition"
             >
@@ -170,11 +238,35 @@ export const IacExportModal: React.FC<IacExportModalProps> = ({
           </div>
         </div>
 
+        {/* Sync Status Banner */}
+        {syncSuccess && (
+          <div
+            className={`px-6 py-2.5 border-b text-xs flex items-center gap-2 select-none ${
+              syncSuccess.includes('error')
+                ? 'bg-rose-950/40 border-rose-500/30 text-rose-300'
+                : 'bg-emerald-950/40 border-emerald-500/30 text-emerald-300'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 shrink-0 text-emerald-400" />
+            <span className="font-medium">{syncSuccess}</span>
+          </div>
+        )}
+
         {/* Code Editor Body */}
         <div className="flex-1 p-6 overflow-y-auto bg-slate-950">
-          <pre className="p-4 bg-slate-900 border border-slate-800 rounded-xl font-mono text-xs text-purple-300 leading-relaxed overflow-x-auto whitespace-pre selection:bg-purple-500/30">
-            {currentCode}
-          </pre>
+          {isEditing ? (
+            <textarea
+              value={editedCode}
+              onChange={(e) => setEditedCode(e.target.value)}
+              className="w-full h-full min-h-[400px] p-4 bg-slate-900 border border-purple-500/40 rounded-xl font-mono text-xs text-purple-200 leading-relaxed outline-none focus:ring-1 focus:ring-purple-400 resize-none selection:bg-purple-500/30 shadow-inner"
+              spellCheck={false}
+              placeholder="Edit configuration here, then click 'Sync to Canvas' to update the architecture diagram..."
+            />
+          ) : (
+            <pre className="p-4 bg-slate-900 border border-slate-800 rounded-xl font-mono text-xs text-purple-300 leading-relaxed overflow-x-auto whitespace-pre selection:bg-purple-500/30">
+              {editedCode}
+            </pre>
+          )}
         </div>
 
         {/* Footer */}

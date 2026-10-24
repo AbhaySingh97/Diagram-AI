@@ -489,6 +489,168 @@ export class CodebaseIngestionService {
   }
 
   /**
+   * 7. Source Code AST & Monorepo Call-Graph Extractor
+   * Scans application code files (JS/TS, Go, Python, Protobuf) for:
+   * - Fetch / Axios HTTP service-to-service URLs
+   * - gRPC .proto service definitions and RPC methods
+   * - Kafka & RabbitMQ publishers and topic listeners
+   */
+  public static parseSourceCodeAst(
+    files: Array<{ path: string; content: string }>,
+    repoName = 'Monorepo Application System'
+  ): ArchitectureGraphAST {
+    const serviceNodesMap = new Map<string, ArchitectureGraphNode>();
+    const edges: ArchitectureGraphEdge[] = [];
+    const eventTopicsMap = new Map<string, { producers: string[]; consumers: string[] }>();
+
+    // Helper to derive service name from path
+    const getServiceNameFromPath = (path: string): string => {
+      const normalized = path.replace(/\\/g, '/');
+      const parts = normalized.split('/');
+      const svcIdx = parts.findIndex(p => p === 'services' || p === 'apps' || p === 'packages' || p === 'microservices');
+      if (svcIdx !== -1 && parts[svcIdx + 1]) {
+        return parts[svcIdx + 1];
+      }
+      return parts[0] || 'core-service';
+    };
+
+    // First Pass: Discover Services
+    files.forEach(f => {
+      const svcName = getServiceNameFromPath(f.path);
+      const svcId = `svc-${svcName.toLowerCase().replace(/[^a-z0-9_-]/g, '-')}`;
+
+      if (!serviceNodesMap.has(svcId)) {
+        serviceNodesMap.set(svcId, {
+          id: svcId,
+          label: `${svcName.toUpperCase()} Service`,
+          category: 'service',
+          technology: f.path.endsWith('.go') ? 'Go Microservice' : f.path.endsWith('.py') ? 'Python FastAPI' : 'Node.js / Express'
+        });
+      }
+    });
+
+    // Second Pass: Parse AST Patterns & Service-to-Service Calls
+    files.forEach(f => {
+      const callerSvcName = getServiceNameFromPath(f.path);
+      const callerSvcId = `svc-${callerSvcName.toLowerCase().replace(/[^a-z0-9_-]/g, '-')}`;
+      const content = f.content;
+
+      // 1. HTTP / Axios / Fetch calls: e.g. "http://order-service:8080/..." or "http://payment-api/..."
+      const httpRegex = /https?:\/\/([a-zA-Z0-9_-]+)(?::[0-9]+)?(?:\/[^\s"']*)?/g;
+      let httpMatch: RegExpExecArray | null;
+      while ((httpMatch = httpRegex.exec(content)) !== null) {
+        const targetHost = httpMatch[1];
+        if (targetHost && targetHost !== 'localhost' && targetHost !== '127.0.0.1' && targetHost !== 'example') {
+          const targetSvcId = `svc-${targetHost.toLowerCase().replace(/[^a-z0-9_-]/g, '-')}`;
+          if (!serviceNodesMap.has(targetSvcId)) {
+            serviceNodesMap.set(targetSvcId, {
+              id: targetSvcId,
+              label: `${targetHost.toUpperCase()} Service`,
+              category: this.guessCategory(targetHost, null),
+              technology: 'REST Microservice'
+            });
+          }
+
+          if (callerSvcId !== targetSvcId) {
+            edges.push({
+              id: `call-${callerSvcId}-${targetSvcId}`,
+              source: callerSvcId,
+              target: targetSvcId,
+              label: 'REST / HTTP',
+              protocol: 'HTTP/1.1'
+            });
+          }
+        }
+      }
+
+      // 2. gRPC Protobuf Definitions: service OrderService { rpc CreateOrder (...) returns (...); }
+      if (f.path.endsWith('.proto')) {
+        const protoServiceRegex = /service\s+([A-Za-z0-9_]+)\s*\{([^}]*)\}/g;
+        let protoMatch: RegExpExecArray | null;
+        while ((protoMatch = protoServiceRegex.exec(content)) !== null) {
+          const grpcServiceName = protoMatch[1];
+          const protoSvcId = `grpc-${grpcServiceName.toLowerCase()}`;
+          if (!serviceNodesMap.has(protoSvcId)) {
+            serviceNodesMap.set(protoSvcId, {
+              id: protoSvcId,
+              label: `${grpcServiceName}\n(gRPC Server)`,
+              category: 'service',
+              technology: 'gRPC Protobuf'
+            });
+          }
+        }
+      }
+
+      // 3. Kafka / Event Bus Topics: e.g. @KafkaListener(topics = "order.created") or kafka.send("order.created")
+      const kafkaListenerRegex = /(?:@KafkaListener|subscribe|consume)\s*\(\s*(?:topics\s*=\s*)?["']([^"']+)["']/g;
+      let listenerMatch: RegExpExecArray | null;
+      while ((listenerMatch = kafkaListenerRegex.exec(content)) !== null) {
+        const topic = listenerMatch[1];
+        if (!eventTopicsMap.has(topic)) eventTopicsMap.set(topic, { producers: [], consumers: [] });
+        eventTopicsMap.get(topic)!.consumers.push(callerSvcId);
+      }
+
+      const kafkaProducerRegex = /(?:send|publish|produce)\s*\(\s*["']([^"']+)["']/g;
+      let producerMatch: RegExpExecArray | null;
+      while ((producerMatch = kafkaProducerRegex.exec(content)) !== null) {
+        const topic = producerMatch[1];
+        if (!eventTopicsMap.has(topic)) eventTopicsMap.set(topic, { producers: [], consumers: [] });
+        eventTopicsMap.get(topic)!.producers.push(callerSvcId);
+      }
+    });
+
+    // 4. Materialize Event Bus & Kafka Topics
+    eventTopicsMap.forEach((participants, topicName) => {
+      const topicNodeId = `topic-${topicName.replace(/[^a-z0-9_-]/gi, '-')}`;
+      serviceNodesMap.set(topicNodeId, {
+        id: topicNodeId,
+        label: `Kafka Topic:\n${topicName}`,
+        category: 'queue',
+        technology: 'Apache Kafka'
+      });
+
+      // Connect producers -> topic
+      participants.producers.forEach(prodId => {
+        edges.push({
+          id: `pub-${prodId}-${topicNodeId}`,
+          source: prodId,
+          target: topicNodeId,
+          label: 'Produce Event',
+          protocol: 'Kafka'
+        });
+      });
+
+      // Connect topic -> consumers
+      participants.consumers.forEach(consId => {
+        edges.push({
+          id: `sub-${topicNodeId}-${consId}`,
+          source: topicNodeId,
+          target: consId,
+          label: 'Consume Event',
+          protocol: 'Kafka'
+        });
+      });
+    });
+
+    // Deduplicate edges
+    const uniqueEdges: ArchitectureGraphEdge[] = [];
+    const edgeKeySet = new Set<string>();
+    edges.forEach(e => {
+      const key = `${e.source}->${e.target}`;
+      if (!edgeKeySet.has(key)) {
+        edgeKeySet.add(key);
+        uniqueEdges.push(e);
+      }
+    });
+
+    return {
+      title: repoName,
+      nodes: Array.from(serviceNodesMap.values()),
+      edges: uniqueEdges
+    };
+  }
+
+  /**
    * Live Architecture Drift Detection & PR Review Automation
    */
   public static detectArchitectureDrift(

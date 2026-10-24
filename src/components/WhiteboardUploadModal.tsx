@@ -20,15 +20,18 @@ import {
   type WhiteboardAnalysisResult,
   type DetectedShape
 } from '../services/whiteboardRectifier';
+import type { LLMConfig } from '../types';
 
 interface WhiteboardUploadModalProps {
   onClose: () => void;
   onApplyDiagram: (xml: string, title: string) => void;
+  config?: LLMConfig;
 }
 
 export const WhiteboardUploadModal: React.FC<WhiteboardUploadModalProps> = ({
   onClose,
-  onApplyDiagram
+  onApplyDiagram,
+  config
 }) => {
   const [file, setFile] = useState<File | null>(null);
   const [prompt, setPrompt] = useState('');
@@ -60,7 +63,7 @@ export const WhiteboardUploadModal: React.FC<WhiteboardUploadModalProps> = ({
     if (!file) return;
     setIsProcessing(true);
     try {
-      const analysis = await analyzeWhiteboardSketch(file, prompt);
+      const analysis = await analyzeWhiteboardSketch(file, prompt, config);
       setResult(analysis);
     } catch (err) {
       console.error('Whiteboard analysis error:', err);

@@ -1,4 +1,6 @@
-import { parseXmlToSemanticGraph } from './layoutEngine';
+import { parseXmlToSemanticGraph, serializePositionedGraphToDrawioXml } from './layoutEngine';
+import type { SemanticNode, SemanticEdge, SemanticDiagramGraph } from './layoutEngine';
+import { layoutSemanticGraphWithElk } from './elkLayoutEngine';
 
 export type StrideCategory =
   | 'Spoofing'
@@ -186,5 +188,159 @@ export function runSecurityThreatAudit(xml: string, diagramTitle = 'Architecture
     highThreatCount: highCount,
     trustBoundariesDetected,
     auditMarkdownReport
+  };
+}
+
+export interface RemediationResult {
+  remediatedXml: string;
+  patchesApplied: number;
+  fixes: string[];
+}
+
+/**
+ * 1-Click Automated STRIDE Remediation Engine
+ * Automatically patches architectural vulnerabilities:
+ * - Inserts API Gateway & Application Service between untrusted clients and databases
+ * - Enforces TLS 1.3 encryption across all communication pathways
+ * - Encapsulates backend persistence into secure VPC and subnet boundaries
+ */
+export async function autoRemediateDiagram(xml: string, diagramTitle = 'Architecture'): Promise<RemediationResult> {
+  const graph = parseXmlToSemanticGraph(xml);
+  const nodes = [...graph.nodes];
+  let edges = [...graph.edges];
+  const containers = graph.containers ? [...graph.containers] : [];
+  const fixes: string[] = [];
+
+  // 1. Identify Client and Database Nodes
+  const isClient = (n: SemanticNode) => {
+    const l = (n.label || '').toLowerCase();
+    return l.includes('client') || l.includes('user') || l.includes('browser') || l.includes('mobile');
+  };
+
+  const isDatabase = (n: SemanticNode) => {
+    const l = (n.label || '').toLowerCase();
+    return l.includes('db') || l.includes('database') || l.includes('postgres') || l.includes('mysql') || l.includes('redis') || l.includes('storage') || l.includes('s3');
+  };
+
+  const isGateway = (n: SemanticNode) => {
+    const l = (n.label || '').toLowerCase();
+    return l.includes('gateway') || l.includes('ingress') || l.includes('waf') || l.includes('alb') || l.includes('proxy');
+  };
+
+  let gatewayNode = nodes.find(isGateway);
+
+  // 2. Sever direct Client -> DB routes
+  const safeEdges: SemanticEdge[] = [];
+
+  for (const edge of edges) {
+    const srcNode = nodes.find(n => n.id === edge.from);
+    const tgtNode = nodes.find(n => n.id === edge.to);
+
+    if (srcNode && tgtNode && isClient(srcNode) && isDatabase(tgtNode)) {
+      // Direct Client to DB violation detected!
+      if (!gatewayNode) {
+        gatewayNode = {
+          id: 'auto_sec_gateway',
+          label: 'API Gateway & WAF\n(Rate-Limiting & JWT)',
+          type: 'gateway',
+          width: 180,
+          height: 75
+        };
+        nodes.push(gatewayNode);
+        fixes.push('Injected Perimeter API Gateway & Web Application Firewall (WAF) to terminate public access.');
+      }
+
+      // Check if an intermediary application service exists
+      let serviceNode: SemanticNode | undefined = nodes.find(n => !isClient(n) && !isDatabase(n) && !isGateway(n));
+      if (!serviceNode) {
+        serviceNode = {
+          id: 'auto_sec_service',
+          label: 'App Service\n(OAuth2 Authenticated)',
+          type: 'microservice',
+          width: 175,
+          height: 70
+        };
+        nodes.push(serviceNode);
+        fixes.push('Created secure Application Tier microservice to broker database operations.');
+      }
+
+      // Rewire: Client -> Gateway -> Service -> Database
+      safeEdges.push({
+        from: srcNode.id,
+        to: gatewayNode.id,
+        label: 'HTTPS (TLS 1.3)',
+        style: 'solid'
+      });
+
+      safeEdges.push({
+        from: gatewayNode.id,
+        to: serviceNode.id,
+        label: 'gRPC / mTLS',
+        style: 'solid'
+      });
+
+      safeEdges.push({
+        from: serviceNode.id,
+        to: tgtNode.id,
+        label: 'Encrypted SQL / TLS',
+        style: 'solid'
+      });
+
+      fixes.push(`Severed direct connection '${srcNode.label} -> ${tgtNode.label}' and routed through authenticated gateway tier.`);
+    } else {
+      // Upgrade any unencrypted or cleartext edges
+      const edgeLabel = (edge.label || '').toLowerCase();
+      if (!edgeLabel.includes('https') && !edgeLabel.includes('tls') && !edgeLabel.includes('grpc') && !edgeLabel.includes('ssl')) {
+        safeEdges.push({
+          ...edge,
+          label: 'HTTPS (TLS 1.3)',
+          style: 'solid'
+        });
+        fixes.push(`Upgraded edge '${srcNode?.label || edge.from} -> ${tgtNode?.label || edge.to}' to TLS 1.3 transmission encryption.`);
+      } else {
+        safeEdges.push(edge);
+      }
+    }
+  }
+
+  edges = safeEdges;
+
+  // 3. Ensure Private VPC Container wraps backend resources
+  const backendNodeIds = nodes.filter(n => !isClient(n)).map(n => n.id);
+  const existingVpc = containers.find(c => c.label.toLowerCase().includes('vpc') || c.label.toLowerCase().includes('cloud') || c.label.toLowerCase().includes('private'));
+
+  if (!existingVpc && backendNodeIds.length > 0) {
+    containers.push({
+      id: 'auto_sec_vpc',
+      label: 'Secure Cloud VPC (Zero-Trust Network)',
+      nodeIds: backendNodeIds,
+      style: 'dashed'
+    });
+    fixes.push('Encapsulated all backend services and data stores inside a dedicated Zero-Trust Private VPC boundary.');
+  }
+
+  // 4. Re-run ELK deterministic orthogonal layout
+  const updatedGraph: SemanticDiagramGraph = {
+    title: diagramTitle,
+    direction: 'LR',
+    nodes,
+    edges,
+    containers
+  };
+
+  const positioned = await layoutSemanticGraphWithElk(updatedGraph, {
+    algorithm: 'layered',
+    direction: 'RIGHT',
+    nodeSpacing: 75,
+    layerSpacing: 110,
+    edgeRouting: 'ORTHOGONAL'
+  });
+
+  const remediatedXml = serializePositionedGraphToDrawioXml(positioned, diagramTitle);
+
+  return {
+    remediatedXml,
+    patchesApplied: fixes.length,
+    fixes
   };
 }

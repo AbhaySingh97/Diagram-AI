@@ -63,6 +63,9 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
   const [animateTraffic, setAnimateTraffic] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [copied, setCopied] = useState(false);
+  const [isChaosMode, setIsChaosMode] = useState(false);
+  const [killedNodeIds, setKilledNodeIds] = useState<Set<string>>(new Set());
+  const [simulatedQps, setSimulatedQps] = useState<number>(5000);
 
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -179,6 +182,75 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
       activeRouteIds
     };
   }, [selectedNodeId, compiled]);
+
+  // Chaos Simulation Graph Reachability Analysis
+  const chaosNetworkState = useMemo(() => {
+    if (!compiled || killedNodeIds.size === 0) {
+      return { isolatedNodeIds: new Set<string>(), severedRouteIds: new Set<string>() };
+    }
+
+    const isolated = new Set<string>();
+    const severedRoutes = new Set<string>();
+
+    // Sever all routes connected to dead nodes
+    compiled.routes.forEach((r) => {
+      if (killedNodeIds.has(r.from) || killedNodeIds.has(r.to)) {
+        severedRoutes.add(r.id);
+      }
+    });
+
+    // Directed adjacency with alive edges only
+    const adj = new Map<string, string[]>();
+    compiled.nodes.forEach((n) => adj.set(n.id, []));
+    compiled.routes.forEach((r) => {
+      if (!severedRoutes.has(r.id)) {
+        adj.get(r.from)?.push(r.to);
+      }
+    });
+
+    // BFS from root/client/gateway nodes
+    const rootCandidates = compiled.nodes.filter(
+      (n) => (n.category === 'client' || n.category === 'gateway') && !killedNodeIds.has(n.id)
+    );
+    const queue = rootCandidates.map((n) => n.id);
+    const reachable = new Set<string>(queue);
+
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      const nexts = adj.get(curr) || [];
+      for (const next of nexts) {
+        if (!reachable.has(next) && !killedNodeIds.has(next)) {
+          reachable.add(next);
+          queue.push(next);
+        }
+      }
+    }
+
+    // Nodes that were reachable but now lost connectivity
+    compiled.nodes.forEach((n) => {
+      if (!killedNodeIds.has(n.id) && !reachable.has(n.id) && n.category !== 'client') {
+        isolated.add(n.id);
+      }
+    });
+
+    return { isolatedNodeIds: isolated, severedRouteIds: severedRoutes };
+  }, [compiled, killedNodeIds]);
+
+  // Dynamic Real-Time Cloud Cost Calculation
+  const estimatedMonthlyCost = useMemo(() => {
+    if (!compiled) return 0;
+    let total = 0;
+    compiled.nodes.forEach((n) => {
+      if (n.category === 'database') total += 360;
+      else if (n.category === 'cache') total += 140;
+      else if (n.category === 'gateway') total += 45;
+      else if (n.category === 'storage') total += 25;
+      else if (n.category !== 'client') total += 70;
+    });
+    // Egress bandwidth based on simulated QPS
+    total += Math.round((compiled.routes.length * simulatedQps * 0.00008) * 30);
+    return total;
+  }, [compiled, simulatedQps]);
 
   const getNodeIcon = (node: CompiledNode) => {
     const l = (node.label + ' ' + (node.category || '')).toLowerCase();
@@ -302,18 +374,60 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
 
         {/* Right: View & Export Action Buttons */}
         <div className="flex items-center gap-1.5 pointer-events-auto bg-white/90 dark:bg-[#18181b]/90 backdrop-blur-md p-1 rounded-xl border border-slate-200 dark:border-zinc-800 shadow-md">
-          {/* Animated Traffic Toggle */}
+          {/* Estimated Cloud Cost Pill */}
+          {compiled && (
+            <div
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-600 dark:text-emerald-400 font-mono text-[11px] font-bold"
+              title="Real-Time Cloud Cost Estimate (AWS Multi-AZ + Compute + Egress)"
+            >
+              <span>${estimatedMonthlyCost.toLocaleString()}/mo</span>
+            </div>
+          )}
+
+          {/* Animated Traffic Toggle & Speed */}
+          <div className="flex items-center bg-slate-100 dark:bg-zinc-800/60 rounded-lg p-0.5 border border-slate-200 dark:border-zinc-700/60">
+            <button
+              onClick={() => setAnimateTraffic((prev) => !prev)}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium transition ${
+                animateTraffic
+                  ? 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 font-semibold'
+                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+              }`}
+              title="Toggle Live Data-Flow Traffic Animation"
+            >
+              <Activity className={`w-3.5 h-3.5 ${animateTraffic ? 'animate-pulse text-cyan-500' : ''}`} />
+              <span className="text-[11px]">Traffic</span>
+            </button>
+            {animateTraffic && (
+              <select
+                value={simulatedQps}
+                onChange={(e) => setSimulatedQps(Number(e.target.value))}
+                className="bg-transparent text-[10px] font-mono text-cyan-700 dark:text-cyan-300 border-none outline-none pr-1 pl-0.5 cursor-pointer"
+                title="Simulated Request Concurrency (QPS)"
+              >
+                <option value={1000} className="bg-slate-900 text-white">1k QPS</option>
+                <option value={5000} className="bg-slate-900 text-white">5k QPS</option>
+                <option value={15000} className="bg-slate-900 text-white">15k QPS</option>
+                <option value={50000} className="bg-slate-900 text-white">50k QPS (Stress)</option>
+              </select>
+            )}
+          </div>
+
+          {/* Chaos Simulator Toggle */}
           <button
-            onClick={() => setAnimateTraffic((prev) => !prev)}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition ${
-              animateTraffic
-                ? 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30'
+            onClick={() => {
+              setIsChaosMode((prev) => !prev);
+              if (isChaosMode) setKilledNodeIds(new Set());
+            }}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+              isChaosMode
+                ? 'bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/40 shadow-sm'
                 : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800'
             }`}
-            title="Toggle Live Data-Flow Traffic Animation"
+            title="Toggle Chaos Simulator (Click nodes to simulate outage and blast radius)"
           >
-            <Activity className={`w-3.5 h-3.5 ${animateTraffic ? 'animate-pulse text-cyan-500' : ''}`} />
-            <span className="hidden md:inline text-[11px]">Live Traffic</span>
+            <Radio className={`w-3.5 h-3.5 ${isChaosMode ? 'text-rose-500 animate-ping' : 'text-amber-500'}`} />
+            <span className="text-[11px]">{isChaosMode ? 'Chaos ON' : 'Chaos Sim'}</span>
           </button>
 
           <div className="h-4 w-px bg-slate-200 dark:bg-zinc-800 mx-0.5" />
@@ -379,6 +493,30 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
           )}
         </div>
       </div>
+
+      {/* Floating Chaos Simulator Status HUD */}
+      {isChaosMode && (
+        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-4 py-2 bg-slate-900/95 border border-rose-500/50 rounded-xl shadow-2xl backdrop-blur-md text-xs text-slate-200 pointer-events-auto">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+            <span className="font-bold text-rose-400">Chaos Testing:</span>
+            <span>Click any component to trigger an outage</span>
+          </div>
+          {killedNodeIds.size > 0 && (
+            <div className="flex items-center gap-2 border-l border-slate-700 pl-3">
+              <span className="font-semibold text-rose-400">{killedNodeIds.size} Failed</span>
+              <span>•</span>
+              <span className="font-semibold text-amber-400">{chaosNetworkState.isolatedNodeIds.size} Severed</span>
+              <button
+                onClick={() => setKilledNodeIds(new Set())}
+                className="ml-2 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold border border-slate-700 transition"
+              >
+                Reset All
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Vector Rendering Surface */}
       <div
@@ -473,16 +611,20 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
 
             {/* Render Orthogonal Lines */}
             {compiled.routes.map((route) => {
+              const isSevered = chaosNetworkState.severedRouteIds.has(route.id);
               const isActive = activeNetwork ? activeNetwork.activeRouteIds.has(route.id) : false;
-              const isDimmed = activeNetwork ? !isActive : false;
+              const isDimmed = isSevered ? false : activeNetwork ? !isActive : false;
 
-              const strokeColor = isActive
+              const strokeColor = isSevered
+                ? '#ef4444'
+                : isActive
                 ? '#06b6d4'
                 : isDark
                 ? '#52525b'
                 : '#64748b';
 
-              const strokeWidth = isActive ? 2.5 : 1.75;
+              const strokeWidth = isSevered ? 2.5 : isActive ? 2.5 : 1.75;
+              const animSpeed = `${Math.max(0.65, (60000 / simulatedQps) * 0.22).toFixed(2)}s`;
 
               return (
                 <g key={route.id} className="transition-opacity duration-200" opacity={isDimmed ? 0.2 : 1}>
@@ -501,20 +643,32 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
                     fill="none"
                     stroke={strokeColor}
                     strokeWidth={strokeWidth}
-                    strokeDasharray={route.style === 'dashed' ? '5,4' : 'none'}
+                    strokeDasharray={isSevered ? '4,4' : route.style === 'dashed' ? '5,4' : 'none'}
                     markerEnd={isActive ? 'url(#precision-arrow-active)' : 'url(#precision-arrow)'}
                     className="transition-all"
                   />
 
-                  {/* Animated Traffic Packet Dot */}
-                  {animateTraffic && !isDimmed && (
-                    <circle r="3.5" fill={isActive ? '#06b6d4' : '#38bdf8'}>
-                      <animateMotion
-                        path={route.pathData}
-                        dur={route.trafficType === 'stream' ? '1.8s' : '3.2s'}
-                        repeatCount="indefinite"
-                      />
-                    </circle>
+                  {/* Animated Traffic Packet Dots (Suppressed when severed) */}
+                  {animateTraffic && !isDimmed && !isSevered && (
+                    <>
+                      <circle r="3.5" fill={isActive ? '#06b6d4' : '#38bdf8'}>
+                        <animateMotion
+                          path={route.pathData}
+                          dur={animSpeed}
+                          repeatCount="indefinite"
+                        />
+                      </circle>
+                      {simulatedQps >= 5000 && (
+                        <circle r="2.5" fill={isActive ? '#22d3ee' : '#7dd3fc'} opacity="0.8">
+                          <animateMotion
+                            path={route.pathData}
+                            dur={animSpeed}
+                            begin="-0.4s"
+                            repeatCount="indefinite"
+                          />
+                        </circle>
+                      )}
+                    </>
                   )}
 
                   {/* Route Protocol Badge */}
@@ -528,7 +682,7 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
                         rx="4"
                         ry="4"
                         fill={isDark ? '#27272a' : '#ffffff'}
-                        stroke={isActive ? '#06b6d4' : isDark ? '#3f3f46' : '#cbd5e1'}
+                        stroke={isSevered ? '#ef4444' : isActive ? '#06b6d4' : isDark ? '#3f3f46' : '#cbd5e1'}
                         strokeWidth="1"
                         className="shadow-sm"
                       />
@@ -536,12 +690,12 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
                         x="0"
                         y="3"
                         textAnchor="middle"
-                        fill={isActive ? '#06b6d4' : isDark ? '#d4d4d8' : '#475569'}
+                        fill={isSevered ? '#ef4444' : isActive ? '#06b6d4' : isDark ? '#d4d4d8' : '#475569'}
                         fontSize="9.5"
                         fontWeight="600"
                         fontFamily="sans-serif"
                       >
-                        {route.label.length > 14 ? `${route.label.slice(0, 13)}…` : route.label}
+                        {isSevered ? 'SEVERED' : route.label.length > 14 ? `${route.label.slice(0, 13)}…` : route.label}
                       </text>
                     </g>
                   )}
@@ -552,6 +706,8 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
             {/* Render Node Cards */}
             {compiled.nodes.map((node) => {
               const styles = getCategoryStyles(node.category);
+              const isKilled = killedNodeIds.has(node.id);
+              const isIsolated = chaosNetworkState.isolatedNodeIds.has(node.id);
               const isSelected = selectedNodeId === node.id;
               const isConnected = activeNetwork
                 ? activeNetwork.upstreamNodes.has(node.id) || activeNetwork.downstreamNodes.has(node.id)
@@ -562,16 +718,41 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
                 ? (node.label + ' ' + (node.sublabel || '')).toLowerCase().includes(searchQuery.toLowerCase())
                 : true;
 
+              let nodeFill = isDark ? '#18181b' : node.fillColor || styles.fill;
+              let nodeStroke = isSelected ? '#06b6d4' : isDark ? '#27272a' : node.strokeColor || styles.stroke;
+              let nodeStrokeWidth = isSelected ? 2.5 : 1.5;
+
+              if (isKilled) {
+                nodeFill = isDark ? '#450a0a' : '#fee2e2';
+                nodeStroke = '#ef4444';
+                nodeStrokeWidth = 3;
+              } else if (isIsolated) {
+                nodeFill = isDark ? '#27272a' : '#f1f5f9';
+                nodeStroke = '#f59e0b';
+                nodeStrokeWidth = 2;
+              }
+
+              const nodeOpacity = isKilled ? 1 : isIsolated ? 0.35 : isDimmed || !isMatch ? 0.25 : 1;
+
               return (
                 <g
                   key={node.id}
                   transform={`translate(${node.x}, ${node.y})`}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (isChaosMode) {
+                      setKilledNodeIds((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(node.id)) next.delete(node.id);
+                        else next.add(node.id);
+                        return next;
+                      });
+                      return;
+                    }
                     setSelectedNodeId((prev) => (prev === node.id ? null : node.id));
                   }}
                   className="cursor-pointer transition-all duration-150"
-                  opacity={isDimmed || !isMatch ? 0.25 : 1}
+                  opacity={nodeOpacity}
                   filter={isSelected ? 'url(#glow-active)' : undefined}
                 >
                   {/* Card Background Rect */}
@@ -580,9 +761,10 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
                     height={node.height}
                     rx="10"
                     ry="10"
-                    fill={isDark ? '#18181b' : node.fillColor || styles.fill}
-                    stroke={isSelected ? '#06b6d4' : isDark ? '#27272a' : node.strokeColor || styles.stroke}
-                    strokeWidth={isSelected ? 2.5 : 1.5}
+                    fill={nodeFill}
+                    stroke={nodeStroke}
+                    strokeWidth={nodeStrokeWidth}
+                    strokeDasharray={isIsolated ? '4,4' : 'none'}
                     className="shadow-sm hover:shadow-md transition-all"
                   />
 
@@ -623,7 +805,41 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
                   )}
 
                   {/* Live Status Indicator Pulse */}
-                  <circle cx={node.width - 14} cy={node.isGeneric ? 14 : 11} r="3" fill="#10b981" />
+                  <circle
+                    cx={node.width - 14}
+                    cy={node.isGeneric ? 14 : 11}
+                    r={isKilled ? 4 : 3}
+                    fill={isKilled ? '#ef4444' : isIsolated ? '#f59e0b' : '#10b981'}
+                    className={isKilled ? 'animate-pulse' : undefined}
+                  />
+
+                  {/* Outage status text if killed or isolated */}
+                  {isKilled && (
+                    <text
+                      x={node.width / 2}
+                      y={node.height - 8}
+                      textAnchor="middle"
+                      fill="#ef4444"
+                      fontSize="9"
+                      fontWeight="bold"
+                      fontFamily="sans-serif"
+                    >
+                      [OUTAGE: FAILED]
+                    </text>
+                  )}
+                  {isIsolated && !isKilled && (
+                    <text
+                      x={node.width / 2}
+                      y={node.height - 8}
+                      textAnchor="middle"
+                      fill="#d97706"
+                      fontSize="9"
+                      fontWeight="bold"
+                      fontFamily="sans-serif"
+                    >
+                      [SEVERED]
+                    </text>
+                  )}
 
                   {/* Node Title */}
                   <text

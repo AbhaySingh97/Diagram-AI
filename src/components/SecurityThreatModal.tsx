@@ -8,25 +8,31 @@ import {
   Check,
   Lock,
   CheckCircle2,
-  Layers
+  Layers,
+  Loader2,
+  Wand2
 } from 'lucide-react';
-import { runSecurityThreatAudit, type SecurityAuditResult } from '../services/threatModelingEngine';
+import { runSecurityThreatAudit, autoRemediateDiagram, type SecurityAuditResult } from '../services/threatModelingEngine';
 
 interface SecurityThreatModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentXml: string;
   diagramTitle: string;
+  onApplyFix?: (patchedXml: string) => void;
 }
 
 export const SecurityThreatModal: React.FC<SecurityThreatModalProps> = ({
   isOpen,
   onClose,
   currentXml,
-  diagramTitle
+  diagramTitle,
+  onApplyFix
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [copied, setCopied] = useState<boolean>(false);
+  const [isRemediating, setIsRemediating] = useState<boolean>(false);
+  const [remediationSummary, setRemediationSummary] = useState<string[] | null>(null);
 
   const audit: SecurityAuditResult = useMemo(() => {
     return runSecurityThreatAudit(currentXml, diagramTitle);
@@ -54,6 +60,21 @@ export const SecurityThreatModal: React.FC<SecurityThreatModalProps> = ({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const handleAutoRemediate = async () => {
+    setIsRemediating(true);
+    try {
+      const res = await autoRemediateDiagram(currentXml, diagramTitle);
+      setRemediationSummary(res.fixes);
+      if (onApplyFix) {
+        onApplyFix(res.remediatedXml);
+      }
+    } catch (err) {
+      console.error('Auto remediation failed:', err);
+    } finally {
+      setIsRemediating(false);
+    }
   };
 
   return (
@@ -165,6 +186,20 @@ export const SecurityThreatModal: React.FC<SecurityThreatModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {onApplyFix && (
+              <button
+                onClick={handleAutoRemediate}
+                disabled={isRemediating || audit.threats.length === 0}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 disabled:opacity-50 rounded-xl shadow-lg shadow-emerald-950/60 transition active:scale-95"
+              >
+                {isRemediating ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                ) : (
+                  <Wand2 className="w-3.5 h-3.5 text-white" />
+                )}
+                <span>1-Click Auto-Remediate</span>
+              </button>
+            )}
             <button
               onClick={handleCopyReport}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition"
@@ -174,13 +209,28 @@ export const SecurityThreatModal: React.FC<SecurityThreatModalProps> = ({
             </button>
             <button
               onClick={handleDownloadReport}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 rounded-xl shadow-lg shadow-emerald-950/40 transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Download Audit (.md)</span>
+              <span>Audit (.md)</span>
             </button>
           </div>
         </div>
+
+        {/* Remediation Applied Notice */}
+        {remediationSummary && (
+          <div className="px-6 py-3 bg-emerald-950/40 border-b border-emerald-500/30 flex items-start gap-3 animate-in slide-in-from-top-2">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="text-xs">
+              <span className="font-bold text-emerald-300">Successfully Applied {remediationSummary.length} Security Patches to Diagram:</span>
+              <ul className="list-disc list-inside mt-1 text-slate-300 space-y-0.5">
+                {remediationSummary.map((fix, idx) => (
+                  <li key={idx}>{fix}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
 
         {/* Threat List Body */}
         <div className="flex-1 p-6 overflow-y-auto space-y-3 bg-slate-950/20">

@@ -1596,6 +1596,10 @@ export function App() {
         onClose={() => setIsIacModalOpen(false)}
         currentXml={currentXml}
         diagramTitle={diagramTitle}
+        onApplyToCanvas={(repairedXml) => {
+          const repaired = repairAndValidateXml(repairedXml);
+          setCurrentXml(repaired);
+        }}
       />
 
       <SecurityThreatModal
@@ -1603,6 +1607,10 @@ export function App() {
         onClose={() => setIsThreatModalOpen(false)}
         currentXml={currentXml}
         diagramTitle={diagramTitle}
+        onApplyFix={(repairedXml) => {
+          const repaired = repairAndValidateXml(repairedXml);
+          setCurrentXml(repaired);
+        }}
       />
 
       <VectorCanvasModal
@@ -1614,6 +1622,7 @@ export function App() {
 
       {isWhiteboardModalOpen && (
         <WhiteboardUploadModal
+          config={config}
           onClose={() => setIsWhiteboardModalOpen(false)}
           onApplyDiagram={(xml, title) => {
             const repaired = repairAndValidateXml(xml);
