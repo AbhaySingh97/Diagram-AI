@@ -96,10 +96,9 @@ export async function detectActiveLocalModel(): Promise<{
 export const GROQ_CURATED_MODELS: ModelOption[] = [
   { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile (Recommended)', description: 'Flagship Meta model • 128k context • Exceptional complex XML & architecture', isFree: true },
   { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant (Ultra-Fast)', description: 'High-throughput 30,000 TPM limit • 128k context • Zero-latency generation', isFree: true },
-  { id: 'openai/gpt-oss-120b', name: 'OpenAI GPT OSS 120B', description: 'OpenAI 120B open weights on high-speed Groq LPU • Deep reasoning & structured XML', isFree: true },
-  { id: 'openai/gpt-oss-20b', name: 'OpenAI GPT OSS 20B', description: 'Fast, lightweight reasoning model • Low-latency diagram synthesis', isFree: true },
-  { id: 'meta-llama/llama-4-maverick-17b-128e-instruct', name: 'Llama 4 Maverick 17B (Next-Gen)', description: 'High-speed MoE model • Fast XML graph generation', isFree: true },
-  { id: 'moonshotai/kimi-k2-instruct-0905', name: 'Kimi K2 Instruct', description: 'Advanced reasoning & precise structured XML outputs', isFree: true }
+  { id: 'deepseek-r1-distill-llama-70b', name: 'DeepSeek R1 Distill 70B', description: 'Deep reasoning model for intricate topologies & systems design', isFree: true },
+  { id: 'qwen-2.5-32b', name: 'Qwen 2.5 32B', description: 'High-precision coding & structured schema synthesis', isFree: true },
+  { id: 'gemma2-9b-it', name: 'Gemma 2 9B IT', description: 'Google lightweight high-efficiency instruction tuned model', isFree: true }
 ];
 
 export const OPENROUTER_CURATED_MODELS: ModelOption[] = [
@@ -139,11 +138,10 @@ export const ANTHROPIC_CURATED_MODELS: ModelOption[] = [
 
 export const GROQ_FALLBACK_MODELS: string[] = [
   'llama-3.3-70b-versatile',
-  'openai/gpt-oss-120b',
-  'openai/gpt-oss-20b',
   'llama-3.1-8b-instant',
-  'meta-llama/llama-4-maverick-17b-128e-instruct',
-  'moonshotai/kimi-k2-instruct-0905'
+  'deepseek-r1-distill-llama-70b',
+  'qwen-2.5-32b',
+  'gemma2-9b-it'
 ];
 
 export const OPENROUTER_FALLBACK_MODELS: string[] = [
@@ -645,6 +643,7 @@ async function callOpenAICompatibleApi(
   if (isGroq) {
     const isDecommissioned =
       !targetModel ||
+      targetModel.includes('/') ||
       targetModel === 'llama3-8b-8192' ||
       targetModel === 'llama3-70b-8192' ||
       targetModel.startsWith('groq/compound') ||
@@ -976,6 +975,11 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
       headers['X-Title'] = 'Diagram AI';
     }
 
+    const effectiveModel =
+      config.provider === 'groq'
+        ? (config.model && !config.model.includes('/') ? config.model : 'llama-3.3-70b-versatile')
+        : (config.model || (config.provider === 'openrouter' ? 'openrouter/free' : 'gpt-oss-20b'));
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
 
@@ -985,7 +989,7 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
         headers,
         signal: controller.signal,
         body: JSON.stringify({
-          model: config.model || (config.provider === 'openrouter' ? 'openrouter/free' : 'gpt-oss-20b'),
+          model: effectiveModel,
           messages: [{ role: 'user', content: 'Ping' }],
           max_tokens: 5
         })
@@ -1000,14 +1004,14 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
           if (msg.toLowerCase().includes('no models loaded') || msg.toLowerCase().includes('no model loaded')) {
             return {
               success: false,
-              message: `Server is active on port 1234, but NO model is loaded into memory! Please open LM Studio and load "${config.model}" from the top dropdown bar.`
+              message: `Server is active on port 1234, but NO model is loaded into memory! Please open LM Studio and load "${effectiveModel}" from the top dropdown bar.`
             };
           }
           return { success: false, message: msg };
         }
         return {
           success: true,
-          message: `Connected successfully to ${config.provider.toUpperCase()}! Model "${config.model}" is active and ready.`
+          message: `Connected successfully to ${config.provider.toUpperCase()}! Model "${effectiveModel}" is active and ready.`
         };
       } else {
         const errText = await res.text();
@@ -1020,7 +1024,7 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
         if (parsed.toLowerCase().includes('no models loaded') || parsed.toLowerCase().includes('no model loaded')) {
           return {
             success: false,
-            message: `Server is active on port 1234, but NO model is loaded into memory! Please open LM Studio and load "${config.model}" from the top dropdown bar.`
+            message: `Server is active on port 1234, but NO model is loaded into memory! Please open LM Studio and load "${effectiveModel}" from the top dropdown bar.`
           };
         }
 
@@ -1034,20 +1038,20 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
         if (res.status === 402) {
           return {
             success: false,
-            message: `Insufficient credits (402 Payment Required) for "${config.model}". Try switching to "openrouter/free" or "nvidia/nemotron-3.5-lightning:free".`
+            message: `Insufficient credits (402 Payment Required) for "${effectiveModel}". Try switching to "openrouter/free" or "llama-3.3-70b-versatile".`
           };
         }
 
         if (res.status === 429) {
           return {
             success: false,
-            message: `Rate limit on "${config.model}" (429 Too Many Requests). Try switching to "openrouter/free" or "nvidia/nemotron-3.5-lightning:free" in Settings.`
+            message: `Rate limit on "${effectiveModel}" (429 Too Many Requests). Please wait a few seconds or try another free model.`
           };
         }
 
         return {
           success: false,
-          message: `Server returned HTTP ${res.status}: ${parsed}`
+          message: `${config.provider.toUpperCase()} error (HTTP ${res.status}): ${parsed}`
         };
       }
     } catch (err: any) {
@@ -1058,9 +1062,15 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
           message: 'Connection timed out. Server is not responding.'
         };
       }
+      if (config.provider === 'lmstudio' || config.provider === 'ollama') {
+        return {
+          success: false,
+          message: `Cannot reach local server at ${config.baseUrl}. Please verify that LM Studio / Ollama is running with the local server turned ON.`
+        };
+      }
       return {
         success: false,
-        message: `Cannot reach server at ${config.baseUrl}. Please verify that LM Studio / Ollama is running with the local server turned ON.`
+        message: `Cannot reach ${config.provider.toUpperCase()} at ${config.baseUrl}: ${err.message || 'Check your internet connection and API key.'}`
       };
     }
   }

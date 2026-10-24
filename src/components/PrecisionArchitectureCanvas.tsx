@@ -141,12 +141,106 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
     }
   }, [compiled, handleFitToScreen]);
 
-  // Mouse wheel zoom
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
-    setZoom((prev) => Math.max(0.3, Math.min(3.5, prev * zoomFactor)));
+  // Focal Center Zoom for UI Buttons (+ / -)
+  const handleZoomBy = (factor: number) => {
+    if (!containerRef.current) return;
+    const { clientWidth, clientHeight } = containerRef.current;
+    const centerX = clientWidth / 2;
+    const centerY = clientHeight / 2;
+
+    setZoom((prevZoom) => {
+      const nextZoom = Math.max(0.15, Math.min(4.0, prevZoom * factor));
+      if (nextZoom === prevZoom) return prevZoom;
+
+      setPan((prevPan) => ({
+        x: centerX - (centerX - prevPan.x) * (nextZoom / prevZoom),
+        y: centerY - (centerY - prevPan.y) * (nextZoom / prevZoom)
+      }));
+
+      return nextZoom;
+    });
   };
+
+  // Native Non-Passive Wheel & Trackpad Pinch-to-Zoom Listener
+  // IMPORTANT: React synthetic onWheel uses passive listeners by default, causing
+  // browser page zoom (Ctrl+Wheel / trackpad pinch) to bypass e.preventDefault().
+  // Using an explicit non-passive native listener guarantees ONLY the canvas zooms.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rect = container.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      // Trackpad pinch-to-zoom (dispatches wheel with ctrlKey: true) or Ctrl+MouseWheel
+      if (e.ctrlKey || e.metaKey) {
+        const zoomDelta = -e.deltaY * 0.01;
+        const factor = Math.exp(zoomDelta);
+
+        setZoom((prevZoom) => {
+          const nextZoom = Math.max(0.15, Math.min(4.0, prevZoom * factor));
+          if (nextZoom === prevZoom) return prevZoom;
+
+          setPan((prevPan) => ({
+            x: mouseX - (mouseX - prevPan.x) * (nextZoom / prevZoom),
+            y: mouseY - (mouseY - prevPan.y) * (nextZoom / prevZoom)
+          }));
+
+          return nextZoom;
+        });
+      } else if (e.shiftKey) {
+        // Shift + Wheel = Horizontal Pan
+        setPan((prevPan) => ({
+          x: prevPan.x - e.deltaY - e.deltaX,
+          y: prevPan.y
+        }));
+      } else if (Math.abs(e.deltaX) > 1 && Math.abs(e.deltaY) < 10) {
+        // Two-finger horizontal trackpad swipe
+        setPan((prevPan) => ({
+          x: prevPan.x - e.deltaX,
+          y: prevPan.y
+        }));
+      } else {
+        // Standard mouse wheel: Smooth focal zoom into the cursor location
+        const factor = e.deltaY < 0 ? 1.1 : 0.9;
+
+        setZoom((prevZoom) => {
+          const nextZoom = Math.max(0.15, Math.min(4.0, prevZoom * factor));
+          if (nextZoom === prevZoom) return prevZoom;
+
+          setPan((prevPan) => ({
+            x: mouseX - (mouseX - prevPan.x) * (nextZoom / prevZoom),
+            y: mouseY - (mouseY - prevPan.y) * (nextZoom / prevZoom)
+          }));
+
+          return nextZoom;
+        });
+      }
+    };
+
+    container.addEventListener('wheel', onNativeWheel, { passive: false });
+
+    // Global guard: If user scrolls with Ctrl over the canvas container, block browser page zoom
+    const onWindowWheelGuard = (e: WheelEvent) => {
+      if (e.ctrlKey) {
+        const target = e.target as HTMLElement | null;
+        if (target && container.contains(target)) {
+          e.preventDefault();
+        }
+      }
+    };
+    window.addEventListener('wheel', onWindowWheelGuard, { passive: false });
+
+    return () => {
+      container.removeEventListener('wheel', onNativeWheel);
+      window.removeEventListener('wheel', onWindowWheelGuard);
+    };
+  }, []);
 
   // Canvas Pan Handlers
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -378,7 +472,6 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
   return (
     <div
       ref={containerRef}
-      onWheel={handleWheel}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -506,7 +599,7 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
 
           {/* Zoom controls */}
           <button
-            onClick={() => setZoom((z) => Math.min(4.0, z * 1.2))}
+            onClick={() => handleZoomBy(1.2)}
             className="p-1.5 rounded-lg text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
             title="Zoom In"
           >
@@ -516,7 +609,7 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
             {Math.round(zoom * 100)}%
           </span>
           <button
-            onClick={() => setZoom((z) => Math.max(0.15, z / 1.2))}
+            onClick={() => handleZoomBy(1 / 1.2)}
             className="p-1.5 rounded-lg text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
             title="Zoom Out"
           >

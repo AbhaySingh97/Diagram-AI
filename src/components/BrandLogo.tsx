@@ -9,76 +9,86 @@ interface BrandLogoProps {
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 'md',
   showText = true,
-  animated = true
+  animated = false
 }) => {
   const sizeMap = {
-    sm: { icon: 'w-7 h-7', text: 'text-sm', sub: 'text-[8.5px]' },
-    md: { icon: 'w-10 h-10', text: 'text-lg', sub: 'text-[10px]' },
-    lg: { icon: 'w-14 h-14', text: 'text-2xl', sub: 'text-xs' },
-    xl: { icon: 'w-20 h-20', text: 'text-4xl', sub: 'text-sm' }
+    sm: { icon: 'w-6 h-6', text: 'text-[13px]', sub: 'text-[9.5px]' },
+    md: { icon: 'w-8 h-8', text: 'text-base', sub: 'text-[11px]' },
+    lg: { icon: 'w-11 h-11', text: 'text-xl', sub: 'text-xs' },
+    xl: { icon: 'w-16 h-16', text: 'text-3xl', sub: 'text-sm' }
   };
 
   const s = sizeMap[size];
 
   return (
-    <div className="flex items-center gap-2.5 select-none shrink-0">
-      {/* 3D Holographic Isometric Icon */}
+    <div className="flex items-center gap-2 select-none shrink-0 group">
+      {/* Precision Geometric Architectural Glyph */}
       <div className={`relative ${s.icon} shrink-0 flex items-center justify-center`}>
-        {/* Ambient Glow */}
-        <div className={`absolute inset-0 rounded-2xl bg-gradient-to-tr from-indigo-600 via-violet-500 to-cyan-400 opacity-80 blur-lg ${animated ? 'animate-pulse' : ''}`} />
-        
-        {/* Core Glass Shield */}
-        <div className="relative w-full h-full rounded-2xl bg-[#080d1a] border border-slate-300/80 dark:border-white/20 shadow-md flex items-center justify-center overflow-hidden">
-          <svg viewBox="0 0 100 100" className="w-[85%] h-[85%]" fill="none" xmlns="http://www.w3.org/2000/svg">
+        {/* Subtle Ambient Glow */}
+        {animated && (
+          <div className="absolute inset-0 rounded-lg bg-gradient-to-br from-blue-500/20 to-indigo-500/20 blur-sm pointer-events-none" />
+        )}
+
+        {/* Clean Logo Container */}
+        <div className="relative w-full h-full rounded-lg bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 border border-slate-700/60 dark:border-zinc-700/60 shadow-xs flex items-center justify-center overflow-hidden transition-transform duration-200 group-hover:scale-105">
+          <svg
+            viewBox="0 0 32 32"
+            className="w-[72%] h-[72%]"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
             <defs>
-              <linearGradient id="neonGradient1" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#06b6d4" />
+              <linearGradient id="brandGrad" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#38bdf8" />
                 <stop offset="50%" stopColor="#6366f1" />
-                <stop offset="100%" stopColor="#ec4899" />
+                <stop offset="100%" stopColor="#a855f7" />
               </linearGradient>
-              <linearGradient id="neonGradient2" x1="100%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#3b82f6" />
-                <stop offset="100%" stopColor="#10b981" />
-              </linearGradient>
-              <filter id="glowFilter" x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="3" result="blur" />
-                <feComposite in="SourceGraphic" in2="blur" operator="over" />
-              </filter>
             </defs>
 
-            {/* Neural Connection Tracks */}
-            <path d="M25 35 L50 20 L75 35 L75 65 L50 80 L25 65 Z" stroke="url(#neonGradient1)" strokeWidth="3" fill="none" opacity="0.4" />
-            <path d="M50 20 L50 50 L25 65" stroke="url(#neonGradient1)" strokeWidth="3" fill="none" />
-            <path d="M50 50 L75 65" stroke="url(#neonGradient2)" strokeWidth="3" fill="none" />
+            {/* Architectural Isometric Graph Shape */}
+            <path
+              d="M16 4L27 10.5V21.5L16 28L5 21.5V10.5L16 4Z"
+              stroke="url(#brandGrad)"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+              opacity="0.9"
+            />
+            <path
+              d="M16 16L27 10.5M16 16V28M16 16L5 10.5"
+              stroke="url(#brandGrad)"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+              opacity="0.7"
+            />
 
-            {/* Glowing Central Processing Core */}
-            <circle cx="50" cy="50" r="10" fill="url(#neonGradient1)" filter="url(#glowFilter)" />
-            <circle cx="50" cy="50" r="4" fill="#ffffff" />
-
-            {/* Satellite Nodes */}
-            <circle cx="50" cy="20" r="5" fill="#06b6d4" filter="url(#glowFilter)" />
-            <circle cx="75" cy="35" r="5" fill="#8b5cf6" filter="url(#glowFilter)" />
-            <circle cx="75" cy="65" r="5" fill="#ec4899" filter="url(#glowFilter)" />
-            <circle cx="50" cy="80" r="5" fill="#3b82f6" filter="url(#glowFilter)" />
-            <circle cx="25" cy="65" r="5" fill="#10b981" filter="url(#glowFilter)" />
-            <circle cx="25" cy="35" r="5" fill="#06b6d4" filter="url(#glowFilter)" />
+            {/* Central Node Hub */}
+            <circle cx="16" cy="16" r="2.5" fill="#38bdf8" />
+            <circle cx="16" cy="4" r="1.5" fill="#a855f7" />
+            <circle cx="27" cy="10.5" r="1.5" fill="#6366f1" />
+            <circle cx="27" cy="21.5" r="1.5" fill="#a855f7" />
+            <circle cx="16" cy="28" r="1.5" fill="#38bdf8" />
+            <circle cx="5" cy="21.5" r="1.5" fill="#6366f1" />
+            <circle cx="5" cy="10.5" r="1.5" fill="#38bdf8" />
           </svg>
         </div>
       </div>
 
       {/* Brand Typography */}
       {showText && (
-        <div className="flex flex-col min-w-0 shrink-0 justify-center">
-          <div className="flex items-center gap-1.5 leading-none">
-            <span className={`${s.text} font-black tracking-tight text-slate-900 dark:text-white font-sans transition-colors`}>
+        <div className="flex flex-col min-w-0 shrink-0 justify-center leading-tight">
+          <div className="flex items-center gap-1">
+            <span className={`${s.text} font-bold tracking-tight text-slate-900 dark:text-[#f5f5f7] font-sans antialiased`}>
               Diagram
             </span>
-            <span className={`${s.text} font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-cyan-500 via-indigo-600 to-violet-600 dark:from-cyan-400 dark:via-indigo-400 dark:to-violet-400`}>
+            <span className={`${s.text} font-bold tracking-tight bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500 bg-clip-text text-transparent font-sans antialiased`}>
               AI
             </span>
+            <span className="hidden sm:inline-flex items-center ml-1 px-1.5 py-0.2 rounded text-[9px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+              Studio
+            </span>
           </div>
-          <span className={`${s.sub} font-mono uppercase tracking-wider text-indigo-600 dark:text-indigo-400 font-bold whitespace-nowrap leading-none mt-0.5`}>
-            Neural Architecture Studio
+          <span className={`${s.sub} text-slate-400 dark:text-zinc-400 font-medium tracking-normal hidden md:inline leading-none mt-0.5`}>
+            Precision Architecture Engine
           </span>
         </div>
       )}
