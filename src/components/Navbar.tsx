@@ -23,7 +23,9 @@ import {
   ShieldAlert,
   Terminal,
   Camera,
-  Maximize2
+  Maximize2,
+  GitCompare,
+  Users
 } from 'lucide-react';
 import type { LLMConfig, AppUpdateInfo, PlanType } from '../types';
 import type { User } from 'firebase/auth';
@@ -63,6 +65,8 @@ interface NavbarProps {
   onOpenThreatModeling?: () => void;
   onOpenVectorStudio?: () => void;
   onOpenWhiteboardRectifier?: () => void;
+  onOpenDiff?: () => void;
+  collaborators?: Array<{ id: string; name: string; color: string; avatar?: string }>;
   onApplyPrecisionLayout?: (algorithm: 'layered' | 'orthogonal' | 'mrtree' | 'academic') => void;
   onApplyPalette?: (palette: any) => void;
   onImportFile?: (file: File) => void;
@@ -97,6 +101,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenThreatModeling,
   onOpenVectorStudio,
   onOpenWhiteboardRectifier,
+  onOpenDiff,
+  collaborators = [],
   onApplyPrecisionLayout,
   onImportFile,
   onRenameTitle,
@@ -707,6 +713,23 @@ export const Navbar: React.FC<NavbarProps> = ({
                 Advanced Tools
               </div>
 
+              {/* Architecture Diff Review */}
+              {onOpenDiff && (
+                <button
+                  onClick={() => {
+                    setIsExportOpen(false);
+                    onOpenDiff();
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-slate-700 dark:text-[#f5f5f7] transition text-left"
+                >
+                  <div className="flex items-center space-x-2">
+                    <GitCompare className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Visual Architecture Diff</span>
+                  </div>
+                  <span className="text-[9px] font-mono text-emerald-500 font-bold">Git Audit</span>
+                </button>
+              )}
+
               {/* Import Text / Code (Mermaid, PlantUML, DOT) */}
               {onOpenMermaidImport && (
                 <button
@@ -833,6 +856,32 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   </div>
                 </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Live Multiplayer Collaborators Badge */}
+        {collaborators.length > 0 && (
+          <div className="flex items-center -space-x-1.5 px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/40 rounded-full border border-emerald-200 dark:border-emerald-800/40" title={`${collaborators.length} collaborator(s) online`}>
+            <div className="flex items-center space-x-1 mr-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <Users className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping inline-block" />
+              <span className="hidden md:inline">{collaborators.length} live</span>
+            </div>
+            {collaborators.slice(0, 3).map((collab) => (
+              <div
+                key={collab.id}
+                className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white border-2 border-white dark:border-[#18181b] shadow-xs"
+                style={{ backgroundColor: collab.color }}
+                title={collab.name}
+              >
+                {collab.name.charAt(0).toUpperCase()}
+              </div>
+            ))}
+            {collaborators.length > 3 && (
+              <div className="w-5 h-5 rounded-full bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-white flex items-center justify-center text-[9px] font-bold border-2 border-white dark:border-[#18181b]">
+                +{collaborators.length - 3}
               </div>
             )}
           </div>

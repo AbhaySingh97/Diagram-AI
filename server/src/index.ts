@@ -1,8 +1,11 @@
 import express, { Request, Response, NextFunction } from 'express';
+import http from 'http';
+import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env';
 import { rateLimiter } from './middleware/rateLimitMiddleware';
+import { initSocketService } from './services/socketService';
 
 import authRoutes from './routes/authRoutes';
 import subscriptionRoutes from './routes/subscriptionRoutes';
@@ -104,10 +107,33 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   });
 });
 
+// HTTP Server & Socket.IO Setup
+const httpServer = http.createServer(app);
+
+const io = new SocketIOServer(httpServer, {
+  cors: {
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin) || origin.endsWith('.vercel.app') || origin.endsWith('.pages.dev')) {
+        return callback(null, true);
+      }
+      if (process.env.NODE_ENV !== 'production') {
+        return callback(null, true);
+      }
+      return callback(new Error('CORS blocked.'));
+    },
+    credentials: true
+  }
+});
+
+initSocketService(io);
+
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(env.PORT, () => {
+  httpServer.listen(env.PORT, () => {
     console.log(`🚀 Diagram AI Enterprise Backend running on http://localhost:${env.PORT}`);
+    console.log(`⚡ WebSocket Multiplayer Service active on ws://localhost:${env.PORT}`);
   });
 }
 
+export { httpServer, io };
 export default app;

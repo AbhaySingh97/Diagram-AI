@@ -19,5 +19,14 @@ export const env = {
   RAZORPAY_PLAN_ENGINEER_ID: process.env.RAZORPAY_PLAN_ENGINEER_ID || 'plan_engineer_99_inr',
   RAZORPAY_PLAN_PREMIUM_ID: process.env.RAZORPAY_PLAN_PREMIUM_ID || 'plan_premium_149_inr',
   
-  CORS_ORIGIN: process.env.CORS_ORIGIN || '*'
+  CORS_ORIGIN: process.env.CORS_ORIGIN || '*',
+
+  // Outbound SMTP & Transactional Email
+  SMTP_HOST: process.env.SMTP_HOST || '',
+  SMTP_PORT: parseInt(process.env.SMTP_PORT || '587', 10),
+  SMTP_SECURE: process.env.SMTP_SECURE === 'true',
+  SMTP_USER: process.env.SMTP_USER || '',
+  SMTP_PASS: process.env.SMTP_PASS || '',
+  SMTP_FROM: process.env.SMTP_FROM || 'Diagram AI Platform <no-reply@diagramai.dev>',
+  APP_URL: process.env.APP_URL || 'http://localhost:5173'
 };

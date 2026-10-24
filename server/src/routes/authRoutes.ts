@@ -8,6 +8,7 @@ import { evaluateUserEntitlement } from '../services/entitlementService';
 import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
 import { logRequestAudit } from '../services/auditService';
 import { authRateLimiter } from '../middleware/rateLimitMiddleware';
+import { sendWelcomeTrialEmail, sendPasswordResetEmail } from '../services/emailService';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -93,6 +94,13 @@ router.post('/register', authRateLimiter, async (req: Request, res: Response) =>
       user.id,
       { email: user.email, plan: 'TRIAL', trialExpiresAt }
     );
+
+    // Dispatch welcome email asynchronously without blocking HTTP response
+    sendWelcomeTrialEmail({
+      to: user.email,
+      name: user.name,
+      trialExpiresAt
+    }).catch(err => console.error('[AuthRoutes] Welcome email error:', err));
 
     return res.status(201).json({
       message: 'Registration successful! 24-hour Free Trial activated.',
@@ -494,6 +502,13 @@ router.post('/forgot-password', authRateLimiter, async (req: Request, res: Respo
       user.id,
       { email: user.email }
     );
+
+    // Dispatch password reset email with secure token link
+    sendPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      resetToken
+    }).catch(err => console.error('[AuthRoutes] Password reset email error:', err));
 
     const isTest = process.env.NODE_ENV === 'test';
 

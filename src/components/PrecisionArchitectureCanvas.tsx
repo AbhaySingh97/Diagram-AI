@@ -25,6 +25,15 @@ import {
   type CompiledNode
 } from '../services/architectureGraphEngine';
 import { exportDiagramToSvg, downloadSvgFile } from '../services/vectorExporter';
+import { ArchitectureStencilPalette, type ArchitectureStencil } from './ArchitectureStencilPalette';
+
+export interface CollaboratorCursor {
+  id: string;
+  name: string;
+  color: string;
+  x: number;
+  y: number;
+}
 
 interface PrecisionArchitectureCanvasProps {
   xml: string;
@@ -32,6 +41,8 @@ interface PrecisionArchitectureCanvasProps {
   isDark?: boolean;
   onXmlUpdated?: (newXml: string) => void;
   onSwitchToDrawio?: () => void;
+  collaboratorCursors?: CollaboratorCursor[];
+  onCursorMove?: (x: number, y: number) => void;
 }
 
 // Built-in starter templates for immediate exploration
@@ -50,11 +61,14 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
   xml,
   diagramTitle = 'System Architecture',
   isDark = false,
-  onXmlUpdated: _onXmlUpdated,
-  onSwitchToDrawio
+  onXmlUpdated,
+  onSwitchToDrawio,
+  collaboratorCursors = [],
+  onCursorMove
 }) => {
   const [compiled, setCompiled] = useState<CompiledArchitecture | null>(null);
   const [isCompiling, setIsCompiling] = useState(false);
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 40, y: 40 });
   const [isDragging, setIsDragging] = useState(false);
@@ -150,10 +164,66 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
         y: e.clientY - dragStart.y
       });
     }
+    if (onCursorMove && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const diagX = Math.round((e.clientX - rect.left - pan.x) / zoom);
+      const diagY = Math.round((e.clientY - rect.top - pan.y) / zoom);
+      onCursorMove(diagX, diagY);
+    }
   };
 
   const handleMouseUp = () => {
     setIsDragging(false);
+  };
+
+  // Stencil Palette Node & Edge Injection
+  const injectStencilIntoXml = (stencil: ArchitectureStencil, dropCoords?: { x: number; y: number }) => {
+    const targetX = dropCoords ? Math.round(dropCoords.x) : Math.round(((containerRef.current?.clientWidth || 800) / 2 - pan.x) / zoom);
+    const targetY = dropCoords ? Math.round(dropCoords.y) : Math.round(((containerRef.current?.clientHeight || 600) / 2 - pan.y) / zoom);
+    const nodeId = `node_${Date.now()}`;
+
+    let currentWorkingXml = xml;
+    if (!currentWorkingXml || !currentWorkingXml.includes('<root>')) {
+      currentWorkingXml = `<mxfile host="app.diagrams.net"><diagram id="diag" name="System Architecture"><mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1"><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>`;
+    }
+
+    const newNodeXml = `<mxCell id="${nodeId}" value="${stencil.name}" style="${stencil.style}" vertex="1" parent="1"><mxGeometry x="${targetX}" y="${targetY}" width="${stencil.defaultWidth}" height="${stencil.defaultHeight}" as="geometry"/></mxCell>`;
+
+    let newEdgeXml = '';
+    if (selectedNodeId) {
+      const edgeId = `edge_${Date.now()}`;
+      newEdgeXml = `<mxCell id="${edgeId}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#0284c7;strokeWidth=2;" edge="1" parent="1" source="${selectedNodeId}" target="${nodeId}"><mxGeometry relative="1" as="geometry"/></mxCell>`;
+    }
+
+    const rootCloseIdx = currentWorkingXml.lastIndexOf('</root>');
+    if (rootCloseIdx !== -1) {
+      const updatedXml = currentWorkingXml.slice(0, rootCloseIdx) + newNodeXml + newEdgeXml + currentWorkingXml.slice(rootCloseIdx);
+      onXmlUpdated?.(updatedXml);
+      setSelectedNodeId(nodeId);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const data = e.dataTransfer.getData('application/json');
+    if (!data) return;
+    try {
+      const stencil: ArchitectureStencil = JSON.parse(data);
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const screenX = e.clientX - rect.left;
+      const screenY = e.clientY - rect.top;
+      const diagramX = (screenX - pan.x) / zoom;
+      const diagramY = (screenY - pan.y) / zoom;
+      injectStencilIntoXml(stencil, { x: diagramX, y: diagramY });
+    } catch (err) {
+      console.error('Failed to parse dropped stencil:', err);
+    }
   };
 
   // Identify connected nodes & routes for dependency tracing
@@ -312,6 +382,8 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
       className={`relative w-full h-full overflow-hidden select-none cursor-grab active:cursor-grabbing transition-colors ${
         isDark ? 'bg-[#09090b] text-zinc-100' : 'bg-slate-50 text-slate-800'
       }`}
@@ -872,6 +944,44 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
                 </g>
               );
             })}
+
+            {/* Live Multiplayer Collaborator Cursors */}
+            {collaboratorCursors && collaboratorCursors.map((cursor) => (
+              <g
+                key={cursor.id}
+                transform={`translate(${cursor.x}, ${cursor.y})`}
+                className="pointer-events-none transition-transform duration-75"
+              >
+                <path
+                  d="M0,0 L0,16 L4.5,12 L9,20 L12,18 L7.5,10.5 L13,10.5 Z"
+                  fill={cursor.color}
+                  stroke="#ffffff"
+                  strokeWidth="1.5"
+                />
+                <g transform="translate(14, 14)">
+                  <rect
+                    rx="4"
+                    ry="4"
+                    x="0"
+                    y="-12"
+                    width={cursor.name.length * 7 + 14}
+                    height="18"
+                    fill={cursor.color}
+                    opacity="0.95"
+                  />
+                  <text
+                    x="7"
+                    y="1"
+                    fill="#ffffff"
+                    fontSize="10"
+                    fontWeight="bold"
+                    fontFamily="sans-serif"
+                  >
+                    {cursor.name}
+                  </text>
+                </g>
+              </g>
+            ))}
           </svg>
         )}
       </div>
@@ -892,7 +1002,7 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
               <button
-                onClick={() => _onXmlUpdated?.(STARTER_TEMPLATES[0].xml)}
+                onClick={() => onXmlUpdated?.(STARTER_TEMPLATES[0].xml)}
                 className="p-3.5 rounded-2xl bg-slate-50 hover:bg-cyan-500/5 dark:bg-zinc-800/60 dark:hover:bg-cyan-500/10 border border-slate-200 dark:border-zinc-700/80 hover:border-cyan-500/40 transition group"
               >
                 <div className="flex items-center gap-2 mb-1 font-semibold text-xs text-slate-800 dark:text-zinc-200 group-hover:text-cyan-500 transition">
@@ -905,7 +1015,7 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
               </button>
 
               <button
-                onClick={() => _onXmlUpdated?.(STARTER_TEMPLATES[1].xml)}
+                onClick={() => onXmlUpdated?.(STARTER_TEMPLATES[1].xml)}
                 className="p-3.5 rounded-2xl bg-slate-50 hover:bg-rose-500/5 dark:bg-zinc-800/60 dark:hover:bg-rose-500/10 border border-slate-200 dark:border-zinc-700/80 hover:border-rose-500/40 transition group"
               >
                 <div className="flex items-center gap-2 mb-1 font-semibold text-xs text-slate-800 dark:text-zinc-200 group-hover:text-rose-500 transition">
@@ -953,6 +1063,13 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
           </button>
         </div>
       )}
+
+      {/* Interactive Stencil Palette Dock */}
+      <ArchitectureStencilPalette
+        isOpen={isPaletteOpen}
+        onToggle={() => setIsPaletteOpen((prev) => !prev)}
+        onAddStencil={(stencil) => injectStencilIntoXml(stencil)}
+      />
     </div>
   );
 };

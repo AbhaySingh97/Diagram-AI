@@ -18,7 +18,8 @@ import {
   ShieldAlert,
   Terminal,
   Camera,
-  Maximize2
+  Maximize2,
+  GitCompare
 } from 'lucide-react';
 import type { ColorPalette } from '../types';
 import { SAMPLE_TEMPLATES } from '../services/sampleDiagrams';
@@ -43,6 +44,7 @@ interface CommandPaletteModalProps {
   onOpenThreatModeling?: () => void;
   onOpenVectorStudio?: () => void;
   onOpenWhiteboardRectifier?: () => void;
+  onOpenDiff?: () => void;
   onApplyPrecisionLayout?: (algorithm: 'layered' | 'orthogonal' | 'mrtree' | 'academic') => void;
   onOpenExternal: () => void;
   onApplyPalette?: (palette: ColorPalette) => void;
@@ -80,6 +82,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   onOpenThreatModeling,
   onOpenVectorStudio,
   onOpenWhiteboardRectifier,
+  onOpenDiff,
   onApplyPrecisionLayout,
   onOpenExternal,
   onApplyPalette,
@@ -187,6 +190,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       category: 'Enterprise',
       icon: <Camera className="w-4 h-4 text-violet-500" />,
       action: () => { onOpenWhiteboardRectifier?.(); onClose(); }
+    },
+    {
+      id: 'architecture-diff',
+      title: '🔀 Visual Architecture Diff & Git-Style Drift Audit',
+      category: 'Enterprise',
+      icon: <GitCompare className="w-4 h-4 text-emerald-500" />,
+      action: () => { onOpenDiff?.(); onClose(); }
     },
     {
       id: 'dl-drawio',

@@ -20,6 +20,7 @@ import { MermaidImportModal } from './components/MermaidImportModal';
 import { LivingSimulatorModal } from './components/LivingSimulatorModal';
 import { IacExportModal } from './components/IacExportModal';
 import { SecurityThreatModal } from './components/SecurityThreatModal';
+import { ArchitectureDiffModal } from './components/ArchitectureDiffModal';
 import { VectorCanvasModal } from './components/VectorCanvasModal';
 import { WhiteboardUploadModal } from './components/WhiteboardUploadModal';
 import { AuthModal, type AuthModalMode } from './components/AuthModal';
@@ -51,6 +52,7 @@ import {
 import { decodeDiagramFromUrl, clearDiagramFromUrl } from './services/shareService';
 import { buildDocumentToDiagramPrompt } from './services/promptTemplates';
 import type { ParsedDocument, DiagramIntent } from './services/documentParser';
+import { multiplayerClient, type CollaboratorPeer } from './services/socketClient';
 import { PanelRightOpen, Undo2, Redo2 } from 'lucide-react';
 
 const DEFAULT_CONFIG: LLMConfig = {
@@ -319,11 +321,16 @@ export function App() {
   const [isThreatModalOpen, setIsThreatModalOpen] = useState(false);
   const [isVectorStudioOpen, setIsVectorStudioOpen] = useState(false);
   const [isWhiteboardModalOpen, setIsWhiteboardModalOpen] = useState(false);
+  const [isDiffModalOpen, setIsDiffModalOpen] = useState(false);
+  const [diffBaselineXml, setDiffBaselineXml] = useState<string>('');
+  const [diffProposedXml, setDiffProposedXml] = useState<string>('');
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signin');
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [accountModalTab, setAccountModalTab] = useState<AccountTab>('profile');
   const [userEntitlement, setUserEntitlement] = useState<UserEntitlementRecord | null>(null);
+  const [collaborators, setCollaborators] = useState<CollaboratorPeer[]>([]);
+  const [collaboratorCursors, setCollaboratorCursors] = useState<Map<string, { id: string; name: string; color: string; x: number; y: number }>>(new Map());
   const [lockedFeatureModal, setLockedFeatureModal] = useState<{
     isOpen: boolean;
     featureName: string;
@@ -417,6 +424,43 @@ export function App() {
     });
     return () => unsubscribe();
   }, [refreshBackendEntitlement]);
+
+  // Real-time Multiplayer WebSockets & Live Presence
+  useEffect(() => {
+    multiplayerClient.connect();
+    const sessionUser = user
+      ? { id: user.uid, name: user.displayName || user.email?.split('@')[0] || 'Architect', avatar: user.photoURL || undefined }
+      : { id: `guest-${Math.random().toString(36).substring(2, 7)}`, name: 'Guest Architect' };
+
+    const activeRoomId = (diagramTitle ? diagramTitle.trim().toLowerCase().replace(/\s+/g, '-') : 'global-architecture-room');
+    multiplayerClient.joinDiagram(activeRoomId, sessionUser);
+
+    const unsubPeers = multiplayerClient.onPeersChange((peers) => {
+      setCollaborators(peers);
+    });
+
+    const unsubCursors = multiplayerClient.onCursorChange((c) => {
+      setCollaboratorCursors((prev) => {
+        const next = new Map(prev);
+        next.set(c.socketId, { id: c.socketId, name: c.name, color: c.color, x: c.x, y: c.y });
+        return next;
+      });
+    });
+
+    const unsubBroadcast = multiplayerClient.onDiagramBroadcast((data) => {
+      if (data.xml && data.xml !== currentXml) {
+        setCurrentXml(data.xml);
+        setSyncStatus({ type: 'success', message: `${data.description}` });
+        setTimeout(() => setSyncStatus(null), 3000);
+      }
+    });
+
+    return () => {
+      unsubPeers();
+      unsubCursors();
+      unsubBroadcast();
+    };
+  }, [user, diagramTitle, currentXml]);
 
   // Sync to Cloud Storage helper (Available for all users & tiers)
   const syncToCloud = useCallback(async (xml: string, title?: string, promptText?: string) => {
@@ -669,6 +713,14 @@ export function App() {
     } catch (e) {
       console.error('Failed to save preferences to localStorage', e);
     }
+  };
+
+  const handleOpenDiffReview = (baseline?: string, proposed?: string) => {
+    const base = baseline || (historyStack.length > 1 ? historyStack[historyStack.length - 2].xml : currentXml);
+    const prop = proposed || currentXml;
+    setDiffBaselineXml(base);
+    setDiffProposedXml(prop);
+    setIsDiffModalOpen(true);
   };
 
   const handleSendMessage = async (prompt: string) => {
@@ -1265,6 +1317,7 @@ export function App() {
         config={config}
         historyCount={historyStack.length}
         user={user}
+        collaborators={collaborators}
         isSyncing={isSyncing}
         cloudDiagramCount={cloudDiagramCount}
         currentPlan={currentPlan}
@@ -1287,6 +1340,7 @@ export function App() {
         onOpenThreatModeling={() => setIsThreatModalOpen(true)}
         onOpenVectorStudio={() => setIsVectorStudioOpen(true)}
         onOpenWhiteboardRectifier={() => setIsWhiteboardModalOpen(true)}
+        onOpenDiff={() => handleOpenDiffReview()}
         onApplyPrecisionLayout={handleApplyPrecisionLayout}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenXmlEditor={() => setIsXmlEditorOpen(true)}
@@ -1346,8 +1400,11 @@ export function App() {
               isDark={isDark}
               onXmlUpdated={(updatedXml) => {
                 setCurrentXml(updatedXml);
+                multiplayerClient.broadcastDiagramUpdate(updatedXml, 'Canvas architecture updated');
               }}
               onSwitchToDrawio={() => setCanvasMode('drawio')}
+              collaboratorCursors={Array.from(collaboratorCursors.values())}
+              onCursorMove={(x, y) => multiplayerClient.sendCursorMove(x, y)}
             />
           ) : (
             <DrawioViewer
@@ -1594,6 +1651,7 @@ export function App() {
         onOpenThreatModeling={() => setIsThreatModalOpen(true)}
         onOpenVectorStudio={() => setIsVectorStudioOpen(true)}
         onOpenWhiteboardRectifier={() => setIsWhiteboardModalOpen(true)}
+        onOpenDiff={() => handleOpenDiffReview()}
         onApplyPrecisionLayout={handleApplyPrecisionLayout}
         onOpenExternal={() => {
           if (currentPlan === 'TRIAL' || currentPlan === 'TRIAL_EXPIRED') {
@@ -1649,6 +1707,25 @@ export function App() {
         onClose={() => setIsVectorStudioOpen(false)}
         currentXml={currentXml}
         diagramTitle={diagramTitle}
+      />
+
+      <ArchitectureDiffModal
+        isOpen={isDiffModalOpen}
+        onClose={() => setIsDiffModalOpen(false)}
+        baselineXml={diffBaselineXml || currentXml}
+        proposedXml={diffProposedXml || currentXml}
+        onApprove={(approvedXml) => {
+          const repaired = repairAndValidateXml(approvedXml);
+          setCurrentXml(repaired);
+          setLoadKey((k) => k + 1);
+          pushHistorySnapshot(repaired, 'Merged Architecture Diff', diagramTitle);
+          setIsDiffModalOpen(false);
+          setSyncStatus({ type: 'success', message: 'Architecture diff merged successfully!' });
+          setTimeout(() => setSyncStatus(null), 3000);
+        }}
+        onReject={() => {
+          setIsDiffModalOpen(false);
+        }}
       />
 
       {isWhiteboardModalOpen && (

@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
 import { logRequestAudit } from '../services/auditService';
+import { sendPaymentReceiptEmail } from '../services/emailService';
 import {
   createRazorpayOrder,
   verifyPaymentSignature,
@@ -274,6 +275,21 @@ router.post('/verify-subscription', authMiddleware, async (req: AuthRequest, res
         }
       })
     ]);
+
+    const subtotal = Math.round(amountInPaise / 1.18);
+    const gst18 = amountInPaise - subtotal;
+    const invNum = `INV-${razorpayPaymentId.substring(0, 8).toUpperCase()}`;
+
+    sendPaymentReceiptEmail({
+      to: req.user!.email,
+      invoiceNumber: invNum,
+      planName: targetPlan,
+      amountInr: (amountInPaise / 100).toFixed(2),
+      subtotalInr: (subtotal / 100).toFixed(2),
+      gstInr: (gst18 / 100).toFixed(2),
+      paymentId: razorpayPaymentId,
+      date: now
+    }).catch(err => console.error('[BillingRoutes] Receipt email error:', err));
 
     return res.json({
       success: true,
