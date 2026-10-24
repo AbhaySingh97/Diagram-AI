@@ -631,7 +631,9 @@ async function callOpenAICompatibleApi(
   triedModels: Set<string> = new Set()
 ): Promise<{ textResponse: string; xml: string | null }> {
   let url = config.baseUrl.trim();
-  if (!url.endsWith('/chat/completions')) {
+  if (config.provider === 'groq' || url.includes('groq.com')) {
+    url = 'https://api.groq.com/openai/v1/chat/completions';
+  } else if (!url.endsWith('/chat/completions')) {
     url = url.replace(/\/+$/, '');
     url = `${url}/chat/completions`;
   }
@@ -964,7 +966,9 @@ export async function testLLMConnection(config: LLMConfig): Promise<{ success: b
 
   if (config.provider === 'openrouter' || config.provider === 'lmstudio' || config.provider === 'ollama' || config.provider === 'openai' || config.provider === 'groq') {
     let url = config.baseUrl.trim();
-    if (!url.endsWith('/chat/completions')) {
+    if (config.provider === 'groq' || url.includes('groq.com')) {
+      url = 'https://api.groq.com/openai/v1/chat/completions';
+    } else if (!url.endsWith('/chat/completions')) {
       url = url.replace(/\/+$/, '') + '/chat/completions';
     }
 

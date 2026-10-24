@@ -88,7 +88,7 @@ export async function saveDiagramToCloud(
         {
           id: diagramId,
           title: diagram.title || 'Untitled Diagram',
-          xml: diagram.xml,
+          xml: diagram.xml || '',
           prompt: diagram.prompt || '',
           userId,
           updatedAt: now,
@@ -266,14 +266,24 @@ export async function saveChatHistoryToCloud(
 ): Promise<boolean> {
   if (!Array.isArray(messages) || messages.length === 0) return true;
 
-  const sanitized = messages.slice(-50).map((m) => ({
-    id: m.id,
-    role: m.role,
-    content: m.content,
-    timestamp: m.timestamp,
-    xmlSnippet: m.xmlSnippet || undefined,
-    status: m.status || undefined
-  }));
+  const sanitized = messages.slice(-50).map((m) => {
+    const clean: Record<string, any> = {
+      id: m.id || `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      role: m.role || 'user',
+      content: typeof m.content === 'string' ? m.content : '',
+      timestamp: typeof m.timestamp === 'number' ? m.timestamp : Date.now()
+    };
+    if (typeof m.xmlSnippet === 'string' && m.xmlSnippet.trim().length > 0) {
+      clean.xmlSnippet = m.xmlSnippet;
+    }
+    if (typeof m.status === 'string' && m.status.trim().length > 0) {
+      clean.status = m.status;
+    }
+    if (typeof m.errorMessage === 'string' && m.errorMessage.trim().length > 0) {
+      clean.errorMessage = m.errorMessage;
+    }
+    return clean;
+  });
 
   // Always update local storage
   try {
@@ -355,11 +365,11 @@ export async function saveDiagramHistoryToCloud(
   }
 
   const sanitized = history.slice(-30).map((h) => ({
-    id: h.id,
-    timestamp: h.timestamp,
-    title: h.title,
-    prompt: h.prompt,
-    xml: h.xml
+    id: h.id || `hist_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    timestamp: typeof h.timestamp === 'number' ? h.timestamp : Date.now(),
+    title: typeof h.title === 'string' ? h.title : 'Untitled',
+    prompt: typeof h.prompt === 'string' ? h.prompt : '',
+    xml: typeof h.xml === 'string' ? h.xml : ''
   }));
 
   try {

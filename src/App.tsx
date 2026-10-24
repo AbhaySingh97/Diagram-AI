@@ -75,6 +75,9 @@ export function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.provider === 'groq') {
+          if (!parsed.baseUrl || !parsed.baseUrl.includes('openai/v1')) {
+            parsed.baseUrl = 'https://api.groq.com/openai/v1';
+          }
           const isInvalid =
             !parsed.model ||
             parsed.model.includes('deepseek') ||

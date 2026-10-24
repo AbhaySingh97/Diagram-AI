@@ -36,7 +36,7 @@ class MultiplayerSocketClient {
   private broadcastListeners: Set<(data: DiagramBroadcastEvent) => void> = new Set();
   private lastCursorSent = 0;
 
-  public connect(url?: string): Socket {
+  public connect(url?: string): Socket | null {
     if (this.socket && this.socket.connected) {
       return this.socket;
     }
@@ -48,15 +48,37 @@ class MultiplayerSocketClient {
         ? 'http://localhost:5000'
         : window.location.origin);
 
-    this.socket = io(backendUrl, {
-      transports: ['websocket', 'polling'],
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1500,
-      withCredentials: true
-    });
+    // Guard against unconfigured or placeholder backend URLs
+    if (
+      !backendUrl ||
+      backendUrl.includes('your-backend-name') ||
+      backendUrl.includes('example.com') ||
+      backendUrl.includes('placeholder')
+    ) {
+      return null;
+    }
 
-    this.setupListeners();
-    return this.socket;
+    try {
+      this.socket = io(backendUrl, {
+        transports: ['websocket', 'polling'],
+        reconnectionAttempts: 1,
+        reconnectionDelay: 2000,
+        timeout: 4000,
+        withCredentials: true
+      });
+
+      this.socket.on('connect_error', () => {
+        if (this.socket) {
+          this.socket.disconnect();
+          this.socket = null;
+        }
+      });
+
+      this.setupListeners();
+      return this.socket;
+    } catch {
+      return null;
+    }
   }
 
   private setupListeners(): void {
