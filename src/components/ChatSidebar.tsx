@@ -173,8 +173,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const lastUserPrompt = messages.slice().reverse().find((m) => m.role === 'user')?.content;
-
   const formatMessageTime = (timestamp?: number) => {
     if (!timestamp) return '';
     try {
@@ -620,20 +618,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                       )}
                     </button>
 
-                    {/* Reconstruct / Build Again Button for assistant message with diagram */}
-                    {msg.role === 'assistant' && associatedUserPrompt && onReconstructDiagram && (
-                      <button
-                        type="button"
-                        onClick={() => onReconstructDiagram(associatedUserPrompt, msg.id)}
-                        disabled={isGenerating}
-                        className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-indigo-300 transition flex items-center gap-1 opacity-80 hover:opacity-100 disabled:opacity-50 cursor-pointer"
-                        title="Reconstruct diagram from scratch using this prompt"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 text-indigo-400" />
-                        <span className="text-[10px] hidden sm:inline">Build Again</span>
-                      </button>
-                    )}
-
                     {/* Undo To This Point Button */}
                     <button
                       type="button"
@@ -700,21 +684,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
       {/* Input Area */}
       <div className="p-3 border-t border-zinc-800 dark:border-[#27272a] bg-[#18181b] dark:bg-[#121214] shrink-0">
-        {/* Quick Reconstruct Banner (Allows 1-click re-run if not satisfied) */}
-        {lastUserPrompt && onReconstructDiagram && !isGenerating && messages.length > 0 && (
-          <div className="mb-2 flex items-center justify-between px-0.5">
-            <button
-              type="button"
-              onClick={() => onReconstructDiagram(lastUserPrompt)}
-              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-300 hover:text-white bg-zinc-800/80 hover:bg-indigo-950/70 border border-zinc-700/60 hover:border-indigo-500/50 px-2.5 py-1 rounded-full transition shadow-xs group cursor-pointer"
-              title={`Reconstruct diagram from scratch: "${lastUserPrompt.slice(0, 60)}..."`}
-            >
-              <RotateCcw className="w-3 h-3 text-indigo-400 group-hover:rotate-[-45deg] transition-transform" />
-              <span>Not satisfied? <strong className="text-indigo-300">Reconstruct diagram</strong></span>
-            </button>
-          </div>
-        )}
-
         {/* Floating Input Box */}
         <form
           onSubmit={handleSubmit}
