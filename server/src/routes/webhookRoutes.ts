@@ -12,10 +12,10 @@ router.post('/razorpay', async (req: Request, res: Response) => {
     const signature = req.headers['x-razorpay-signature'] as string;
     const rawBody = (req as any).rawBody || JSON.stringify(req.body);
 
-    // 1. Webhook Signature Verification
-    if (signature && !verifyWebhookSignature(rawBody, signature)) {
-      console.warn('Razorpay Webhook Signature Verification Failed!');
-      return res.status(400).json({ error: 'INVALID_SIGNATURE', message: 'Webhook signature verification failed.' });
+    // 1. Webhook Signature Verification (Strict Mandatory Check)
+    if (!signature || !verifyWebhookSignature(rawBody, signature)) {
+      console.warn('Razorpay Webhook Signature Verification Failed or Missing!');
+      return res.status(400).json({ error: 'INVALID_SIGNATURE', message: 'Valid webhook signature required.' });
     }
 
     const payload = req.body;

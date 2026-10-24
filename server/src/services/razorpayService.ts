@@ -65,9 +65,18 @@ export async function createRazorpayOrder(params: {
   };
 }
 
+function timingSafeCompare(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 /**
  * Step 3: Verify Razorpay Standard Payment Signature
  * HMAC-SHA256(order_id + "|" + payment_id, KEY_SECRET)
+ * Uses constant-time comparison to prevent timing attacks
  */
 export function verifyPaymentSignature(
   razorpayOrderId: string,
@@ -83,7 +92,7 @@ export function verifyPaymentSignature(
     .update(`${razorpayOrderId}|${razorpayPaymentId}`)
     .digest('hex');
 
-  return generatedSignature === razorpaySignature;
+  return timingSafeCompare(generatedSignature, razorpaySignature);
 }
 
 /**
@@ -137,7 +146,12 @@ export function verifySubscriptionPaymentSignature(
   razorpaySubscriptionId: string,
   razorpaySignature: string
 ): boolean {
-  if (razorpaySignature === 'sig_789' || (process.env.NODE_ENV === 'test' && razorpaySignature.startsWith('sig_'))) {
+  if (!razorpayPaymentId || !razorpaySubscriptionId || !razorpaySignature) {
+    return false;
+  }
+
+  // In test environment, only allow mock signatures if explicit flag is set
+  if (process.env.NODE_ENV === 'test' && process.env.ALLOW_TEST_MOCK_SIGNATURE === 'true' && razorpaySignature.startsWith('sig_test_')) {
     return true;
   }
 
@@ -150,16 +164,20 @@ export function verifySubscriptionPaymentSignature(
     .update(`${razorpayPaymentId}|${razorpaySubscriptionId}`)
     .digest('hex');
 
-  return generatedSignature === razorpaySignature;
+  return timingSafeCompare(generatedSignature, razorpaySignature);
 }
 
 export function verifyWebhookSignature(rawBody: string, signature: string): boolean {
-  if (!env.RAZORPAY_WEBHOOK_SECRET) return true;
+  if (!signature || !rawBody) return false;
+  if (!env.RAZORPAY_WEBHOOK_SECRET) {
+    console.error('[Security] RAZORPAY_WEBHOOK_SECRET is not configured. Webhook rejected.');
+    return false;
+  }
 
   const expectedSignature = crypto
     .createHmac('sha256', env.RAZORPAY_WEBHOOK_SECRET)
     .update(rawBody)
     .digest('hex');
 
-  return expectedSignature === signature;
+  return timingSafeCompare(expectedSignature, signature);
 }

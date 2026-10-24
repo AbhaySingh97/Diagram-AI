@@ -22,7 +22,33 @@ const app = express();
 
 // Security & Rate Limiting Middleware
 app.use(helmet());
-app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://localhost:4000',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:3000'
+];
+if (env.CORS_ORIGIN && env.CORS_ORIGIN !== '*') {
+  allowedOrigins.push(env.CORS_ORIGIN);
+}
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin) || origin.endsWith('.vercel.app') || origin.endsWith('.pages.dev')) {
+        return callback(null, true);
+      }
+      if (process.env.NODE_ENV !== 'production') {
+        return callback(null, true);
+      }
+      return callback(new Error('CORS policy: Access blocked from unauthorized origin.'));
+    },
+    credentials: true
+  })
+);
 app.use(rateLimiter(60 * 1000, 120)); // 120 requests per minute per IP
 
 // Express Body Parser with rawBody capture for Webhook signature verification

@@ -133,8 +133,8 @@ export const AccountManagementModal: React.FC<AccountManagementModalProps> = ({
       setPasswordError('New passwords do not match.');
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordError('New password must be at least 6 characters.');
+    if (newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters.');
       return;
     }
 
@@ -350,7 +350,7 @@ export const AccountManagementModal: React.FC<AccountManagementModalProps> = ({
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">New Password (6+ chars)</label>
+                      <label className="text-[11px] font-medium text-slate-600 dark:text-zinc-400">New Password (8+ chars)</label>
                       <input
                         type="password"
                         required

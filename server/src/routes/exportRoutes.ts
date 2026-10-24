@@ -11,6 +11,14 @@ router.post('/drawio-xml', authMiddleware, requireFeature('export_enabled', 'BAS
     const { xml, title } = req.body;
     if (!xml) return res.status(400).json({ error: 'INVALID_INPUT', message: 'xml is required.' });
 
+    // XXE Attack Defense: Reject external entities, SYSTEM/PUBLIC identifiers
+    if (typeof xml === 'string' && (/<!ENTITY/i.test(xml) || /SYSTEM\s+["']/i.test(xml) || /PUBLIC\s+["']/i.test(xml))) {
+      return res.status(400).json({
+        error: 'SECURITY_VIOLATION',
+        message: 'Disallowed XML External Entity (XXE) or DTD definition detected.'
+      });
+    }
+
     await logRequestAudit(req, 'EXPORT_DRAWIO_XML', 'Diagram', null, { title });
 
     res.setHeader('Content-Type', 'application/xml');

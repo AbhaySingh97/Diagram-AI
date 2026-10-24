@@ -87,8 +87,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('Email and password are required.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters long.');
       return;
     }
     setIsLoading(true);
@@ -154,8 +154,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('Reset token and new password are required.');
       return;
     }
-    if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters long.');
+    if (newPassword.length < 8) {
+      setError('New password must be at least 8 characters long.');
       return;
     }
     setIsLoading(true);
@@ -413,7 +413,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
               <div className="space-y-1">
                 <label className="text-xs font-medium text-slate-700 dark:text-zinc-300">
-                  Password (min 6 characters)
+                  Password (min 8 characters)
                 </label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />

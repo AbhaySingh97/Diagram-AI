@@ -7,6 +7,7 @@ import { env } from '../config/env';
 import { evaluateUserEntitlement } from '../services/entitlementService';
 import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
 import { logRequestAudit } from '../services/auditService';
+import { authRateLimiter } from '../middleware/rateLimitMiddleware';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -14,13 +15,13 @@ const prisma = new PrismaClient();
 // ============================================================================
 // POST /auth/register - Email & Password Registration + 24-hr Free Trial
 // ============================================================================
-router.post('/register', async (req: Request, res: Response) => {
+router.post('/register', authRateLimiter, async (req: Request, res: Response) => {
   try {
     const { email, password, name } = req.body;
-    if (!email || !password || password.length < 6) {
+    if (!email || !password || password.length < 8) {
       return res.status(400).json({
         error: 'INVALID_INPUT',
-        message: 'Valid email and password (at least 6 characters) are required.'
+        message: 'Valid email and a secure password (at least 8 characters) are required.'
       });
     }
 
@@ -117,7 +118,7 @@ router.post('/register', async (req: Request, res: Response) => {
 // ============================================================================
 // POST /auth/login - Email & Password Sign In
 // ============================================================================
-router.post('/login', async (req: Request, res: Response) => {
+router.post('/login', authRateLimiter, async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -188,14 +189,46 @@ router.post('/login', async (req: Request, res: Response) => {
 // ============================================================================
 // POST /auth/google-sync - Google SSO Synchronization & Provisioning
 // ============================================================================
-router.post('/google-sync', async (req: Request, res: Response) => {
+router.post('/google-sync', authRateLimiter, async (req: Request, res: Response) => {
   try {
-    const { email, name, avatarUrl } = req.body;
+    const { email, name, avatarUrl, idToken } = req.body;
     if (!email) {
       return res.status(400).json({ error: 'INVALID_INPUT', message: 'Google account email required.' });
     }
 
     const normalizedEmail = email.toLowerCase().trim();
+
+    // Verify Google ID token in non-test mode to prevent arbitrary email impersonation
+    if (process.env.NODE_ENV !== 'test') {
+      if (!idToken) {
+        return res.status(401).json({
+          error: 'UNAUTHORIZED',
+          message: 'Valid Google ID Token is required for synchronization.'
+        });
+      }
+
+      try {
+        const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+        if (!verifyRes.ok) {
+          return res.status(401).json({
+            error: 'INVALID_TOKEN',
+            message: 'Google ID token verification failed or expired.'
+          });
+        }
+        const tokenInfo: any = await verifyRes.json();
+        if (tokenInfo.email?.toLowerCase().trim() !== normalizedEmail) {
+          return res.status(401).json({
+            error: 'IDENTITY_MISMATCH',
+            message: 'Token identity does not match claimed email address.'
+          });
+        }
+      } catch (verifyErr: any) {
+        return res.status(500).json({
+          error: 'VERIFICATION_UNAVAILABLE',
+          message: 'Unable to reach Google OAuth provider to verify identity.'
+        });
+      }
+    }
     let user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
       include: {
@@ -382,13 +415,13 @@ router.post('/update-profile', authMiddleware, async (req: AuthRequest, res: Res
 // ============================================================================
 // POST /auth/change-password - Change Account Password
 // ============================================================================
-router.post('/change-password', authMiddleware, async (req: AuthRequest, res: Response) => {
+router.post('/change-password', authMiddleware, authRateLimiter, async (req: AuthRequest, res: Response) => {
   try {
     const { oldPassword, newPassword } = req.body;
-    if (!oldPassword || !newPassword || newPassword.length < 6) {
+    if (!oldPassword || !newPassword || newPassword.length < 8) {
       return res.status(400).json({
         error: 'INVALID_INPUT',
-        message: 'Current password and a new password (min 6 characters) are required.'
+        message: 'Current password and a secure new password (min 8 characters) are required.'
       });
     }
 
@@ -426,7 +459,7 @@ router.post('/change-password', authMiddleware, async (req: AuthRequest, res: Re
 // ============================================================================
 // POST /auth/forgot-password - Request Password Reset Token
 // ============================================================================
-router.post('/forgot-password', async (req: Request, res: Response) => {
+router.post('/forgot-password', authRateLimiter, async (req: Request, res: Response) => {
   try {
     const { email } = req.body;
     if (!email) {
@@ -462,10 +495,12 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
       { email: user.email }
     );
 
+    const isTest = process.env.NODE_ENV === 'test';
+
     return res.json({
-      message: 'Password reset code generated. Use the token to reset your password.',
-      // We return resetToken in response for immediate testing / development workflow
-      resetToken
+      message: 'If an account exists with this email, password reset instructions have been generated.',
+      // Security: Do NOT leak reset token in production responses
+      ...(isTest ? { resetToken } : {})
     });
   } catch (err: any) {
     return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
@@ -475,13 +510,13 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
 // ============================================================================
 // POST /auth/reset-password - Reset Password using Token
 // ============================================================================
-router.post('/reset-password', async (req: Request, res: Response) => {
+router.post('/reset-password', authRateLimiter, async (req: Request, res: Response) => {
   try {
     const { email, token, newPassword } = req.body;
-    if (!email || !token || !newPassword || newPassword.length < 6) {
+    if (!email || !token || !newPassword || newPassword.length < 8) {
       return res.status(400).json({
         error: 'INVALID_INPUT',
-        message: 'Email, valid token, and new password (min 6 characters) are required.'
+        message: 'Email, valid token, and secure new password (min 8 characters) are required.'
       });
     }
 

@@ -111,8 +111,17 @@ async function runSecurityAndEntitlementTests() {
 
   // ── TEST 7: RAZORPAY SUBSCRIPTION SIGNATURE & WEBHOOK VERIFICATION ──
   test('Razorpay subscription payment signatures are verified with HMAC SHA256', () => {
-    const isMockValid = verifySubscriptionPaymentSignature('pay_123', 'sub_mock_456', 'sig_789');
-    assert.strictEqual(isMockValid, true);
+    // Generate valid HMAC SHA256 signature
+    const realSignature = require('crypto')
+      .createHmac('sha256', env.RAZORPAY_KEY_SECRET)
+      .update('pay_123|sub_mock_456')
+      .digest('hex');
+
+    const isRealSigValid = verifySubscriptionPaymentSignature('pay_123', 'sub_mock_456', realSignature);
+    assert.strictEqual(isRealSigValid, true);
+
+    const isTamperedInvalid = verifySubscriptionPaymentSignature('pay_123', 'sub_mock_456', 'sig_tampered_fake');
+    assert.strictEqual(isTamperedInvalid, false);
 
     const testPayload = '{"event":"subscription.charged"}';
     const secret = env.RAZORPAY_WEBHOOK_SECRET || 'mockWebhookSecretKeyabcde';
@@ -123,6 +132,9 @@ async function runSecurityAndEntitlementTests() {
 
     const isWebhookValid = verifyWebhookSignature(testPayload, validSignature);
     assert.strictEqual(isWebhookValid, true);
+
+    const isFakeWebhookInvalid = verifyWebhookSignature(testPayload, 'fake_webhook_sig');
+    assert.strictEqual(isFakeWebhookInvalid, false);
   });
 
   console.log('\n----------------------------------------------------');

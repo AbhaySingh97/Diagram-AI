@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import { PrismaClient } from '@prisma/client';
+import { env } from '../config/env';
 import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
 import { logRequestAudit } from '../services/auditService';
 import {
@@ -76,7 +78,18 @@ router.post('/verify-payment', async (req: Request, res: Response) => {
     const paymentId = req.body.razorpay_payment_id || req.body.razorpayPaymentId || req.body.payment_id;
     const signature = req.body.razorpay_signature || req.body.razorpaySignature || req.body.signature;
     const plan = req.body.plan;
-    const userId = req.body.userId;
+    let userId = req.body.userId;
+
+    // Cryptographic validation of caller identity if Bearer token present to prevent IDOR
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const payload = jwt.verify(authHeader.split(' ')[1], env.JWT_SECRET) as any;
+        if (payload && payload.id) {
+          userId = payload.id; // Override with authentic JWT identity
+        }
+      } catch {}
+    }
 
     if (!orderId || !paymentId || !signature) {
       return res.status(400).json({

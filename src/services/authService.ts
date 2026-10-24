@@ -240,6 +240,7 @@ export async function loginWithGoogle(): Promise<{ user: AppUser | null; error?:
 
     // Sync with backend SQLite database to obtain backend JWT & entitlement
     try {
+      const idToken = await fUser.getIdToken();
       const syncRes = await apiRequest<{
         user: any;
         accessToken: string;
@@ -247,6 +248,7 @@ export async function loginWithGoogle(): Promise<{ user: AppUser | null; error?:
       }>('/auth/google-sync', {
         method: 'POST',
         body: JSON.stringify({
+          idToken,
           email: fUser.email,
           name: fUser.displayName,
           avatarUrl: fUser.photoURL
