@@ -8,6 +8,7 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { getFirebaseDb } from './firebase';
+import { apiRequest, getStoredToken } from './apiClient';
 
 export type PlanType = 'TRIAL' | 'BASIC' | 'ENGINEER' | 'PREMIUM' | 'TRIAL_EXPIRED';
 
@@ -160,6 +161,39 @@ export function getEffectiveEntitlements(plan?: PlanType): PlanEntitlements {
 export async function resolveUserEntitlement(user: User | null): Promise<UserEntitlementRecord> {
   const now = Date.now();
   const TRIAL_DURATION_MS = 24 * 60 * 60 * 1000; // Exactly 24 Hours
+
+  // 1. Authoritative Backend Check (If user has backend JWT token)
+  const token = getStoredToken();
+  if (token) {
+    try {
+      const backendSub = await apiRequest<any>('/subscription/me');
+      if (backendSub && backendSub.plan) {
+        const plan = (backendSub.plan as PlanType) || 'TRIAL';
+        const isPaid = plan === 'BASIC' || plan === 'ENGINEER' || plan === 'PREMIUM';
+        const isExpired = Boolean(backendSub.trial_expired && !isPaid);
+        const trialExpiresAt = backendSub.trial_expires_at ? new Date(backendSub.trial_expires_at).getTime() : undefined;
+        const trialRemainingMs = backendSub.trial_remaining_ms || 0;
+
+        const record: UserEntitlementRecord = {
+          plan: isExpired ? 'TRIAL_EXPIRED' : plan,
+          isPaid,
+          isTrial: plan === 'TRIAL',
+          isExpired,
+          trialExpiresAt,
+          trialRemainingMs,
+          email: backendSub.email || (user?.email || ''),
+          userId: backendSub.user_id || (user?.uid || ''),
+          features: PLAN_CONFIGS[isExpired ? 'TRIAL_EXPIRED' : plan] || PLAN_CONFIGS.TRIAL
+        };
+        if (record.userId) {
+          userEntitlementMemory[record.userId] = record;
+        }
+        return record;
+      }
+    } catch {
+      // Backend not reached or unauthenticated - proceed to Firestore / local evaluation
+    }
+  }
 
   if (!user) {
     // For anonymous/unauthenticated users, track single device 24-hour trial via localStorage

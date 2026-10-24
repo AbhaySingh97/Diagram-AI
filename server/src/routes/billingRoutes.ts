@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
+import { logRequestAudit } from '../services/auditService';
 import {
   createRazorpayOrder,
   verifyPaymentSignature,
@@ -293,6 +294,54 @@ router.post('/cancel-subscription', authMiddleware, async (req: AuthRequest, res
     return res.json({
       message: 'Subscription cancelled. Access remains available until end of current billing period.',
       expiryDate: subscription.expiryDate
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /billing/invoice/:paymentId - Generate structured invoice / receipt
+router.get('/invoice/:paymentId', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { paymentId } = req.params;
+    const payment = await prisma.payment.findFirst({
+      where: {
+        id: paymentId,
+        userId: req.user!.id
+      },
+      include: {
+        user: {
+          select: {
+            name: true,
+            email: true
+          }
+        }
+      }
+    });
+
+    if (!payment) {
+      return res.status(404).json({ error: 'NOT_FOUND', message: 'Invoice / payment record not found.' });
+    }
+
+    const subtotal = Math.round(payment.amount / 1.18);
+    const gst18 = payment.amount - subtotal;
+
+    return res.json({
+      invoiceNumber: `INV-${payment.id.substring(0, 8).toUpperCase()}`,
+      razorpayPaymentId: payment.razorpayPaymentId,
+      razorpaySubscriptionId: payment.razorpaySubscriptionId,
+      date: payment.createdAt,
+      customer: {
+        name: payment.user.name || 'Valued Customer',
+        email: payment.user.email
+      },
+      currency: payment.currency,
+      totalAmountPaise: payment.amount,
+      totalAmountInr: (payment.amount / 100).toFixed(2),
+      subtotalInr: (subtotal / 100).toFixed(2),
+      gstInr: (gst18 / 100).toFixed(2),
+      status: payment.status,
+      itemDescription: 'Diagram-AI Cloud Architecture & Engineering License (1 Month)'
     });
   } catch (err: any) {
     return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });

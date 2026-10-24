@@ -16,6 +16,12 @@ router.get('/me', authMiddleware, attachUserEntitlement, async (req: AuthRequest
   const subscription = await prisma.subscription.findUnique({ where: { userId } });
   const trialRecord = await prisma.trialRecord.findUnique({ where: { userId } });
 
+  const now = Date.now();
+  let trialRemainingMs = 0;
+  if (trialRecord?.trialExpiresAt) {
+    trialRemainingMs = Math.max(0, new Date(trialRecord.trialExpiresAt).getTime() - now);
+  }
+
   return res.json({
     user_id: userId,
     email: req.user!.email,
@@ -23,7 +29,10 @@ router.get('/me', authMiddleware, attachUserEntitlement, async (req: AuthRequest
     status: entitlement.status,
     is_active: entitlement.is_active,
     trial_expired: entitlement.trial_expired,
+    trial_started_at: trialRecord?.trialStartedAt || null,
     trial_expires_at: trialRecord?.trialExpiresAt || null,
+    trial_remaining_ms: trialRemainingMs,
+    trial_remaining_hours: Math.ceil(trialRemainingMs / (1000 * 60 * 60)),
     renewal_date: subscription?.renewalDate || null,
     cancellation_date: subscription?.cancellationDate || null,
     features: entitlement.entitlements,

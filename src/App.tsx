@@ -22,6 +22,8 @@ import { IacExportModal } from './components/IacExportModal';
 import { SecurityThreatModal } from './components/SecurityThreatModal';
 import { VectorCanvasModal } from './components/VectorCanvasModal';
 import { WhiteboardUploadModal } from './components/WhiteboardUploadModal';
+import { AuthModal, type AuthModalMode } from './components/AuthModal';
+import { AccountManagementModal, type AccountTab } from './components/AccountManagementModal';
 import { applyElkLayoutToXml } from './services/elkLayoutEngine';
 import { applyStrictAcademicGraphLayout } from './services/layoutEngine';
 import {
@@ -317,6 +319,10 @@ export function App() {
   const [isThreatModalOpen, setIsThreatModalOpen] = useState(false);
   const [isVectorStudioOpen, setIsVectorStudioOpen] = useState(false);
   const [isWhiteboardModalOpen, setIsWhiteboardModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signin');
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [accountModalTab, setAccountModalTab] = useState<AccountTab>('profile');
   const [userEntitlement, setUserEntitlement] = useState<UserEntitlementRecord | null>(null);
   const [lockedFeatureModal, setLockedFeatureModal] = useState<{
     isOpen: boolean;
@@ -1218,7 +1224,24 @@ export function App() {
 
   // Show Welcome/Login page if user is not signed in
   if (!user) {
-    return <WelcomePage />;
+    return (
+      <>
+        <WelcomePage
+          onOpenAuth={(mode) => {
+            setAuthModalMode(mode || 'signup');
+            setIsAuthModalOpen(true);
+          }}
+        />
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          initialMode={authModalMode}
+          onClose={() => setIsAuthModalOpen(false)}
+          onSuccess={() => {
+            setIsAuthModalOpen(false);
+          }}
+        />
+      </>
+    );
   }
 
   return (
@@ -1249,6 +1272,14 @@ export function App() {
         onToggleCanvasMode={setCanvasMode}
         onOpenPricing={() => setIsPricingOpen(true)}
         onOpenSupport={() => setIsSupportOpen(true)}
+        onOpenAuth={(mode) => {
+          setAuthModalMode(mode || 'signin');
+          setIsAuthModalOpen(true);
+        }}
+        onOpenAccount={(tab) => {
+          setAccountModalTab(tab || 'profile');
+          setIsAccountModalOpen(true);
+        }}
         onOpenAcademicTikz={() => setIsAcademicTikzOpen(true)}
         onOpenMermaidImport={() => setIsMermaidModalOpen(true)}
         onOpenSimulator={() => setIsSimulatorOpen(true)}
@@ -1755,6 +1786,28 @@ export function App() {
           setIsSupportOpen(false);
           setIsPricingOpen(true);
         }}
+      />
+
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        initialMode={authModalMode}
+        onClose={() => setIsAuthModalOpen(false)}
+        onSuccess={() => {
+          setIsAuthModalOpen(false);
+          refreshBackendEntitlement(user);
+        }}
+      />
+
+      <AccountManagementModal
+        isOpen={isAccountModalOpen}
+        initialTab={accountModalTab}
+        currentUser={user as any}
+        onClose={() => setIsAccountModalOpen(false)}
+        onOpenPricing={() => {
+          setIsAccountModalOpen(false);
+          setIsPricingOpen(true);
+        }}
+        onSignOut={() => setUser(null)}
       />
     </div>
   );

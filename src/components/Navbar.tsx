@@ -54,6 +54,8 @@ interface NavbarProps {
   onOpenCloudDiagrams?: () => void;
   onOpenPricing?: () => void;
   onOpenSupport?: () => void;
+  onOpenAuth?: (mode?: 'signin' | 'signup') => void;
+  onOpenAccount?: (tab?: 'profile' | 'subscription' | 'invoices') => void;
   onOpenAcademicTikz?: () => void;
   onOpenMermaidImport?: () => void;
   onOpenSimulator?: () => void;
@@ -86,6 +88,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCloudDiagrams,
   onOpenPricing,
   onOpenSupport,
+  onOpenAuth,
+  onOpenAccount,
   onOpenAcademicTikz,
   onOpenMermaidImport,
   onOpenSimulator,
@@ -873,6 +877,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           cloudDiagramCount={cloudDiagramCount}
           onOpenCloudDiagrams={onOpenCloudDiagrams || (() => {})}
           onOpenPricing={onOpenPricing}
+          onOpenAuth={onOpenAuth}
+          onOpenAccount={onOpenAccount}
           onLockTrigger={onLockTrigger}
           onOpenSupport={() => {
             if (currentPlan === 'TRIAL') {

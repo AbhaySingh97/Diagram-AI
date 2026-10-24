@@ -1,17 +1,22 @@
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 import { evaluateUserEntitlement } from '../services/entitlementService';
+import { authMiddleware, AuthRequest } from '../middleware/authMiddleware';
+import { logRequestAudit } from '../services/auditService';
 
 const router = Router();
 const prisma = new PrismaClient();
 
-// POST /auth/register
+// ============================================================================
+// POST /auth/register - Email & Password Registration + 24-hr Free Trial
+// ============================================================================
 router.post('/register', async (req: Request, res: Response) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, name } = req.body;
     if (!email || !password || password.length < 6) {
       return res.status(400).json({
         error: 'INVALID_INPUT',
@@ -31,7 +36,7 @@ router.post('/register', async (req: Request, res: Response) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const verificationToken = Math.random().toString(36).substring(2, 10);
+    const verificationToken = crypto.randomBytes(16).toString('hex');
 
     // Create User + 24 Hour Free Trial Record atomically
     const now = new Date();
@@ -41,6 +46,7 @@ router.post('/register', async (req: Request, res: Response) => {
       data: {
         email: normalizedEmail,
         passwordHash,
+        name: name ? name.trim() : normalizedEmail.split('@')[0],
         emailVerificationToken: verificationToken,
         isEmailVerified: false,
         trialRecord: {
@@ -79,13 +85,24 @@ router.post('/register', async (req: Request, res: Response) => {
 
     const entitlement = evaluateUserEntitlement(user.subscription, user.trialRecord);
 
+    await logRequestAudit(
+      req as any,
+      'USER_REGISTER',
+      'User',
+      user.id,
+      { email: user.email, plan: 'TRIAL', trialExpiresAt }
+    );
+
     return res.status(201).json({
-      message: 'Registration successful. 24-hour Free Trial activated.',
+      message: 'Registration successful! 24-hour Free Trial activated.',
       user: {
         id: user.id,
         email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
         role: user.role,
-        isEmailVerified: user.isEmailVerified
+        isEmailVerified: user.isEmailVerified,
+        createdAt: user.createdAt
       },
       accessToken,
       refreshToken,
@@ -97,12 +114,14 @@ router.post('/register', async (req: Request, res: Response) => {
   }
 });
 
-// POST /auth/login
+// ============================================================================
+// POST /auth/login - Email & Password Sign In
+// ============================================================================
 router.post('/login', async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
-      return res.status(400).json({ error: 'INVALID_INPUT', message: 'Email and password required.' });
+      return res.status(400).json({ error: 'INVALID_INPUT', message: 'Email and password are required.' });
     }
 
     const normalizedEmail = email.toLowerCase().trim();
@@ -137,13 +156,24 @@ router.post('/login', async (req: Request, res: Response) => {
 
     const entitlement = evaluateUserEntitlement(user.subscription, user.trialRecord);
 
+    await logRequestAudit(
+      req as any,
+      'AUTH_LOGIN',
+      'User',
+      user.id,
+      { email: user.email }
+    );
+
     return res.json({
       message: 'Login successful.',
       user: {
         id: user.id,
         email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
         role: user.role,
-        isEmailVerified: user.isEmailVerified
+        isEmailVerified: user.isEmailVerified,
+        createdAt: user.createdAt
       },
       accessToken,
       refreshToken,
@@ -155,7 +185,376 @@ router.post('/login', async (req: Request, res: Response) => {
   }
 });
 
+// ============================================================================
+// POST /auth/google-sync - Google SSO Synchronization & Provisioning
+// ============================================================================
+router.post('/google-sync', async (req: Request, res: Response) => {
+  try {
+    const { email, name, avatarUrl } = req.body;
+    if (!email) {
+      return res.status(400).json({ error: 'INVALID_INPUT', message: 'Google account email required.' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    let user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      include: {
+        subscription: true,
+        trialRecord: true
+      }
+    });
+
+    const now = new Date();
+    if (!user) {
+      // Auto-provision user account with 24-hr trial
+      const trialExpiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      const dummyPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+
+      user = await prisma.user.create({
+        data: {
+          email: normalizedEmail,
+          passwordHash: dummyPasswordHash,
+          name: name || normalizedEmail.split('@')[0],
+          avatarUrl: avatarUrl || null,
+          isEmailVerified: true, // Google already verified this email
+          trialRecord: {
+            create: {
+              trialStartedAt: now,
+              trialExpiresAt,
+              trialUsed: true
+            }
+          },
+          subscription: {
+            create: {
+              plan: 'TRIAL',
+              status: 'ACTIVE',
+              startDate: now,
+              expiryDate: trialExpiresAt
+            }
+          }
+        },
+        include: {
+          trialRecord: true,
+          subscription: true
+        }
+      });
+    } else {
+      // Update profile info if changed
+      if ((name && name !== user.name) || (avatarUrl && avatarUrl !== user.avatarUrl) || !user.isEmailVerified) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            name: name || user.name,
+            avatarUrl: avatarUrl || user.avatarUrl,
+            isEmailVerified: true
+          },
+          include: {
+            subscription: true,
+            trialRecord: true
+          }
+        });
+      }
+    }
+
+    const accessToken = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
+
+    const refreshToken = jwt.sign(
+      { id: user.id, email: user.email },
+      env.JWT_REFRESH_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    const entitlement = evaluateUserEntitlement(user.subscription, user.trialRecord);
+
+    await logRequestAudit(
+      req as any,
+      'AUTH_GOOGLE_LOGIN',
+      'User',
+      user.id,
+      { email: user.email, name: user.name }
+    );
+
+    return res.json({
+      message: 'Google login authenticated successfully.',
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
+        createdAt: user.createdAt
+      },
+      accessToken,
+      refreshToken,
+      entitlement
+    });
+  } catch (err: any) {
+    console.error('Google Sync Error:', err);
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message || 'Google sync failed.' });
+  }
+});
+
+// ============================================================================
+// GET /auth/me - Current User Profile, Subscription, and Entitlement
+// ============================================================================
+router.get('/me', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.id },
+      include: {
+        subscription: true,
+        trialRecord: true
+      }
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'NOT_FOUND', message: 'User not found.' });
+    }
+
+    const entitlement = evaluateUserEntitlement(user.subscription, user.trialRecord);
+
+    return res.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        role: user.role,
+        isEmailVerified: user.isEmailVerified,
+        createdAt: user.createdAt
+      },
+      subscription: user.subscription,
+      trialRecord: user.trialRecord,
+      entitlement
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// ============================================================================
+// POST /auth/update-profile - Update Display Name & Avatar
+// ============================================================================
+router.post('/update-profile', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { name, avatarUrl } = req.body;
+    const userId = req.user!.id;
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(name !== undefined ? { name: name.trim() } : {}),
+        ...(avatarUrl !== undefined ? { avatarUrl: avatarUrl.trim() } : {})
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        avatarUrl: true,
+        role: true,
+        isEmailVerified: true,
+        createdAt: true
+      }
+    });
+
+    await logRequestAudit(
+      req as any,
+      'USER_PROFILE_UPDATE',
+      'User',
+      userId,
+      { name: updated.name, avatarUrl: updated.avatarUrl }
+    );
+
+    return res.json({
+      message: 'Profile updated successfully.',
+      user: updated
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// ============================================================================
+// POST /auth/change-password - Change Account Password
+// ============================================================================
+router.post('/change-password', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const { oldPassword, newPassword } = req.body;
+    if (!oldPassword || !newPassword || newPassword.length < 6) {
+      return res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Current password and a new password (min 6 characters) are required.'
+      });
+    }
+
+    const userId = req.user!.id;
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      return res.status(404).json({ error: 'NOT_FOUND', message: 'User not found.' });
+    }
+
+    const valid = await bcrypt.compare(oldPassword, user.passwordHash);
+    if (!valid) {
+      return res.status(400).json({ error: 'INVALID_CREDENTIALS', message: 'Incorrect current password.' });
+    }
+
+    const newPasswordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: newPasswordHash }
+    });
+
+    await logRequestAudit(
+      req as any,
+      'PASSWORD_CHANGE',
+      'User',
+      userId,
+      { email: user.email }
+    );
+
+    return res.json({ message: 'Password successfully changed.' });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// ============================================================================
+// POST /auth/forgot-password - Request Password Reset Token
+// ============================================================================
+router.post('/forgot-password', async (req: Request, res: Response) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ error: 'INVALID_INPUT', message: 'Email address is required.' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+
+    if (!user) {
+      // Security: do not leak whether email exists
+      return res.json({
+        message: 'If an account exists with this email, password reset instructions have been generated.'
+      });
+    }
+
+    const resetToken = crypto.randomBytes(24).toString('hex');
+    const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        resetPasswordToken: resetToken,
+        resetPasswordExpires: resetExpires
+      }
+    });
+
+    await logRequestAudit(
+      req as any,
+      'PASSWORD_RESET_REQUESTED',
+      'User',
+      user.id,
+      { email: user.email }
+    );
+
+    return res.json({
+      message: 'Password reset code generated. Use the token to reset your password.',
+      // We return resetToken in response for immediate testing / development workflow
+      resetToken
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// ============================================================================
+// POST /auth/reset-password - Reset Password using Token
+// ============================================================================
+router.post('/reset-password', async (req: Request, res: Response) => {
+  try {
+    const { email, token, newPassword } = req.body;
+    if (!email || !token || !newPassword || newPassword.length < 6) {
+      return res.status(400).json({
+        error: 'INVALID_INPUT',
+        message: 'Email, valid token, and new password (min 6 characters) are required.'
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+
+    if (
+      !user ||
+      !user.resetPasswordToken ||
+      user.resetPasswordToken !== token ||
+      !user.resetPasswordExpires ||
+      user.resetPasswordExpires < new Date()
+    ) {
+      return res.status(400).json({
+        error: 'INVALID_OR_EXPIRED_TOKEN',
+        message: 'Password reset token is invalid or has expired.'
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash,
+        resetPasswordToken: null,
+        resetPasswordExpires: null
+      }
+    });
+
+    await logRequestAudit(
+      req as any,
+      'PASSWORD_RESET_COMPLETED',
+      'User',
+      user.id,
+      { email: user.email }
+    );
+
+    return res.json({ message: 'Password has been successfully reset. You may now log in.' });
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// ============================================================================
+// GET /auth/audit-logs - Real-time User Security & Activity Logs
+// ============================================================================
+router.get('/audit-logs', authMiddleware, async (req: AuthRequest, res: Response) => {
+  try {
+    const logs = await prisma.auditLog.findMany({
+      where: { userId: req.user!.id },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        action: true,
+        resource: true,
+        resourceId: true,
+        ipAddress: true,
+        userAgent: true,
+        metadataJson: true,
+        createdAt: true
+      }
+    });
+
+    return res.json(logs);
+  } catch (err: any) {
+    return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// ============================================================================
 // POST /auth/verify-email
+// ============================================================================
 router.post('/verify-email', async (req: Request, res: Response) => {
   try {
     const { email, token } = req.body;
@@ -173,13 +572,17 @@ router.post('/verify-email', async (req: Request, res: Response) => {
       data: { isEmailVerified: true, emailVerificationToken: null }
     });
 
+    await logRequestAudit(req as any, 'EMAIL_VERIFIED', 'User', user.id, { email: user.email });
+
     return res.json({ message: 'Email successfully verified.' });
   } catch (err: any) {
     return res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
   }
 });
 
+// ============================================================================
 // POST /auth/refresh
+// ============================================================================
 router.post('/refresh', async (req: Request, res: Response) => {
   try {
     const { refreshToken } = req.body;

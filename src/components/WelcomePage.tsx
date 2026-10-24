@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { loginWithGoogle } from '../services/authService';
+import { AuthModal, type AuthModalMode } from './AuthModal';
 import {
   Terminal,
   Layers,
@@ -272,10 +273,25 @@ Diagram AI: "Updated architecture diagram!
   }
 ];
 
-export function WelcomePage() {
+interface WelcomePageProps {
+  onOpenAuth?: (mode?: 'signin' | 'signup') => void;
+}
+
+export function WelcomePage({ onOpenAuth }: WelcomePageProps = {}) {
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signup');
   const [emailInput, setEmailInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const triggerAuth = (mode: 'signin' | 'signup' = 'signup') => {
+    if (onOpenAuth) {
+      onOpenAuth(mode);
+    } else {
+      setAuthModalMode(mode);
+      setIsAuthModalOpen(true);
+    }
+  };
   const [activeStep, setActiveStep] = useState(0);
   const [activeFlowStep, setActiveFlowStep] = useState(0);
   const [selectedPresetIdx, setSelectedPresetIdx] = useState(0);
@@ -316,7 +332,7 @@ export function WelcomePage() {
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await handleGoogleSignIn();
+    triggerAuth('signup');
   };
 
   const currentPreset = PRESETS[selectedPresetIdx];
@@ -396,7 +412,14 @@ export function WelcomePage() {
           </div>
 
           <button
-            onClick={handleGoogleSignIn}
+            onClick={() => triggerAuth('signin')}
+            className="text-xs font-semibold text-slate-300 hover:text-white transition px-3 py-1.5 rounded-lg hover:bg-white/[0.05] cursor-pointer"
+          >
+            Sign In
+          </button>
+
+          <button
+            onClick={() => triggerAuth('signup')}
             className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 via-indigo-500 to-purple-600 hover:from-indigo-500 hover:to-purple-500 shadow-[0_0_20px_rgba(99,102,241,0.35)] hover:shadow-[0_0_30px_rgba(99,102,241,0.5)] transition-all duration-300 active:scale-95 cursor-pointer flex items-center gap-2"
           >
             <span>Get Started Free</span>
@@ -1490,6 +1513,13 @@ export function WelcomePage() {
           </div>
         </div>
       )}
+
+      {/* Unified Authentication & Registration Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        initialMode={authModalMode}
+      />
 
     </div>
   );
