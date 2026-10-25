@@ -2,6 +2,8 @@ export type LLMProvider = 'openrouter' | 'lmstudio' | 'ollama' | 'gemini' | 'ope
 
 export type PlanType = 'TRIAL' | 'TRIAL_EXPIRED' | 'BASIC' | 'ENGINEER' | 'PREMIUM';
 
+export type DiagramComplexity = 'enterprise' | 'standard' | 'minimal';
+
 export interface LLMConfig {
   provider: LLMProvider;
   baseUrl: string;

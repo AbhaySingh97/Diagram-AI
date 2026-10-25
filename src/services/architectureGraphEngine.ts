@@ -19,6 +19,8 @@ import { parseXmlToSemanticGraph } from './layoutEngine';
 export interface ArchitectureNode {
   id: string;
   label: string;
+  rawValue?: string;
+  rawStyle?: string;
   category: 'client' | 'gateway' | 'compute' | 'microservice' | 'database' | 'cache' | 'queue' | 'storage' | 'ai' | 'security' | 'cloud' | 'generic';
   tier?: string;
   sublabel?: string;
@@ -511,7 +513,10 @@ function generateDrawioXmlFromCompiled(
     let val: string;
     let shapeStyle: string;
 
-    if (n.isGeneric) {
+    if (n.rawValue) {
+      val = escapeXml(n.rawValue);
+      shapeStyle = n.rawStyle || `rounded=1;whiteSpace=wrap;html=1;fillColor=${n.fillColor || '#ffffff'};strokeColor=${n.strokeColor || '#94a3b8'};strokeWidth=1.5;fontColor=#1e293b;fontSize=12;fontStyle=1;`;
+    } else if (n.isGeneric) {
       // General diagram (e.g. anatomy, biology, flowcharts) — clean label with no forced badges
       val = `&lt;b&gt;${escapeXml(n.label)}&lt;/b&gt;`;
       shapeStyle = `rounded=1;whiteSpace=wrap;html=1;fillColor=${n.fillColor || '#ffffff'};strokeColor=${n.strokeColor || '#94a3b8'};strokeWidth=1.5;fontColor=#1e293b;fontSize=12;fontStyle=1;`;
@@ -619,12 +624,14 @@ export async function recompileXmlWithMultiRoutePrecision(xml: string): Promise<
     return {
       id: n.id,
       label: n.label,
+      rawValue: n.rawValue,
+      rawStyle: n.rawStyle,
       category: cat,
       fillColor: n.fillColor,
       strokeColor: n.strokeColor,
       isGeneric: !isCloudInfra,
-      width: Math.min(220, Math.max(160, n.width || 180)),
-      height: Math.min(90, Math.max(65, n.height || 72))
+      width: Math.min(240, Math.max(160, n.width || 180)),
+      height: Math.min(100, Math.max(65, n.height || 72))
     };
   });
 

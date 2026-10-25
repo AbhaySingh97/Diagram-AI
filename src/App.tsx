@@ -32,7 +32,7 @@ import {
   type UserEntitlementRecord,
   type PlanType
 } from './services/entitlementService';
-import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette } from './types';
+import type { ChatMessage, LLMConfig, SampleTemplate, UserPreferences, DiagramHistoryItem, ColorPalette, DiagramComplexity } from './types';
 import { generateDiagramXml } from './services/llmService';
 import { repairAndValidateXml, applyColorPalette, downloadDrawioFile, downloadXmlFile, generateDrawioUrl, cleanAssistantChatResponse } from './services/xmlParser';
 import { exportDiagramToTikz } from './services/academicExporter';
@@ -726,7 +726,7 @@ export function App() {
     setIsDiffModalOpen(true);
   };
 
-  const handleSendMessage = async (prompt: string) => {
+  const handleSendMessage = async (prompt: string, complexity?: DiagramComplexity) => {
     if (!prompt.trim() || isGenerating) return;
 
     // Strict Dynamic Free Trial Expiration Check (24h single use per Gmail / device)
@@ -836,7 +836,8 @@ export function App() {
         messages,
         config,
         currentXml || undefined,
-        diffForLlm || undefined
+        diffForLlm || undefined,
+        complexity || 'enterprise'
       );
 
       if (response.xml) {
@@ -1406,6 +1407,12 @@ export function App() {
                 multiplayerClient.broadcastDiagramUpdate(updatedXml, 'Canvas architecture updated');
               }}
               onSwitchToDrawio={() => setCanvasMode('drawio')}
+              onDeepenArchitecture={() => {
+                handleSendMessage(
+                  'Deepen and expand this existing architecture into an enterprise-scale, high-complexity production system. Add Perimeter WAF/CDN, API Gateway with OAuth2, 4+ specialized microservices, Apache Kafka event streaming mesh with DLQs, Redis cluster cache, Database read-replicas with failover, S3 object storage, and Prometheus/Grafana observability. Wire all components with protocol/port-labeled orthogonal arrows.',
+                  'enterprise'
+                );
+              }}
               collaboratorCursors={Array.from(collaboratorCursors.values())}
               onCursorMove={(x, y) => multiplayerClient.sendCursorMove(x, y)}
             />

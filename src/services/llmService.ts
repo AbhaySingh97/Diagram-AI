@@ -1,5 +1,5 @@
-import type { ChatMessage, LLMConfig, LLMProvider, ModelOption } from '../types';
-import { DRAWIO_SYSTEM_PROMPT } from './promptTemplates';
+import type { ChatMessage, LLMConfig, LLMProvider, ModelOption, DiagramComplexity } from '../types';
+import { buildSystemPromptWithComplexity } from './promptTemplates';
 import { extractXmlFromResponse } from './xmlParser';
 import { generateProceduralDiagram } from './proceduralGenerator';
 import { generateAgentDiagramWalkthrough } from './agentWalkthroughService';
@@ -479,7 +479,8 @@ export async function generateDiagramXml(
   history: ChatMessage[],
   config: LLMConfig,
   currentXml?: string,
-  diffSummary?: string
+  diffSummary?: string,
+  complexity: DiagramComplexity = 'enterprise'
 ): Promise<{ textResponse: string; xml: string | null }> {
   if (config.provider === 'mock') {
     const procedural = generateProceduralDiagram(prompt);
@@ -524,9 +525,7 @@ export async function generateDiagramXml(
     cleanXmlContext = `\n\nCURRENT EXISTING DIAGRAM XML (modify/extend this diagram):\n\`\`\`xml\n${clean}\n\`\`\`${diffNotice}\nSURGICAL EDIT & EXTENSION INSTRUCTIONS:\n- You are updating an EXISTING Draw.io diagram.\n- PRESERVE existing node IDs, positions, and styles unless the user explicitly requested modifying or deleting them.\n- When adding new components, place them adjacent to their connected nodes and wire them with orthogonal protocol-labeled edges.\n- Return the complete updated Draw.io XML inside an \`\`\`xml block.`;
   }
 
-  let effectiveSystemPrompt = cleanXmlContext
-    ? `${DRAWIO_SYSTEM_PROMPT}${cleanXmlContext}`
-    : DRAWIO_SYSTEM_PROMPT;
+  let effectiveSystemPrompt = buildSystemPromptWithComplexity(complexity, cleanXmlContext);
   let effectiveUserPrompt = prompt;
 
   if (prompt.includes('DOCUMENT CONTENT:') && prompt.includes('You are a Principal Enterprise Systems Architect')) {
@@ -561,17 +560,15 @@ export async function generateDiagramXml(
 
     let finalXml = result.xml;
     if (!isRefinement && finalXml) {
-      // Check if the AI output has collapsed/stacked coordinates or is an infrastructure request
+      // Check if the AI output has collapsed/stacked coordinates (all nodes at same position)
       const xMatches = Array.from(finalXml.matchAll(/x="([^"]+)"/g)).map((m) => parseFloat(m[1]));
       const yMatches = Array.from(finalXml.matchAll(/y="([^"]+)"/g)).map((m) => parseFloat(m[1]));
       const uniqueX = new Set(xMatches);
       const uniqueY = new Set(yMatches);
       const isCollapsed = uniqueX.size <= 2 || uniqueY.size <= 2;
-      const isCloudRequest = /microservice|aws|gcp|azure|kubernetes|k8s|docker|kafka|redis|database|vpc|cloud|api gateway|load balancer|backend|architecture/i.test(
-        prompt
-      );
 
-      if (isCollapsed || isCloudRequest) {
+      // Only re-layout if coordinates are truly collapsed
+      if (isCollapsed) {
         try {
           const multiRouteCompiled = await recompileXmlWithMultiRoutePrecision(finalXml);
           if (multiRouteCompiled && multiRouteCompiled.rawXml) {

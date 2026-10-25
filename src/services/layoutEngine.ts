@@ -15,6 +15,8 @@
 export interface SemanticNode {
   id: string;
   label: string;
+  rawValue?: string;
+  rawStyle?: string;
   type?: 'actor' | 'gateway' | 'microservice' | 'database' | 'queue' | 'cache' | 'storage' | 'decision' | 'cloud' | 'sensor' | 'ai' | 'alert' | 'step' | 'process';
   tier?: string;
   description?: string;
@@ -752,8 +754,11 @@ export function serializePositionedGraphToDrawioXml(positioned: PositionedGraph,
     const nodeId = `node_${n.id || cellId++}`;
     nodeCellMap.set(n.id, nodeId);
 
-    const { style } = calculateNodeDimensions(n);
-    const labelText = n.description
+    const { style: defaultStyle } = calculateNodeDimensions(n);
+    const style = n.rawStyle || defaultStyle;
+    const labelText = n.rawValue
+      ? escapeXml(n.rawValue)
+      : n.description
       ? `&lt;b&gt;${escapeXml(n.label)}&lt;/b&gt;&lt;br/&gt;&lt;font style=&quot;font-size: 10.5px; color: #475569;&quot;&gt;${escapeXml(n.description)}&lt;/font&gt;`
       : `&lt;b&gt;${escapeXml(n.label)}&lt;/b&gt;`;
 
@@ -881,6 +886,8 @@ export function parseXmlToSemanticGraph(xml: string): SemanticDiagramGraph {
           nodes.push({
             id,
             label: cleanLabel,
+            rawValue: value,
+            rawStyle: style,
             width,
             height,
             fillColor,

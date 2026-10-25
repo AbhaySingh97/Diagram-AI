@@ -16,9 +16,11 @@ import {
   Terminal,
   Key,
   Undo2,
-  RotateCcw
+  RotateCcw,
+  Layers,
+  Cpu
 } from 'lucide-react';
-import type { ChatMessage, PlanType, LLMConfig } from '../types';
+import type { ChatMessage, PlanType, LLMConfig, DiagramComplexity } from '../types';
 import { cleanAssistantChatResponse } from '../services/xmlParser';
 import { copyToClipboard } from '../services/shareService';
 
@@ -29,7 +31,7 @@ interface ChatSidebarProps {
   isGenerating: boolean;
   hasExistingXml: boolean;
   currentPlan?: PlanType;
-  onSendMessage: (prompt: string) => void;
+  onSendMessage: (prompt: string, complexity?: DiagramComplexity) => void;
   onReconstructDiagram?: (prompt: string, messageId?: string) => void;
   onNewChat: () => void;
   onSelectQuickPrompt?: (prompt: string) => void;
@@ -162,6 +164,21 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
   onLockTrigger,
 }) => {
   const [input, setInput] = useState('');
+  const [complexity, setComplexity] = useState<DiagramComplexity>(() => {
+    try {
+      return (localStorage.getItem('diagramai_complexity') as DiagramComplexity) || 'enterprise';
+    } catch {
+      return 'enterprise';
+    }
+  });
+
+  const handleComplexityChange = (newComp: DiagramComplexity) => {
+    setComplexity(newComp);
+    try {
+      localStorage.setItem('diagramai_complexity', newComp);
+    } catch {}
+  };
+
   const [elapsedMs, setElapsedMs] = useState(0);
   const [restoredMsgId, setRestoredMsgId] = useState<string | null>(null);
   const [undoneMsgId, setUndoneMsgId] = useState<string | null>(null);
@@ -247,7 +264,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     if (e) e.preventDefault();
     if (!input.trim() || isGenerating) return;
     isUserScrolledUpRef.current = false;
-    onSendMessage(input.trim());
+    onSendMessage(input.trim(), complexity);
     setInput('');
     setTimeout(() => scrollToBottom(true), 50);
   };
@@ -551,7 +568,23 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 ml-auto">
+                          <div className="flex items-center gap-1.5 ml-auto flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSendMessage(
+                                  'Deepen and expand this existing architecture into an enterprise-scale, high-complexity production system. Add Perimeter WAF/CDN, API Gateway with OAuth2, 4+ specialized microservices, Apache Kafka event streaming mesh with DLQs, Redis cluster cache, Database read-replicas with failover, S3 object storage, and Prometheus/Grafana observability. Wire all components with protocol/port-labeled orthogonal arrows.',
+                                  'enterprise'
+                                );
+                              }}
+                              disabled={isGenerating}
+                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-950/70 hover:bg-indigo-900 text-indigo-200 border border-indigo-700/60 transition shadow-xs active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                              title="Deepen this architecture with enterprise VPC, subnets, event mesh, caching, and replicas"
+                            >
+                              <Layers className="w-3 h-3 text-indigo-400" />
+                              <span>Deepen Enterprise</span>
+                            </button>
+
                             {associatedUserPrompt && onReconstructDiagram && (
                               <button
                                 type="button"
@@ -684,6 +717,52 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
       {/* Input Area */}
       <div className="p-3 border-t border-zinc-800 dark:border-[#27272a] bg-[#18181b] dark:bg-[#121214] shrink-0">
+        {/* Architecture Depth & Complexity Selector */}
+        <div className="flex items-center justify-between mb-2 px-1">
+          <div className="flex items-center gap-1.5">
+            <Cpu className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="text-[10.5px] font-semibold text-zinc-300">Architecture Depth:</span>
+          </div>
+          <div className="flex items-center p-0.5 rounded-lg bg-zinc-900 border border-zinc-800">
+            <button
+              type="button"
+              onClick={() => handleComplexityChange('enterprise')}
+              className={`px-2 py-0.5 rounded text-[10px] font-medium transition cursor-pointer ${
+                complexity === 'enterprise'
+                  ? 'bg-indigo-600 text-white shadow-xs font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+              title="Enterprise Deep: Full 15-25+ components, VPC subnets, Kafka, replicas, observability, protocols & ports"
+            >
+              🏢 Enterprise
+            </button>
+            <button
+              type="button"
+              onClick={() => handleComplexityChange('standard')}
+              className={`px-2 py-0.5 rounded text-[10px] font-medium transition cursor-pointer ${
+                complexity === 'standard'
+                  ? 'bg-indigo-600 text-white shadow-xs font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+              title="Standard: 8-14 core components, API gateway, primary DB, cache"
+            >
+              📐 Standard
+            </button>
+            <button
+              type="button"
+              onClick={() => handleComplexityChange('minimal')}
+              className={`px-2 py-0.5 rounded text-[10px] font-medium transition cursor-pointer ${
+                complexity === 'minimal'
+                  ? 'bg-indigo-600 text-white shadow-xs font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+              title="Minimal: 4-8 components, high-level conceptual flow"
+            >
+              ⚡ Minimal
+            </button>
+          </div>
+        </div>
+
         {/* Floating Input Box */}
         <form
           onSubmit={handleSubmit}

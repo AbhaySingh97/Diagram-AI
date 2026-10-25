@@ -26,6 +26,7 @@ import {
 } from '../services/architectureGraphEngine';
 import { exportDiagramToSvg, downloadSvgFile } from '../services/vectorExporter';
 import { ArchitectureStencilPalette, type ArchitectureStencil } from './ArchitectureStencilPalette';
+import { applyElkLayoutToXml } from '../services/elkLayoutEngine';
 
 export interface CollaboratorCursor {
   id: string;
@@ -41,6 +42,7 @@ interface PrecisionArchitectureCanvasProps {
   isDark?: boolean;
   onXmlUpdated?: (newXml: string) => void;
   onSwitchToDrawio?: () => void;
+  onDeepenArchitecture?: () => void;
   collaboratorCursors?: CollaboratorCursor[];
   onCursorMove?: (x: number, y: number) => void;
 }
@@ -63,11 +65,33 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
   isDark = false,
   onXmlUpdated,
   onSwitchToDrawio,
+  onDeepenArchitecture,
   collaboratorCursors = [],
   onCursorMove
 }) => {
   const [compiled, setCompiled] = useState<CompiledArchitecture | null>(null);
   const [isCompiling, setIsCompiling] = useState(false);
+  const [isAligning, setIsAligning] = useState(false);
+
+  const handleClarifyLayout = async () => {
+    if (!xml || isAligning) return;
+    setIsAligning(true);
+    try {
+      const res = await applyElkLayoutToXml(xml, {
+        algorithm: 'layered',
+        direction: 'RIGHT',
+        nodeSpacing: 70,
+        layerSpacing: 110
+      });
+      if (res.success && res.xml && onXmlUpdated) {
+        onXmlUpdated(res.xml);
+      }
+    } catch (e) {
+      console.warn('Failed to clarify layout:', e);
+    } finally {
+      setIsAligning(false);
+    }
+  };
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 40, y: 40 });
@@ -622,6 +646,31 @@ export const PrecisionArchitectureCanvas: React.FC<PrecisionArchitectureCanvasPr
           >
             <Maximize className="w-3.5 h-3.5" />
           </button>
+
+          <div className="h-4 w-px bg-slate-200 dark:bg-zinc-800 mx-0.5" />
+
+          {/* Clarify & Auto-Align Layout */}
+          <button
+            onClick={handleClarifyLayout}
+            disabled={isAligning}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition disabled:opacity-50 cursor-pointer"
+            title="Auto-align and organize layout with collision-free spacing"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+            <span className="hidden lg:inline text-[11px]">{isAligning ? 'Aligning...' : 'Clarify Layout'}</span>
+          </button>
+
+          {/* Deepen Architecture to Enterprise */}
+          {onDeepenArchitecture && (
+            <button
+              onClick={onDeepenArchitecture}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-gradient-to-r from-purple-600/15 to-indigo-600/15 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-600/25 border border-indigo-500/30 transition shadow-xs cursor-pointer"
+              title="Deepen this architecture with enterprise VPC, subnets, event mesh, caching, and replicas"
+            >
+              <Layers className="w-3.5 h-3.5 text-indigo-500" />
+              <span className="hidden sm:inline text-[11px] font-semibold">Deepen Enterprise</span>
+            </button>
+          )}
 
           <div className="h-4 w-px bg-slate-200 dark:bg-zinc-800 mx-0.5" />
 
